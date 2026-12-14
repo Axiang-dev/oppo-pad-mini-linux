@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Fcitx 5
+Exec=/usr/bin/env -u GTK_IM_MODULE -u QT_IM_MODULE -u QT_IM_MODULES -u SDL_IM_MODULE /usr/bin/fcitx5 --replace --disable=virtualkeyboard
+X-KDE-Wayland-VirtualKeyboard=true
+NoDisplay=true

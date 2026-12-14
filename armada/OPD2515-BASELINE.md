@@ -34,3 +34,13 @@ sudo bash armada/stage-opd2515-modules.sh ROOTFS_COPY KERNEL_ARTIFACT_DIR
 ```
 
 The script installs the distribution-layout module tree, regenerates its dependency metadata and enables the OPD2515 power telemetry, OTG sleep inhibitor and controller services. The OTG loader checks the connector description and probes the temperature provider before enabling the tested UCSI mode. This staging step selects the newly built modules through modprobe. The previous device installation used some separately staged module copies, so the assembled system requires a fresh hardware regression test after the remaining boot and userspace assets are included.
+
+## Stage the bilingual input configuration
+
+Supply the Fedora 44 ARM64 and noarch RPMs listed in `device-config/input/fcitx-rpms.SHA256SUMS` from a verified local cache.
+
+```sh
+sudo bash armada/stage-opd2515-input.sh ROOTFS_COPY VERIFIED_RPM_CACHE
+```
+
+The stage configures the existing Armada account with Plasma Keyboard for English and Simplified Chinese touch input. A user service selects Fcitx Pinyin when a physical keyboard is detected. The system service uses the checksummed RPMs at first boot on the target. The tested build checks Fedora package signatures offline with rpmkeys and runs an RPM transaction test against the pinned root filesystem before staging. The committed files include the checksums and configuration. The package cache is a local input.

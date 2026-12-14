@@ -1,0 +1,14 @@
+[Unit]
+Description=Install pinned Fedora Fcitx and Pinyin packages
+After=local-fs.target
+ConditionPathExists=!/usr/bin/fcitx5
+
+[Service]
+Type=oneshot
+WorkingDirectory=/var/lib/opd2515/fcitx-rpms
+ExecStartPre=/usr/bin/sha256sum -c SHA256SUMS
+ExecStart=/bin/sh -ec "exec /usr/bin/rpm -U --nosignature ./*.rpm"
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target
