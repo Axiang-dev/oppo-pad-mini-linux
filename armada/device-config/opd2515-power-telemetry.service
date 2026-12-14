@@ -1,0 +1,16 @@
+[Unit]
+Description=OPD2515 battery and USB power telemetry
+ConditionPathExists=/proc/device-tree/pmic-glink/compatible
+After=systemd-modules-load.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecCondition=/usr/bin/grep -zFxq oppo,opd2515-pmic-glink /proc/device-tree/pmic-glink/compatible
+ExecStart=/usr/sbin/modprobe pdr_interface
+ExecStart=/usr/sbin/modprobe pmic_glink
+ExecStart=/usr/sbin/modprobe qcom_battmgr
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+set -eu
+
+dt=/proc/device-tree/pmic-glink
+port="$dt/connector@0"
+
+if [ -e "$port/oppo,usb-otg-suspend" ] &&
+    [ -r "$port/io-channel-names" ] &&
+    grep -zFxq oppo,opd2515-usb-pmic-glink "$dt/compatible" &&
+    grep -zFxq usb-temp-left "$port/io-channel-names" &&
+    grep -zFxq usb-temp-right "$port/io-channel-names"; then
+    # Register the connector temperature provider before UCSI probes the port.
+    if modprobe qcom-spmi-adc5-gen3 &&
+        grep -qw qcom_adc_tm5_gen4_temp_res_scale /proc/kallsyms &&
+        modprobe --ignore-install ucsi_glink "$@" opd2515_otg_trial=2; then
+        exit 0
+    fi
+    printf '%s\n' 'OPD2515 USB OTG: module load failed, using the standard UCSI driver' >&2
+fi
+
+exec modprobe --ignore-install ucsi_glink "$@"

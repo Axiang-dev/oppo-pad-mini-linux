@@ -1,0 +1,13 @@
+[Unit]
+Description=Block sleep while OPD2515 USB-C may be supplying power
+ConditionPathExists=/proc/device-tree/pmic-glink/connector@0/oppo,usb-otg-suspend
+After=systemd-logind.service
+Wants=systemd-logind.service
+
+[Service]
+ExecStart=/usr/bin/python3 /var/lib/opd2515/usb-otg/opd2515-otg-sleep-inhibit /sys/bus/auxiliary/devices/pmic_glink.ucsi.0/otg_output_possible
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

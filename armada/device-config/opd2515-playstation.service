@@ -1,0 +1,14 @@
+[Unit]
+Description=Load the PlayStation HID driver on OPD2515 diag68
+ConditionKernelVersion=7.4.0-rc1-opd2515-diag68
+ConditionPathExists=!/sys/module/hid_playstation
+Before=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/sbin/modprobe led-class-multicolor
+ExecStart=/usr/sbin/modprobe hid-playstation
+RemainAfterExit=yes
+
+[Install]
+WantedBy=bluetooth.service

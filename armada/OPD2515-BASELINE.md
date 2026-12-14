@@ -24,3 +24,13 @@ sudo python3 armada/unpack-rootfs.py OCI_CACHE RAW_CONFIG NEW_OUTPUT
 ```
 
 The script verifies the manifest, configuration and each layer against their OCI digests. umoci applies the layers in manifest order, including OCI whiteouts, and places the base filesystem in `NEW_OUTPUT/bundle/rootfs`. Keep the cache available while accessing the OCI layout in `NEW_OUTPUT/oci`. The unpacked filesystem can be used independently of that layout.
+
+## Stage the verified kernel modules into a rootfs copy
+
+Provide a separate copy of the unpacked filesystem and the artifact directory from a complete local #184 build. The directory contains the kernel module archive and its SHA-256 manifest.
+
+```sh
+sudo bash armada/stage-opd2515-modules.sh ROOTFS_COPY KERNEL_ARTIFACT_DIR
+```
+
+The script installs the distribution-layout module tree, regenerates its dependency metadata and enables the OPD2515 power telemetry, OTG sleep inhibitor and controller services. The OTG loader checks the connector description and probes the temperature provider before enabling the tested UCSI mode. This staging step selects the newly built modules through modprobe. The previous device installation used some separately staged module copies, so the assembled system requires a fresh hardware regression test after the remaining boot and userspace assets are included.

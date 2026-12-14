@@ -1,0 +1,12 @@
+[Unit]
+Description=Load the Xbox-compatible controller driver on OPD2515 diag68
+ConditionKernelVersion=7.4.0-rc1-opd2515-diag68
+ConditionPathExists=!/sys/module/xpad
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/modprobe xpad
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

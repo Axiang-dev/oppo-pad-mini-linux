@@ -1,0 +1,61 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
+import os
+import select
+import sys
+import time
+from pathlib import Path
+
+from gi.repository import Gio, GLib
+
+
+def inhibit_sleep(bus):
+    reply, fds = bus.call_with_unix_fd_list_sync(
+        "org.freedesktop.login1",
+        "/org/freedesktop/login1",
+        "org.freedesktop.login1.Manager",
+        "Inhibit",
+        GLib.Variant("(ssss)", ("sleep", "USB-C", "USB-C is supplying power", "block")),
+        GLib.VariantType.new("(h)"),
+        Gio.DBusCallFlags.NONE,
+        5000,
+        None,
+        None,
+    )
+    return fds.get(reply.unpack()[0])
+
+
+def watch(path):
+    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+    while not path.exists():
+        time.sleep(1)
+
+    lock_fd = None
+    try:
+        with path.open("rb", buffering=0) as state:
+            poller = select.poll()
+            poller.register(state, select.POLLPRI)
+            inode = os.fstat(state.fileno())
+            while True:
+                state.seek(0)
+                output = state.read(16).strip()
+                if output == b"1" and lock_fd is None:
+                    lock_fd = inhibit_sleep(bus)
+                    print("USB-C sleep inhibitor acquired", flush=True)
+                elif output == b"0" and lock_fd is not None:
+                    os.close(lock_fd)
+                    lock_fd = None
+                    print("USB-C sleep inhibitor released", flush=True)
+                elif output not in (b"0", b"1"):
+                    raise ValueError(f"Invalid USB-C output state: {output!r}")
+
+                poller.poll(30000)
+                if not os.path.samestat(inode, path.stat()):
+                    raise OSError(f"USB-C output state node was replaced: {path}")
+    finally:
+        if lock_fd is not None:
+            os.close(lock_fd)
+
+
+if __name__ == "__main__":
+    watch(Path(sys.argv[1]))
