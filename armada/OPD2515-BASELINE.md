@@ -14,3 +14,13 @@ The tested tablet reports Armada 44, build `20261109.dfed5d6`. Its OS build ID m
 On the current test boot, `armada-guestos.service` and `steamos-manager.service` report failed status. Game behavior and the cause of these failures require separate verification. The desktop, touch, sound, Wi-Fi and Adreno 829 passed the GitHub-source kernel boot test.
 
 The lock file and this inventory are the starting point for assembling an OPD2515 rootfs from the pinned base. A clean installation and recovery have yet to be tested. The device inspection recorded system-level service names and paths. Personal configuration and device-specific addresses are outside the build inputs recorded here.
+
+## Unpack the pinned OCI base
+
+On Linux, run the script with Python 3.11 or later and umoci. Provide the cached raw manifest and layer blobs, plus the original configuration blob referenced by the manifest.
+
+```sh
+sudo python3 armada/unpack-rootfs.py OCI_CACHE RAW_CONFIG NEW_OUTPUT
+```
+
+The script verifies the manifest, configuration and each layer against their OCI digests. umoci applies the layers in manifest order, including OCI whiteouts, and places the base filesystem in `NEW_OUTPUT/bundle/rootfs`. Keep the cache available while accessing the OCI layout in `NEW_OUTPUT/oci`. The unpacked filesystem can be used independently of that layout.
