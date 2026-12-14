@@ -1,0 +1,16 @@
+# OPD2515 ArmadaOS rebuild baseline
+
+The tested tablet reports Armada 44, build `20261109.dfed5d6`. Its OS build ID matches the pinned ARM64 OCI image. The tablet has device-specific system changes on top of that base. `opd2515-build.lock.json` records the image digest and the exact source commit used to rebuild kernel #184.
+
+| Component | Current source of behavior |
+| --- | --- |
+| Base userspace | Armada OCI image from the lock file. The original project assembles it with `work/stage5/assemble-rootfs.sh` and prepares device files with `work/stage5/prepare-rootfs-v2.sh`. |
+| Early boot | The verified EFI entry starts the #184 kernel and initramfs, then mounts the existing ext4 `armada-root`. The existing BDS and Android boot path are part of the tested setup. |
+| Touch and Wi-Fi | The initramfs stages helpers and generates `opd2515-armada-touch.service` and `opd2515-armada-wifi.service` under `/run/systemd/system`. Sources in the original project include `work/stage5/boot-armada.sh` and `work/stage5/load-armada-wifi.sh`. |
+| Speaker | The boot-time `/usr` overlay supplies the speaker service and its assets. The service is active on the tablet even though its unit file is listed as disabled. Preserve how it is started when reconstructing the image. |
+| Persistent device services | Power telemetry, USB OTG sleep inhibition, Bluetooth address setup, Turnip, xpad and PlayStation helpers have units under `/etc/systemd/system`. Their published configuration must be reconstructed from project sources and safe defaults. |
+| System features | The tablet has an 8 GiB swap file and installed Fcitx packages. Locale, input methods and swap initialization belong to system staging. |
+
+On the current test boot, `armada-guestos.service` and `steamos-manager.service` report failed status. Game behavior and the cause of these failures require separate verification. The desktop, touch, sound, Wi-Fi and Adreno 829 passed the GitHub-source kernel boot test.
+
+The lock file and this inventory are the starting point for assembling an OPD2515 rootfs from the pinned base. A clean installation and recovery have yet to be tested. The device inspection recorded system-level service names and paths. Personal configuration and device-specific addresses are outside the build inputs recorded here.

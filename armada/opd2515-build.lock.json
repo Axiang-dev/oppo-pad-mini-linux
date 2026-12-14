@@ -1,0 +1,15 @@
+{
+  "device": "OPD2515",
+  "rootfs": {
+    "image": "ghcr.io/armada-os/armada@sha256:0f0c990818303ae621c7bcbd10979409aa1143a12e2457f3c0c0452652d35d73",
+    "platform": "linux/arm64",
+    "build_id": "20261109.dfed5d6",
+    "layers": 128
+  },
+  "kernel": {
+    "repository": "https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel.git",
+    "commit": "970684e50fa7b50a3f801163c8a18fb595e85c54",
+    "release": "7.4.0-rc1-opd2515-diag68",
+    "build": 184
+  }
+}
