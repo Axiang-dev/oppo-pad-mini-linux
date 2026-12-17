@@ -13,6 +13,13 @@ The tested tablet reports Armada 44, build `20261109.dfed5d6`. Its OS build ID m
 
 On the current test boot, `armada-guestos.service` and `steamos-manager.service` report failed status. Game behavior and the cause of these failures require separate verification. The desktop, touch, sound, Wi-Fi and Adreno 829 passed the GitHub-source kernel boot test.
 
+In a follow-up test on the existing root filesystem, a USB hub keyboard and a
+2.4 GHz controller worked after reconnecting the hub. Physical-keyboard
+English/Pinyin switching worked. The Bluetooth controller's browser mapping
+also matched the buttons. One earlier hub insertion failed for an undetermined
+reason. The existing OTG module was active during the successful test, so the
+module staged from the rebuilt kernel still needs a fresh-image test.
+
 The lock file and this inventory are the starting point for assembling an OPD2515 rootfs from the pinned base. A clean installation and recovery have yet to be tested. The device inspection recorded system-level service names and paths. Personal configuration and device-specific addresses are outside the build inputs recorded here.
 
 ## Unpack the pinned OCI base

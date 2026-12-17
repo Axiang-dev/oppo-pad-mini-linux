@@ -19,8 +19,9 @@ DENIED_SUFFIXES = {
     ".p12", ".rar", ".tar", ".xz", ".zip", ".zst",
 }
 TEXT_SUFFIXES = {
-    "", ".c", ".config", ".editorconfig", ".gitattributes", ".gitignore",
-    ".json", ".md", ".patch", ".py", ".sh", ".txt", ".yml", ".yaml",
+    "", ".c", ".conf", ".config", ".desktop", ".editorconfig",
+    ".gitattributes", ".gitignore", ".json", ".md", ".patch", ".py",
+    ".service", ".sha256sums", ".sh", ".txt", ".yml", ".yaml",
 }
 
 

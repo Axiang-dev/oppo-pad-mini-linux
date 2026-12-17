@@ -1,9 +1,14 @@
 # Armada OS integration
 
-Armada OS integration has not reached a tested milestone for OPD2515.
+On one OPD2515, `NativeGh184.efi` booted the GitHub-source #184 kernel into
+Plasma using the tablet's existing Armada OS root filesystem. The desktop,
+touchscreen, internal speaker playback, Wi-Fi, and Adreno 829 were verified.
+The same boot also passed a follow-up check with a USB hub keyboard, a 2.4 GHz
+controller, and English/Pinyin switching on the physical keyboard. The existing
+root filesystem supplied the active OTG module and input packages in that test.
 
-The current source tree provides a diagnostic Linux kernel and USB-accessible
-RAM initramfs. Any future Armada layer must retain the documented boot,
-recovery, power, and thermal safety requirements. Do not publish an installer
-until a device can cold boot into the user-visible operating system and return
-to the original software through a tested recovery path.
+The [rebuild baseline](OPD2515-BASELINE.md) records the pinned OCI base and
+kernel, the available staging commands, and the components supplied by the
+installed system. Completing the Armada OS image requires packaging the EFI
+and early-boot environment, assembling the remaining userspace overlays and
+firmware inputs, and testing a fresh installation and recovery.
