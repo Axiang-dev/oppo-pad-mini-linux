@@ -91,7 +91,8 @@ and helper script. The swap file is allocated on the device.
 
 Run on Linux with Python 3.11+, umoci, cpio, Git, the kmod utilities, systemd,
 binutils and e2fsprogs. Provide fresh work and output directories on filesystems
-with room for the unpacked tree and the 32 GiB image.
+with room for the unpacked tree and the 32 GiB image. On WSL, use its native
+Linux filesystem for both directories to avoid slow per-file I/O to Windows.
 
 ```sh
 sudo bash armada/build-opd2515-package.sh \
@@ -112,6 +113,13 @@ and writes `NativeGh184.efi`, `NativeGh184.img`, `armada-root.ext4` and
 `SHA256SUMS` to the output directory. The boot build and local input acquisition
 remain separate prerequisites. The command runs filesystem checks and does not
 write to a tablet.
+
+If the build reached image creation and stopped there, keep the assembled tree
+and retry packaging into a new output directory.
+
+```sh
+sudo bash armada/pack-opd2515-rootfs.sh NEW_WORK/bundle/rootfs VERIFIED_BOOT ROOT_UUID NEW_OUTPUT
+```
 
 ### Build and stage the monitor plugin
 

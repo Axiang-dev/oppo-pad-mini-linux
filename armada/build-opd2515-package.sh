@@ -45,17 +45,4 @@ bash "$here/stage-opd2515-device.sh" "$root" "$boot" "$firmware" "$adsp" "$addre
 bash "$here/stage-opd2515-swap.sh" "$root"
 bash "$here/stage-opd2515-monitor.sh" "$root" "$monitor"
 
-mkdir -m 0700 -- "$output"
-install -m 0600 "$boot/result/NativeGh184.efi" "$boot/result/NativeGh184.img" "$output/"
-image="$output/armada-root.ext4"
-install -m 0600 /dev/null "$image"
-truncate -s 32G "$image"
-mke2fs -q -t ext4 -L armada-root -U "$uuid" -m 1 -d "$root" "$image"
-e2fsck -fn "$image" | tee "$output/e2fsck.txt"
-test "$(blkid -p -s UUID -o value "$image")" = "$uuid"
-test "$(blkid -p -s LABEL -o value "$image")" = armada-root
-(
-    cd "$output"
-    sha256sum NativeGh184.efi NativeGh184.img armada-root.ext4 > SHA256SUMS
-)
-printf 'OPD2515 package verified at %s\n' "$output"
+bash "$here/pack-opd2515-rootfs.sh" "$root" "$boot" "$uuid" "$output"
