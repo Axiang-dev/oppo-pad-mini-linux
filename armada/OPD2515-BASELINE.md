@@ -20,6 +20,11 @@ also matched the buttons. One earlier hub insertion failed for an undetermined
 reason. The existing OTG module was active during the successful test, so the
 module staged from the rebuilt kernel still needs a fresh-image test.
 
+The first clean installation passed the USB hub test with a controller,
+keyboard, and mouse. Its speaker service reported missing
+`qcom/opd2515/adsp.mdt` during ADSP startup. Speaker playback still requires
+a device test after staging those files.
+
 The lock file and this inventory are the starting point for assembling an OPD2515 rootfs from the pinned base. A clean installation and recovery have yet to be tested. The device inspection recorded system-level service names and paths. Personal configuration and device-specific addresses are outside the build inputs recorded here.
 
 ## Unpack the pinned OCI base
@@ -51,3 +56,16 @@ sudo bash armada/stage-opd2515-input.sh ROOTFS_COPY VERIFIED_RPM_CACHE
 ```
 
 The stage configures the existing Armada account with Plasma Keyboard for English and Simplified Chinese touch input. A user service selects Fcitx Pinyin when a physical keyboard is detected. The system service uses the checksummed RPMs at first boot on the target. The tested build checks Fedora package signatures offline with rpmkeys and runs an RPM transaction test against the pinned root filesystem before staging. The committed files include the checksums and configuration. The package cache is a local input.
+
+## Stage the locally extracted ADSP firmware
+
+Supply the verified OPD2515 ADSP split firmware, including `adsp.mdt`,
+`adsp_dtb.mdt`, the associated segment files and their `SHA256SUMS` manifest.
+Use the firmware extracted from the device's matched stock build.
+
+```sh
+sudo bash armada/stage-opd2515-adsp.sh ROOTFS_COPY LOCAL_ADSP_FIRMWARE
+```
+
+The script verifies the local firmware and the installed copies under
+`usr/lib/firmware/qcom/opd2515`. Keep the firmware outside the public repository.
