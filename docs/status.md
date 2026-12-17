@@ -1,5 +1,10 @@
 # Current status
 
+For the ArmadaOS #184 source preview and its device tests, see the
+[build baseline](../armada/OPD2515-BASELINE.md) and
+[deployment checklist](armada-deployment-checklist.zh-CN.md). The status below
+records the earlier RAM-only diagnostic baseline.
+
 Last evidence review: 2026-11-26.
 
 ## Summary

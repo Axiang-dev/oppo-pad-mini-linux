@@ -8,20 +8,20 @@
 
 ## 项目概览
 
-本仓库保存 OPPO Pad Mini OPD2515 原生 ARM64 Linux 移植的可复现源码边界、诊断补丁、内核配置、显示实验工具和硬件状态记录。项目仍处在早期开发阶段，没有可安装给普通用户的系统镜像。
+本仓库提供 OPPO Pad Mini OPD2515 的 ArmadaOS 构建源码。#184 内核源码在[独立内核仓库](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)。系统组装、固件输入和验收步骤见[中文部署与发布清单](docs/armada-deployment-checklist.zh-CN.md)。
 
-当前可确认的最远节点是：打补丁的主线诊断内核进入 RAM-only initramfs，提供 USB ACM 控制台；固件开机画面可见；原生蓝、红测试帧在 DPU INTF 产生不同 CRC；原生接管后 XN254 内屏变黑。EXP-057 用于读取 DSI command MDP0，只完成构建，尚未进行实机测试。
+当前源码预览已在一台 OPD2515 上启动进入 Plasma。真机验证了触控、Wi-Fi、补齐固件后的扬声器播放，以及 USB 手柄、键盘和鼠标。最新组装镜像仍需整包安装和恢复验证，目前还没有面向普通用户的安装器。
 
-编译成功、DRM card 出现、帧计数增长或模块加载都不是内屏点亮的证据。GPU、触控、Wi-Fi、蓝牙、音频、充电和休眠也尚未达到可发布状态。
+本仓库继续保留早期的 RAM-only 诊断、显示实验和相关记录。
 
 ## 支持的设备
 
 | 设备 | 状态 | 已测试软件 | 说明 |
 |---|---|---|---|
-| OPPO Pad Mini OPD2515 | 实验性 | ColorOS 16，16.0.10.500 CN01 | 一台已记录硬件配置到达 RAM-initramfs 诊断节点 |
+| OPPO Pad Mini OPD2515 | 实验性 | ColorOS 16，16.0.10.500 CN01 | 一台测试机以 #184 内核启动 ArmadaOS |
 | OPPO Pad Mini OPD2516 或其他变体 | 不支持 | 无 | 没有运行时证据，不应在其他型号上使用 |
 
-## 当前状态
+## 早期诊断基线
 
 | 子系统 | 状态 | 证据边界 |
 |---|---|---|

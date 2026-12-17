@@ -10,27 +10,24 @@ upstream project named here.
 
 ## Project overview
 
-This repository preserves the reproducible source and evidence boundary of an
-OPPO Pad Mini OPD2515 port to native ARM64 Linux. It contains a diagnostic
-mainline kernel patch, the tested kernel configuration, display bring-up
-instruments, build tooling, and a hardware status matrix.
+This repository provides the ArmadaOS system build sources for the OPPO Pad
+Mini OPD2515. The [separate Linux kernel repository](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)
+hosts the #184 source baseline. See the [ArmadaOS build guide](armada/OPD2515-BASELINE.md)
+and the [Chinese deployment checklist](docs/armada-deployment-checklist.zh-CN.md).
 
-The project is in early development. There is no supported installer, end-user
-image, or production-ready Linux distribution for OPD2515. A compiled kernel or
-an enumerated DRM device does not establish that the internal display, GPU,
-touchscreen, wireless, audio, or power-management paths work.
+The current source preview has booted into Plasma on one OPD2515. The test unit
+has exercised touch, Wi-Fi, speaker playback after firmware staging, and USB
+input. The newest assembled image still requires a complete installation and
+recovery test. No supported end-user installer is available.
 
-The current diagnostic kernel reaches a RAM-only initramfs and exposes a USB ACM
-console. The firmware splash is visible before native takeover. Native DPU
-frame signatures differ for blue and red test frames, but the internal XN254
-panel becomes black after takeover. EXP-057 was prepared to inspect the DSI
-command engine and has not run on hardware.
+The repository also retains the initial RAM-only diagnostics and display
+bring-up evidence for reproducibility.
 
 ## Supported devices
 
 | Device | Status | Tested software | Notes |
 |---|---|---|---|
-| OPPO Pad Mini OPD2515 | Experimental | ColorOS 16, build 16.0.10.500 CN01 | One physical configuration reached the RAM-initramfs diagnostic stage. |
+| OPPO Pad Mini OPD2515 | Experimental | ColorOS 16, build 16.0.10.500 CN01 | One test tablet booted ArmadaOS with the #184 kernel. |
 | OPPO Pad Mini OPD2516 or other variants | Unsupported | None | No runtime evidence exists. Do not use this repository on another model. |
 
 Support is tied to the documented hardware and firmware family. Bootloader
@@ -56,7 +53,7 @@ components must be revalidated.
 See [docs/hardware.md](docs/hardware.md) for source qualifications and the
 strict distinction between vendor-tree identification and mainline support.
 
-## Current status
+## Initial diagnostic baseline
 
 | Area | Status | Evidence boundary |
 |---|---|---|
