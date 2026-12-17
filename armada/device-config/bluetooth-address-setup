@@ -1,0 +1,54 @@
+#!/bin/bash
+set -euo pipefail
+export LC_ALL=C
+address=$(</etc/opd2515/bluetooth-address)
+if [[ ! $address =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ||
+      $address == 00:00:00:00:00:00 ||
+      $address == 02:00:00:00:00:00 ||
+      $address == FF:FF:FF:FF:FF:FF ||
+      $((16#${address:0:2} & 1)) != 0 ]]; then
+    echo 'Invalid OPD2515 Bluetooth address' >&2
+    exit 1
+fi
+
+for ((attempt=0; attempt<45; attempt++)); do
+    for controller in /sys/class/bluetooth/hci[0-9]*; do
+        [[ -e $controller ]] || continue
+        [[ $(readlink -f "$controller") == */898000.serial/* ]] || continue
+        hci=${controller##*/}
+        if configured=$(printf "" | timeout 2 /usr/bin/btmgmt -i "$hci" info 2>/dev/null) &&
+                [[ $configured == *"$hci:"* ]]; then
+            exit 0
+        fi
+
+        options=$(printf "" | timeout 2 /usr/bin/btmgmt extinfo 2>/dev/null) || continue
+        if ! awk -v index_name="$hci:" '
+            $1 == index_name { selected = ($2 == "Unconfigured") }
+            $1 ~ /^hci[0-9]+:$/ && $1 != index_name { selected = 0 }
+            selected && $1 == "missing" && $2 == "options:" {
+                for (i = 3; i <= NF; i++)
+                    if ($i == "public-address") found = 1
+            }
+            END { exit !found }
+        ' <<<"$options"; then
+            continue
+        fi
+        if ! printf "" | timeout 12 /usr/bin/btmgmt -i "$hci" public-addr "$address" >/dev/null 2>&1; then
+            echo 'Failed to configure the onboard Bluetooth address' >&2
+            exit 1
+        fi
+        for ((check=0; check<10; check++)); do
+            configured=$(printf "" | timeout 2 /usr/bin/btmgmt -i "$hci" info 2>/dev/null) || configured=
+            if [[ $configured == *"$hci:"* && ${configured^^} == *"${address^^}"* ]]; then
+                echo 'Onboard Bluetooth address configured'
+                exit 0
+            fi
+            sleep 1
+        done
+        echo 'Onboard Bluetooth address could not be verified' >&2
+        exit 1
+    done
+    sleep 1
+done
+echo 'The onboard Bluetooth controller did not become ready' >&2
+exit 1

@@ -86,3 +86,46 @@ unit. The unit allocates the 8 GiB swap file on the target ext4 filesystem at
 first boot and checks existing files before reusing them. Leave enough free
 space in the target root filesystem. The installation image carries the units
 and helper script. The swap file is allocated on the device.
+
+## Build the OPD2515 installation package
+
+Run on Linux with Python 3.11+, umoci, cpio, Git, the kmod utilities, systemd,
+binutils and e2fsprogs. Provide fresh work and output directories on filesystems
+with room for the unpacked tree and the 32 GiB image.
+
+```sh
+sudo bash armada/build-opd2515-package.sh \
+  OCI_CACHE RAW_CONFIG VERIFIED_BOOT STOCK_FIRMWARE ADSP_FIRMWARE RPM_CACHE \
+  MONITOR_ASSETS BT_ADDRESS_FILE ROOT_UUID NEW_WORK NEW_OUTPUT
+```
+
+`VERIFIED_BOOT` is the #184 build directory with the locked source checkout at
+`linux-clean`, the rebuilt ramdisk at `inputs/rebuilt-autonomous.cpio` and the
+EFI, kernel payload, module archive and checksums in `result`. The script checks
+the checkout revision and the root UUID expected by that ramdisk. `STOCK_FIRMWARE`
+contains the extracted `vendor` and `odm` trees. `BT_ADDRESS_FILE` contains the
+target device's factory Bluetooth address. Keep private inputs and the resulting
+device-specific image in local storage.
+
+The build verifies and unpacks the locked OCI image, applies the OPD2515 stages,
+and writes `NativeGh184.efi`, `NativeGh184.img`, `armada-root.ext4` and
+`SHA256SUMS` to the output directory. The boot build and local input acquisition
+remain separate prerequisites. The command runs filesystem checks and does not
+write to a tablet.
+
+### Build and stage the monitor plugin
+
+Build the [Adreno plugin](system-monitor/) on ARM64 using Qt 6, KF6 CoreAddons
+and libksysguard development files compatible with the locked Armada userspace.
+
+```sh
+cmake -S armada/system-monitor -B monitor-build
+cmake --build monitor-build
+(cd monitor-build && sha256sum ksystemstats_plugin_gpu.so > SHA256SUMS)
+```
+
+Pass `monitor-build` as `MONITOR_ASSETS`. The staging step verifies the checksum
+and AArch64 binary, then adds a Plasma user-service override. KDE's packaged
+Overview and History pages keep the normal CPU, physical memory and swap sensors.
+The plugin supplies the missing Adreno usage sensor and exposes core frequency.
+The KDE service uses its packaged plugin when the kernel lacks the GPU load node.

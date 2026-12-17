@@ -1,0 +1,14 @@
+[Unit]
+Description=Configure the OPD2515 onboard Bluetooth address
+ConditionPathExists=/sys/firmware/devicetree/base/soc@0/geniqup@8c0000/serial@898000/bluetooth
+ConditionPathExists=/etc/opd2515/bluetooth-address
+Before=bluetooth.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /etc/opd2515/bluetooth-address-setup
+RemainAfterExit=yes
+TimeoutStartSec=55
+
+[Install]
+WantedBy=multi-user.target

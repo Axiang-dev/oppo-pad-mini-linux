@@ -1,0 +1,17 @@
+[AC][Display]
+LockBeforeTurnOffDisplay=true
+
+[AC][SuspendAndShutdown]
+PowerButtonAction=128
+
+[Battery][Display]
+LockBeforeTurnOffDisplay=true
+
+[Battery][SuspendAndShutdown]
+PowerButtonAction=128
+
+[LowBattery][Display]
+LockBeforeTurnOffDisplay=true
+
+[LowBattery][SuspendAndShutdown]
+PowerButtonAction=128
