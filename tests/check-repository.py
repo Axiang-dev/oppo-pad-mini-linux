@@ -21,7 +21,7 @@ DENIED_SUFFIXES = {
 TEXT_SUFFIXES = {
     "", ".c", ".conf", ".config", ".desktop", ".editorconfig",
     ".gitattributes", ".gitignore", ".json", ".md", ".patch", ".py",
-    ".service", ".sha256sums", ".sh", ".txt", ".yml", ".yaml",
+    ".service", ".sha256sums", ".sh", ".swap", ".txt", ".yml", ".yaml",
 }
 
 

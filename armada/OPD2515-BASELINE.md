@@ -69,3 +69,15 @@ sudo bash armada/stage-opd2515-adsp.sh ROOTFS_COPY LOCAL_ADSP_FIRMWARE
 
 The script verifies the local firmware and the installed copies under
 `usr/lib/firmware/qcom/opd2515`. Keep the firmware outside the public repository.
+
+## Stage the disk swap configuration
+
+```sh
+sudo bash armada/stage-opd2515-swap.sh ROOTFS_COPY
+```
+
+This sets the stock `zram0` configuration to zero and enables a systemd swap
+unit. The unit allocates the 8 GiB swap file on the target ext4 filesystem at
+first boot and checks existing files before reusing them. Leave enough free
+space in the target root filesystem. The installation image carries the units
+and helper script. The swap file is allocated on the device.

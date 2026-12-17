@@ -1,0 +1,12 @@
+[Unit]
+Description=Prepare the OPD2515 disk swap file
+DefaultDependencies=no
+RequiresMountsFor=/var/lib/opd2515/swap
+After=local-fs.target
+Before=var-lib-opd2515-swap-swapfile.swap shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/etc/opd2515/create-swap
+RemainAfterExit=yes

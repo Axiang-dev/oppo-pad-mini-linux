@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-only
+set -euo pipefail
+
+directory=/var/lib/opd2515/swap
+file=$directory/swapfile
+bytes=8589934592
+
+test "$(realpath -m -- "$directory")" = "$directory"
+install -d -m 0700 "$directory"
+test "$(findmnt -n -o FSTYPE -T "$directory")" = ext4
+test ! -L "$file"
+
+if [[ ! -e "$file" ]]; then
+    temporary=$(mktemp "$directory/.swapfile.XXXXXX")
+    trap 'rm -f -- "$temporary"' EXIT
+    fallocate -l "$bytes" "$temporary"
+    mkswap "$temporary"
+    mv -nT -- "$temporary" "$file"
+fi
+
+test -f "$file"
+test "$(stat -c '%a:%u:%s' "$file")" = "600:0:$bytes"
+test "$(blkid -p -s TYPE -o value "$file")" = swap

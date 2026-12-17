@@ -1,0 +1,10 @@
+[Unit]
+Description=OPD2515 disk swap
+Requires=opd2515-swapfile.service
+After=opd2515-swapfile.service
+
+[Swap]
+What=/var/lib/opd2515/swap/swapfile
+
+[Install]
+WantedBy=swap.target
