@@ -28,6 +28,8 @@ depmod -b "$root" "$release"
 install -D -m 0755 "$assets/opd2515-usb-otg-load" "$root/etc/modprobe.d/opd2515-usb-otg-load"
 install -D -m 0644 "$assets/opd2515-usb-otg.conf" "$root/etc/modprobe.d/opd2515-usb-otg.conf"
 install -D -m 0755 "$assets/opd2515-otg-sleep-inhibit" "$root/var/lib/opd2515/usb-otg/opd2515-otg-sleep-inhibit"
+install -D -m 0644 "$assets/90-opd2515-no-internal-controller.conf" \
+    "$root/etc/systemd/system/armada-controller-type.service.d/90-opd2515-no-internal-controller.conf"
 units=(opd2515-otg-sleep-inhibit.service opd2515-power-telemetry.service
        opd2515-xpad.service opd2515-playstation.service)
 for unit in "${units[@]}"; do

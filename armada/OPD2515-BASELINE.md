@@ -47,6 +47,11 @@ sudo bash armada/stage-opd2515-modules.sh ROOTFS_COPY KERNEL_ARTIFACT_DIR
 
 The script installs the distribution-layout module tree, regenerates its dependency metadata and enables the OPD2515 power telemetry, OTG sleep inhibitor and controller services. The OTG loader checks the connector description and probes the temperature provider before enabling the tested UCSI mode. This staging step selects the newly built modules through modprobe. The previous device installation used some separately staged module copies, so the assembled system requires a fresh hardware regression test after the remaining boot and userspace assets are included.
 
+The module stage also skips boot-time controller-type selection on OPD2515.
+The tablet has no integrated gamepad, and the upstream service otherwise waits
+for an InputPlumber composite device ahead of the display manager. InputPlumber
+and the external controller drivers remain available.
+
 ## Stage the bilingual input configuration
 
 Supply the Fedora 44 ARM64 and noarch RPMs listed in `device-config/input/fcitx-rpms.SHA256SUMS` from a verified local cache.
