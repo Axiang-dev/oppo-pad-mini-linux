@@ -12,3 +12,7 @@ kernel, the available staging commands, and the components supplied by the
 installed system. Completing the Armada OS image requires packaging the EFI
 and early-boot environment, assembling the remaining userspace overlays and
 firmware inputs, and testing a fresh installation and recovery.
+
+The [Chinese deployment checklist](../docs/armada-deployment-checklist.zh-CN.md)
+lists the system components, device-specific inputs, and outstanding release
+acceptance tests.
