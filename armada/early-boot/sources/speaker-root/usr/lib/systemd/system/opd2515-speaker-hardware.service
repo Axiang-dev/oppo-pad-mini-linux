@@ -1,0 +1,17 @@
+[Unit]
+Description=OPD2515 Audio DSP and speaker card
+After=local-fs.target systemd-udevd.service
+Before=display-manager.service alsa-state.service alsa-restore.service
+ConditionPathExists=/sys/firmware/devicetree/base/compatible
+
+[Service]
+Type=notify
+NotifyAccess=all
+KillMode=mixed
+RuntimeDirectory=opd2515-speaker-hardware
+ExecStart=/usr/libexec/opd2515/opd2515-speaker-hardware.sh /usr/lib/opd2515/speaker-assets
+TimeoutStartSec=25s
+TimeoutStopSec=20s
+
+[Install]
+WantedBy=graphical.target

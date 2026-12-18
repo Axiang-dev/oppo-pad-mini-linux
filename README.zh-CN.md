@@ -10,7 +10,9 @@
 
 本仓库提供 OPPO Pad Mini OPD2515 的 ArmadaOS 构建源码。#184 内核源码在[独立内核仓库](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)。系统组装、固件输入和验收步骤见[中文部署与发布清单](docs/armada-deployment-checklist.zh-CN.md)。
 
-当前源码预览已在一台 OPD2515 上启动进入 Plasma。真机验证了触控、Wi-Fi、补齐固件后的扬声器播放，以及 USB 手柄、键盘和鼠标。最新组装镜像仍需整包安装和恢复验证，目前还没有面向普通用户的安装器。
+一台 OPD2515 已完成独立镜像重建、刷入后整镜像读回校验，以及通过 BDS 在
+ColorOS 和 Armada 之间切换。实机已验证桌面、触控、Wi-Fi、扬声器、USB 外设和
+8 GiB 交换空间。项目仍处于实验阶段。见[本地安装包构建说明](docs/opd2515-install-preparation.md)和[源码预览版](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases)。
 
 本仓库继续保留早期的 RAM-only 诊断、显示实验和相关记录。
 
@@ -22,6 +24,8 @@
 | OPPO Pad Mini OPD2516 或其他变体 | 不支持 | 无 | 没有运行时证据，不应在其他型号上使用 |
 
 ## 早期诊断基线
+
+下表记录早期 RAM-only 诊断结果，当前真机进度见上文。
 
 | 子系统 | 状态 | 证据边界 |
 |---|---|---|
@@ -56,18 +60,18 @@
 | 无线 | 厂商数据中的 WCN7750 家族集成 |
 | 音频 | 厂商数据中的两颗 TFA98xx 放大器 |
 
-## 已知问题
+## 当前限制
 
-- XN254 内屏在固件 splash 交接后仍黑屏。
-- DPU 帧 CRC 只证明图像到达 DPU 接口采样点，不证明 DSI 传输或面板发光。
-- 当前测试镜像需要开发者自行取得原厂 `boot_b` 作为打包外壳，仓库不发布刷机镜像。
-- 本机验证过的 `boot_b` 路径不能直接外推到另一台设备。
-- GPU、触控、无线、音频、电源管理和休眠均未完成。
-- Armada OS、Gamescope、FEX、Proton、DXVK、VKD3D-Proton 尚无可用设备节点。
+- 已验证的是一台 OPD2515 及其现有 BDS 双启动布局。
+- 本机安装镜像包含原厂固件和设备专用数据，公开安装流程需从使用者自己的设备读取。
+- SUPERVOOC 快充，以及部分游戏和 Vulkan 环境仍需验证。
 
 ## 构建入口
 
-内核基线固定为 Linux commit `6a876df4686788cd39128b62d7fcbff62f39278f`。
+ArmadaOS 桌面版使用独立内核仓库的 #184。带固件采集、EFI 和根镜像组装的入口见
+[本地安装包构建说明](docs/opd2515-install-preparation.md)。
+
+早期 RAM-only 诊断使用 Linux commit `6a876df4686788cd39128b62d7fcbff62f39278f`。
 
 ```sh
 ./scripts/setup.sh
@@ -88,9 +92,11 @@
 
 ## 安装与恢复
 
-仓库当前不提供普通用户安装流程。开发测试要求：原厂 `boot_b` 已备份并校验、实体键进入标准 Fastboot 的路径已验证、每次分区写入均获得明确授权。测试前必须知道串口或 USB 完全丢失时如何进入 Fastboot。
+已配置 BDS 和 Armada 分区的 OPD2515 可按[本地安装包构建说明](docs/opd2515-install-preparation.md)
+准备候选包。首次安装 BDS 与分区的公开流程仍待验证。早期诊断的 `boot_b` 方案见
+[恢复说明](docs/recovery.md)。
 
-## 路线图
+## 早期点亮路线图
 
 1. 完成 DPU INTF 之后的 DSI command、DSC、lane/PHY 和 XN254 可见输出验证。
 2. 完成亮度、熄屏/亮屏、电源时序和冷启动回归。

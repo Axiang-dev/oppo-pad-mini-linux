@@ -1,0 +1,13 @@
+[Unit]
+Description=OPD2515 internal speaker feedback
+PartOf=graphical-session.target
+After=pipewire-pulse.socket wireplumber.service
+Wants=pipewire-pulse.socket wireplumber.service
+
+[Service]
+ExecStart=/usr/bin/python3 /usr/libexec/opd2515/speaker-feedback-follow.py alsa_output.platform-opd2515-speaker-card-probe.HiFi__Speaker__sink
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=graphical-session.target

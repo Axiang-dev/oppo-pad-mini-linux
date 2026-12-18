@@ -1,0 +1,32 @@
+#!/bin/sh
+# Explicitly start the GPU stack from the diagnostic shell.
+set -eu
+bb=/bin/busybox
+clock=/sys/bus/platform/devices/3d90000.clock-controller
+smmu=/sys/bus/platform/devices/3da0000.iommu
+gpu=/sys/firmware/devicetree/base/soc@0/gpu@3d00000
+[ "$($bb tr -d '\000' < "$gpu/status")" = okay ]
+[ -x /bin/return-bootloader ]
+[ ! -d /sys/module/msm ]
+[ ! -d /sys/module/gpucc_kaanapali ]
+[ -w /sys/bus/platform/drivers_probe ]
+# Arm before any clock, SMMU or GPU probe. The RAM image then reboots to EXP-114.
+$bb mkdir /run/exp119-gpu-started
+printf '12\n' >/proc/sys/kernel/panic
+/bin/gpu-reboot-guard 110 </dev/null >/dev/ttyGS0 2>&1 &
+watchdog=$!
+kill -0 "$watchdog"
+echo "EXP119_RECOVERY_ARMED pid=$watchdog"
+echo EXP119_GPU_BEGIN >/dev/kmsg
+$bb insmod /modules/gpucc-kaanapali.ko
+[ "$($bb basename "$($bb readlink "$clock/driver")")" = gpucc-kaanapali ]
+echo EXP119_GPUCC_BOUND
+if [ ! -L "$smmu/driver" ]; then
+    printf '3da0000.iommu' >/sys/bus/platform/drivers_probe
+fi
+[ "$($bb basename "$($bb readlink "$smmu/driver")")" = arm-smmu ]
+echo EXP119_SMMU_BOUND
+/bin/sh /modules/load-native-display.sh
+echo EXP119_MODULES_READY
+$bb ls -l /dev/dri
+$bb dmesg | $bb sed -n '/EXP119_GPU_BEGIN/,$p' | $bb tail -100

@@ -1,0 +1,17 @@
+qcom_glink_smem.ko
+qrtr.ko
+qrtr-smd.ko
+qmi_helpers.ko
+qcom_sysmon.ko
+qcom_q6v5.ko
+mdt_loader.ko
+qcom_common.ko
+qmi_tmd.ko
+qcom_pil_info.ko
+qcom_q6v5_pas.ko
+cfg80211.ko
+libarc4.ko
+mac80211.ko
+mhi.ko
+ath12k.ko
+ath12k_wifi7.ko

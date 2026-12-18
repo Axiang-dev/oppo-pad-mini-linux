@@ -1,0 +1,296 @@
+#!/bin/sh
+# Rehearse or start Armada using the EXP-119 diagnostic ACM connection.
+set -u
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export SYSTEMD_COLORS=0
+bb=/bin/busybox
+guard=/bin/gpu-reboot-guard
+base=/run/opd2515-armada
+lower=$base/lower
+root=/opd2515-armada-root
+mode=${1-}
+disk=${2-/dev/sda17}
+armada_uuid=@ARMADA_ROOT_UUID@
+armada_partuuid=@ARMADA_ROOT_PARTUUID@
+moved=
+watchdog=
+old_panic=
+lower_mounted=0
+root_mounted=0
+mesa_mounted=0
+speaker_usr_mounted=0
+mesa_target=$root/usr/lib64/libgallium-26.2.6.so
+
+fail() {
+    echo "IVY_ARMADA_ABORT $*" >&2
+    if [ -n "$watchdog" ]; then
+        kill "$watchdog" 2>/dev/null || :
+    fi
+    for tree in $moved; do
+        $bb mount --move "$root/$tree" "/$tree" || echo "restore failed: /$tree" >&2
+    done
+    [ "$mesa_mounted" -eq 0 ] || $bb umount "$mesa_target"
+    [ "$speaker_usr_mounted" -eq 0 ] || $bb umount "$root/usr"
+    [ "$root_mounted" -eq 0 ] || $bb umount "$root" 2>/dev/null || :
+    [ "$lower_mounted" -eq 0 ] || $bb umount "$lower" 2>/dev/null || :
+    if [ -n "$old_panic" ]; then
+        printf '%s\n' "$old_panic" >/proc/sys/kernel/panic || :
+    fi
+    if [ "$mode" != --check ] && [ "$$" -eq 1 ]; then
+        if [ -e "$base/diagnostic-console" ]; then
+            if [ -c /dev/ttyGS0 ]; then
+                exec </dev/ttyGS0 >/dev/ttyGS0 2>&1
+            fi
+            exec "$bb" sh -i
+        fi
+        exec "$bb" sleep 2147483647
+    fi
+    exit 1
+}
+
+case "$mode" in
+    --check)
+        [ "$($bb readlink /proc/self/ns/mnt)" != "$($bb readlink /proc/1/ns/mnt)" ] ||
+            fail 'Use a private mount namespace for --check'
+        ;;
+    --start|--stay|--stay-display|--stay-desktop|--persist-desktop) [ "$$" -eq 1 ] || fail 'Run as the existing diagnostic PID 1' ;;
+    *) echo "Usage: $0 --check|--start|--stay|--stay-display|--stay-desktop|--persist-desktop [/dev/sda17]" >&2; exit 2 ;;
+esac
+
+[ -c /dev/ttyGS0 ] || fail 'COM20 ACM endpoint is absent'
+[ -x /bin/return-bootloader ] || fail 'Fastboot return helper is absent'
+"$guard" --check || fail 'reboot guard unavailable'
+[ "$disk" = /dev/sda17 ] || fail 'use the independent Armada partition'
+$bb grep -qx 'PARTNAME=armada-root' /sys/class/block/sda17/uevent ||
+    fail 'unexpected Armada partition name'
+$bb grep -qix "PARTUUID=$armada_partuuid" /sys/class/block/sda17/uevent ||
+    fail 'unexpected Armada partition GUID'
+[ -b "$disk" ] || fail 'root block device absent'
+if $bb awk -v dev="$disk" '$1 == dev { found = 1 } END { exit !found }' /proc/mounts; then
+    fail 'root device already mounted'
+fi
+identity=$($bb blkid "$disk") || fail 'cannot identify root filesystem'
+case "$identity" in
+    *"UUID=\"$armada_uuid\""*) ;;
+    *) fail "Armada root UUID mismatch on $disk" ;;
+esac
+
+$bb mkdir -p "$root" "$lower" "$base/upper" "$base/work" || fail 'create staging directories'
+if [ "$mode" = --persist-desktop ]; then
+    [ "$disk" = /dev/sda17 ] || fail 'persistent mode requires Armada root'
+    $bb mount -t ext4 -o ro,noload "$disk" "$lower" || fail 'inspect Armada read-only'
+    lower_mounted=1
+    $bb grep -qx 'ID=armada' "$lower/usr/lib/os-release" || fail 'unexpected OS release'
+    $bb umount "$lower" || fail 'release Armada preflight mount'
+    lower_mounted=0
+    $bb mount -t ext4 -o rw "$disk" "$root" || fail 'mount writable Armada root'
+else
+    $bb mount -t ext4 -o ro,noload "$disk" "$lower" || fail 'mount Armada read-only lower'
+    lower_mounted=1
+    $bb mount -t overlay overlay -o "lowerdir=$lower,upperdir=$base/upper,workdir=$base/work" "$root" ||
+        fail 'mount RAM overlay'
+fi
+root_mounted=1
+if [ "$mode" = --persist-desktop ]; then
+    $bb mkdir -p "$base/speaker-usr-upper" "$base/speaker-usr-work" || fail 'create speaker overlay'
+    $bb mount -t overlay overlay \
+        -o "lowerdir=$root/usr,upperdir=$base/speaker-usr-upper,workdir=$base/speaker-usr-work" \
+        "$root/usr" || fail 'mount temporary speaker files over /usr'
+    speaker_usr_mounted=1
+fi
+if [ "$mode" = --stay-desktop ] || [ "$mode" = --persist-desktop ]; then
+    $bb cp -a /speaker-root/usr/. "$root/usr/" || fail 'stage desktop speaker services'
+fi
+$bb grep -Eq '^ID=(armada|"armada")$' "$root/usr/lib/os-release" || fail 'unexpected OS release'
+for tree in proc sys dev run; do
+    [ -d "$root/$tree" ] || fail "missing Armada mountpoint: $tree"
+done
+
+if [ "$mode" = --persist-desktop ]; then
+    units=/run/systemd/system
+else
+    units=$root/etc/systemd/system
+fi
+if [ "$mode" = --stay-desktop ] || [ "$mode" = --persist-desktop ]; then
+    if [ -f "$mesa_target" ] && [ ! -L "$mesa_target" ] &&
+        printf '%s  %s\n' b44a8aa6b88d78230e20343bfd5628980446da2e642702c32ab9b713e69d5e6f "$mesa_target" |
+        $bb sha256sum -c - >/dev/null 2>&1; then
+        $bb xz -dc /modules/armada/libgallium.xz >"$base/libgallium.so" ||
+            fail 'unpack Armada Mesa'
+        printf '%s  %s\n' da4f2cb3100845bb80233d1ac49307d69ad9b326e903e2c165de0113e2296337 "$base/libgallium.so" |
+            $bb sha256sum -c - || fail 'Armada Mesa checksum mismatch'
+        $bb mount --bind "$base/libgallium.so" "$mesa_target" || fail 'mount Armada Mesa'
+        mesa_mounted=1
+    fi
+fi
+$bb mkdir -p "$units" || fail 'create RAM-only unit directory'
+for unit in systemd-fsck-root.service systemd-remount-fs.service fstrim.timer fstrim.service \
+            e2scrub_all.timer e2scrub_all.service e2scrub_reap.service \
+            systemd-pstore.service serial-getty@ttyGS0.service ldconfig.service \
+            bootc-fetch-apply-updates.timer bootloader-update.service armada-bootimg-sync.service \
+            bootc-generic-growpart.service armada-update-reserve.service; do
+    $bb ln -sf /dev/null "$units/$unit" || fail "mask $unit"
+done
+$bb cat >"$units/opd2515-armada-probe.target" <<'TARGET'
+[Unit]
+Description=OPD2515 Armada multi-user diagnostic
+Requires=multi-user.target
+Wants=opd2515-armada-early.service opd2515-speaker-hardware.service
+After=multi-user.target
+AllowIsolate=yes
+TARGET
+[ $? -eq 0 ] || fail 'write diagnostic target'
+if [ -d /armada-wifi ]; then
+    $bb cp -a /armada-wifi "$base/wifi" || fail 'stage Armada Wi-Fi files'
+    $bb cat >"$units/opd2515-armada-wifi.service" <<'WIFI'
+[Unit]
+Description=OPD2515 onboard Wi-Fi
+DefaultDependencies=no
+Before=systemd-udev-trigger.service shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=20
+ExecStart=/bin/sh /run/opd2515-armada/wifi/load.sh
+WIFI
+    $bb mkdir -p "$units/multi-user.target.wants" || fail 'create Wi-Fi unit directory'
+    $bb ln -s ../opd2515-armada-wifi.service "$units/multi-user.target.wants/opd2515-armada-wifi.service" ||
+        fail 'enable Wi-Fi unit'
+fi
+if [ -e "$base/diagnostic-console" ]; then
+    $bb cat >"$units/opd2515-armada-console.service" <<'SERVICE'
+[Unit]
+Description=OPD2515 Armada diagnostic console
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/bin/sh -c 'echo IVY_ARMADA_CONSOLE_READY; exec /bin/sh -i'
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyGS0
+SERVICE
+    [ $? -eq 0 ] || fail 'write ACM console unit'
+    $bb mkdir -p "$units/opd2515-armada-probe.target.wants" || fail 'create diagnostic unit directory'
+    $bb ln -s ../opd2515-armada-console.service "$units/opd2515-armada-probe.target.wants/opd2515-armada-console.service" ||
+        fail 'enable ACM console unit'
+else
+    $bb ln -sf /dev/null "$units/opd2515-armada-console.service" || fail 'mask ACM console unit'
+fi
+$bb cat >"$units/opd2515-armada-early.service" <<'EARLY'
+[Unit]
+Description=OPD2515 early Armada serial marker
+DefaultDependencies=no
+Before=sysinit.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'echo IVY_ARMADA_SYSTEMD_EARLY >/dev/kmsg; if [ ! -e /run/opd2515-armada/autonomous ]; then echo IVY_ARMADA_SYSTEMD_EARLY >/dev/ttyGS0; fi'
+EARLY
+[ $? -eq 0 ] || fail 'write early serial unit'
+if [ "$mode" = --stay-desktop ] || [ "$mode" = --persist-desktop ]; then
+    [ -x "$base/hbp_input" ] && [ -s "$base/uinput.ko" ] ||
+        fail 'calibrated HBP desktop assets must be staged'
+    $bb mkdir -p "$root/etc/sddm.conf.d" "$units/opd2515-armada-probe.target.wants" ||
+        fail 'create desktop overlay config'
+    desktop_conf=$root/etc/sddm.conf.d/zzz-opd2515-desktop.conf
+    if [ ! -e "$desktop_conf" ]; then
+        $bb cat >"$desktop_conf.new" <<'SDDM'
+[Autologin]
+User=armada
+Session=armada-plasma.desktop
+Relogin=false
+SDDM
+        [ $? -eq 0 ] && $bb mv "$desktop_conf.new" "$desktop_conf" || fail 'write Plasma selection'
+    fi
+    $bb cat >"$units/opd2515-armada-touch.service" <<'TOUCH'
+[Unit]
+Description=OPD2515 calibrated touch after Plasma starts
+After=sddm.service
+Wants=sddm.service
+
+[Service]
+Type=exec
+ExecStartPre=/bin/sh -ec 'test -c /dev/uinput || /usr/sbin/insmod /run/opd2515-armada/uinput.ko'
+ExecStart=:/bin/sh -ec 'for n in $(seq 1 120); do if pgrep -x kwin_wayland >/dev/null && grep -qx enabled /sys/class/drm/card0-DSI-1/enabled; then exec /run/opd2515-armada/hbp_input --swap-xy; fi; sleep 1; done; echo "Plasma or DSI did not become ready" >&2; exit 1'
+TOUCH
+    [ $? -eq 0 ] || fail 'write delayed HBP service'
+    $bb ln -s ../opd2515-armada-touch.service "$units/opd2515-armada-probe.target.wants/opd2515-armada-touch.service" ||
+        fail 'enable desktop touch in RAM'
+fi
+
+$bb cat >"$base/enter-armada" <<'ENTRY'
+#!/bin/sh
+if [ -e /run/opd2515-armada/autonomous ]; then
+    log_target=kmsg
+    exec </dev/null >/dev/kmsg 2>&1
+else
+    log_target=console
+    exec </dev/ttyGS0 >/dev/ttyGS0 2>&1
+fi
+echo IVY_ARMADA_POST_SWITCH
+echo IVY_ARMADA_EXEC_SYSTEMD
+exec /sbin/init --unit=opd2515-armada-probe.target --log-target="$log_target" --log-level=info --show-status=yes
+ENTRY
+[ $? -eq 0 ] && $bb chmod 0700 "$base/enter-armada" || fail 'write switch_root entry'
+
+$bb chroot "$root" /bin/sh -ec 'test -x /sbin/init && test -f /usr/lib/os-release' ||
+    fail 'Armada ARM64 userspace execution'
+
+if [ "$mode" = --stay-display ] || [ "$mode" = --stay-desktop ] || [ "$mode" = --persist-desktop ]; then
+    fw=$root/usr/lib/firmware/qcom
+    for name in gen80900_sqe.fw gen80900_aqe.fw gen80900_gmu.bin; do
+        [ -f "$fw/opd2515/$name" ] || fail "missing Armada firmware: $name"
+        if [ ! -e "$fw/$name" ]; then
+            $bb ln -s "opd2515/$name" "$fw/$name" || fail "link Armada firmware: $name"
+        fi
+    done
+    clock=/sys/bus/platform/devices/3d90000.clock-controller
+    smmu=/sys/bus/platform/devices/3da0000.iommu
+    [ ! -d /sys/module/msm ] && [ ! -d /sys/module/gpucc_kaanapali ] ||
+        fail 'display preflight requires a clean diagnostic boot'
+    $bb insmod /modules/gpucc-kaanapali.ko || fail 'load GPU clock controller'
+    [ "$($bb basename "$($bb readlink "$clock/driver")")" = gpucc-kaanapali ] ||
+        fail 'GPU clock controller failed to bind'
+    echo IVY_ARMADA_GPUCC_READY
+    if [ ! -L "$smmu/driver" ]; then
+        printf '3da0000.iommu' >/sys/bus/platform/drivers_probe || fail 'probe GPU SMMU'
+    fi
+    [ "$($bb basename "$($bb readlink "$smmu/driver")")" = arm-smmu ] ||
+        fail 'GPU SMMU failed to bind'
+    echo IVY_ARMADA_GPU_SMMU_READY
+    /bin/sh /modules/load-native-display.sh || fail 'load native display modules'
+    [ -c /dev/dri/card0 ] && [ -c /dev/dri/renderD128 ] || fail 'missing DRM nodes'
+    echo IVY_ARMADA_DRM_READY
+fi
+
+if [ "$mode" = --start ]; then
+    old_panic=$($bb cat /proc/sys/kernel/panic) || fail 'read panic timer'
+    printf '12\n' >/proc/sys/kernel/panic || fail 'arm kernel panic timer'
+    "$guard" 150 </dev/null >/dev/ttyGS0 2>&1 &
+    watchdog=$!
+    kill -0 "$watchdog" || fail 'arm independent reboot timer'
+fi
+
+for tree in proc sys dev run; do
+    $bb mount --move "/$tree" "$root/$tree" || fail "move $tree"
+    moved="$tree $moved"
+done
+
+if [ "$mode" = --check ]; then
+    for tree in $moved; do
+        $bb mount --move "$root/$tree" "/$tree" || fail "restore $tree"
+        moved=${moved#"$tree "}
+    done
+    $bb umount "$root" || fail 'unmount check overlay'
+    root_mounted=0
+    $bb umount "$lower" || fail 'unmount check lower'
+    echo IVY_ARMADA_DRY_RUN_OK
+    exit 0
+fi
+
+echo "IVY_ARMADA_PRE_SWITCH PID=$$ MODE=$mode RECOVERY_PID=$watchdog"
+exec "$bb" switch_root "$root" "$base/enter-armada"

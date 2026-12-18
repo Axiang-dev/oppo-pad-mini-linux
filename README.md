@@ -14,11 +14,14 @@ This repository provides the ArmadaOS system build sources for the OPPO Pad
 Mini OPD2515. The [separate Linux kernel repository](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)
 hosts the #184 source baseline. See the [ArmadaOS build guide](armada/OPD2515-BASELINE.md)
 and the [Chinese deployment checklist](docs/armada-deployment-checklist.zh-CN.md).
+The [local package build guide](docs/opd2515-install-preparation.md) covers
+collecting device inputs and assembling the EFI pair and Armada root image.
 
-The current source preview has booted into Plasma on one OPD2515. The test unit
-has exercised touch, Wi-Fi, speaker playback after firmware staging, and USB
-input. The newest assembled image still requires a complete installation and
-recovery test. No supported end-user installer is available.
+An independently rebuilt image has been installed on one OPD2515 and read back
+in full. The tablet booted into Plasma and returned to ColorOS and Armada through
+BDS. Tests on this unit covered the display, touch, Wi-Fi, speaker playback,
+USB peripherals, and 8 GiB of active swap. The port remains experimental. See the [local installation build](docs/opd2515-install-preparation.md)
+and the [source previews](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases).
 
 The repository also retains the initial RAM-only diagnostics and display
 bring-up evidence for reproducibility.
@@ -55,6 +58,8 @@ strict distinction between vendor-tree identification and mainline support.
 
 ## Initial diagnostic baseline
 
+These are historical results from the initial RAM-only diagnostic image.
+
 | Area | Status | Evidence boundary |
 |---|---|---|
 | Bootloader and reversible test partition | Working | Fastboot access, `boot_b` writes, reboot, and restoration were exercised on the tested unit. |
@@ -76,16 +81,13 @@ The complete matrix and promotion rules are in [docs/status.md](docs/status.md).
 
 ## Known issues
 
-- The XN254 panel remains black after the firmware splash handoff.
-- DPU frame CRCs do not prove DSI transport, panel reception, or illumination.
-- The current image needs a developer-provided stock boot image as an AVB
-  packaging shell and cannot be distributed as a general installer.
-- The tested `boot_b` workflow is specific to the local experimental device. It
-  is not a safe procedure for another unit without a new recovery validation.
-- Adreno 829 catalog, GMU firmware, and mainline acceleration remain incomplete.
-- Touch, Wi-Fi, Bluetooth, audio, charging control, and suspend are not ready.
-- Armada OS, Gamescope, FEX, Proton, DXVK, and VKD3D-Proton integration has not
-  reached a usable-device milestone.
+- Validation covers one OPD2515 with the existing BDS dual-boot layout.
+- The device-specific installation image contains stock firmware and local
+  identity data. Public installation must acquire those inputs on the user's
+  own device.
+- SUPERVOOC negotiation and some game and Vulkan configurations still need testing.
+- The table below the hardware summary records an earlier RAM-only experiment.
+  Its display, desktop, and peripheral results describe that historical baseline.
 
 ## Repository layout
 

@@ -39,10 +39,6 @@ grep -Fxq "armada_uuid=$uuid" <<<"$boot_script"
 
 python3 "$here/unpack-rootfs.py" "$cache" "$config" "$work"
 root="$work/bundle/rootfs"
-bash "$here/stage-opd2515-modules.sh" "$root" "$boot/result"
-bash "$here/stage-opd2515-input.sh" "$root" "$rpms"
-bash "$here/stage-opd2515-device.sh" "$root" "$boot" "$firmware" "$adsp" "$address_file"
-bash "$here/stage-opd2515-swap.sh" "$root"
-bash "$here/stage-opd2515-monitor.sh" "$root" "$monitor"
+bash "$here/stage-opd2515-rootfs.sh" "$root" "$boot" "$firmware" "$adsp" "$rpms" "$monitor" "$address_file"
 
 bash "$here/pack-opd2515-rootfs.sh" "$root" "$boot" "$uuid" "$output"

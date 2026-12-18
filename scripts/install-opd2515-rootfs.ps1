@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: GPL-2.0-only
+param(
+    [Parameter(Mandatory = $true)][string]$PackageDirectory,
+    [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9._:-]+$')][string]$Serial,
+    [Parameter(Mandatory = $true)][string]$BluetoothAddressFile,
+    [switch]$Write
+)
+
+$ErrorActionPreference = 'Stop'
+Import-Module Microsoft.PowerShell.Utility -ErrorAction Stop
+$script:opdAdbPath = (Get-Command adb.exe -ErrorAction Stop).Source
+$env:ANDROID_SERIAL = $Serial
+
+function Invoke-OpdTransferCommand([string]$Arguments, [int]$TimeoutSeconds) {
+    $settings = New-Object System.Diagnostics.ProcessStartInfo
+    $settings.FileName = $script:opdAdbPath
+    $settings.Arguments = $Arguments
+    $settings.UseShellExecute = $false
+    $settings.CreateNoWindow = $true
+    $settings.RedirectStandardOutput = $true
+    $settings.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::Start($settings)
+    try {
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit($TimeoutSeconds * 1000)) {
+            try { $process.Kill() } catch [System.InvalidOperationException] { }
+            return @{ ExitCode = -1; Output = ''; ErrorText = 'ADB client timed out' }
+        }
+        if (-not $stdout.Wait(3000) -or -not $stderr.Wait(3000)) {
+            return @{ ExitCode = -1; Output = ''; ErrorText = 'ADB output did not close' }
+        }
+        return @{ ExitCode = $process.ExitCode; Output = $stdout.Result.Trim(); ErrorText = $stderr.Result.Trim() }
+    } finally { $process.Dispose() }
+}
+
+$adbState = (adb get-state | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $adbState -ne 'device') { throw 'Boot ColorOS and authorize USB debugging first' }
+$expectedAddress = (Get-Content -LiteralPath $BluetoothAddressFile -Raw).Trim()
+$deviceAddress = (adb shell -T 'su -c "settings get secure bluetooth_address"' | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $expectedAddress -notmatch '^(?:[0-9A-F]{2}:){5}[0-9A-F]{2}$' -or $deviceAddress -ne $expectedAddress) {
+    throw 'The package address does not match the selected OPD2515'
+}
+$archive = Get-Item -LiteralPath (Join-Path $PackageDirectory 'armada-root.ext4.gz')
+$checksumLine = Get-Content -LiteralPath (Join-Path $PackageDirectory 'armada-root.ext4.gz.sha256')
+if ($checksumLine -notmatch '^([0-9a-f]{64})  armada-root\.ext4\.gz$') { throw 'Invalid compressed image checksum' }
+$compressedHash = $Matches[1]
+$rawChecksumLine = Get-Content -LiteralPath (Join-Path $PackageDirectory 'SHA256SUMS') |
+    Where-Object { $_ -match '  armada-root\.ext4$' }
+if ($rawChecksumLine -notmatch '^([0-9a-f]{64})  armada-root\.ext4$') { throw 'Invalid raw image checksum' }
+$rawHash = $Matches[1]
+$expectedPartUuid = ''
+$partUuidPath = Join-Path $PackageDirectory 'armada-root-partuuid'
+if (Test-Path -LiteralPath $partUuidPath -PathType Leaf) {
+    $expectedPartUuid = (Get-Content -LiteralPath $partUuidPath -Raw).Trim().ToLowerInvariant()
+    if ($expectedPartUuid -notmatch '^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$') {
+        throw 'Invalid Armada root partition UUID'
+    }
+    $partUuidHash = (Get-FileHash -LiteralPath $partUuidPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ((Get-Content -LiteralPath (Join-Path $PackageDirectory 'SHA256SUMS')) -notcontains "$partUuidHash  armada-root-partuuid") {
+        throw 'Armada root partition UUID file failed its checksum'
+    }
+} elseif (Test-Path -LiteralPath (Join-Path $PackageDirectory 'NativeGh184Runtime.efi')) {
+    throw 'The Runtime package requires its Armada root partition UUID file'
+}
+
+$remoteDirectory = '/data/local/tmp/opd-armada-' + $compressedHash.Substring(0, 16)
+$targetCheck = @'
+bytes=34359738368
+target=$(readlink -f /dev/block/by-name/armada-root)
+esp=$(readlink -f /dev/block/by-name/armada-esp)
+printf '%s\n' "$target" "$esp" | grep -Ec '^/dev/block/sd[a-z]+[0-9]+$' | grep -qx 2
+test -b "$target"
+test -b "$esp"
+test "$target" != "$esp"
+target_sys="/sys/class/block/${target##*/}"
+grep -qx 'PARTNAME=armada-root' "$target_sys/uevent"
+expected_partuuid='__OPD_PARTUUID__'
+if test -n "$expected_partuuid"; then
+    test "$target" = /dev/block/sda17
+    grep -qix "PARTUUID=$expected_partuuid" "$target_sys/uevent"
+fi
+grep -qx 'PARTNAME=armada-esp' "/sys/class/block/${esp##*/}/uevent"
+test "$(id -u)" = 0
+test "$(getprop ro.product.model)" = OPD2515
+test "$(getprop sys.boot_completed)" = 1
+capacity=$(blockdev --getsize64 "$target")
+printf '%s\n' "$capacity" | awk -v bytes="$bytes" 'BEGIN { ok=0 } /^[0-9]+$/ { ok=($1+0 >= bytes+0) } END { exit !ok }'
+device_number=$(cat "$target_sys"/dev)
+if awk -v device="$device_number" '$3 == device { found=1 } END { exit !found }' /proc/1/mountinfo /proc/self/mountinfo; then
+    echo 'Armada root is mounted' >&2
+    exit 1
+fi
+test -z "$(ls -A "$target_sys"/holders)"
+'@
+$targetCheck = $targetCheck.Replace('__OPD_PARTUUID__', $expectedPartUuid)
+
+$opdCapacityProbe = @'
+set -eu
+__OPD_TARGET_CHECK__
+awk '$2 == "/data" && $3 != "tmpfs" { found=1 } END { exit !found }' /proc/mounts
+df -k /data/local/tmp | awk 'END { print $4 }'
+'@
+$opdCapacity = $opdCapacityProbe.Replace('__OPD_TARGET_CHECK__', $targetCheck) | adb shell -T 'su -c sh'
+if ($LASTEXITCODE -ne 0 -or $opdCapacity -notmatch '^\d+$') {
+    throw 'Could not verify root access and disk staging capacity in ColorOS'
+}
+$opdRequiredKiB = [math]::Ceiling($archive.Length / 1KB) + 1GB / 1KB
+if ([long]$opdCapacity -lt $opdRequiredKiB) {
+    throw 'Not enough free storage on /data for the image'
+}
+
+if (-not $Write) {
+    Write-Output 'ColorOS, ADB root, staging space, and armada-root passed preflight. No partition was written.'
+    exit 0
+}
+
+adb shell -T "umask 077; mkdir -p '$remoteDirectory'"
+if ($LASTEXITCODE -ne 0) { throw 'Could not create the ColorOS staging directory' }
+Write-Output "ADB staging directory $remoteDirectory"
+
+$chunkLength = 128MB
+$chunkCount = [int][math]::Ceiling($archive.Length / $chunkLength)
+$scratch = [System.IO.Path]::GetTempFileName()
+try {
+    $source = [System.IO.File]::OpenRead($archive.FullName)
+    try {
+        $buffer = New-Object byte[] 1MB
+        for ($index = 0; $index -lt $chunkCount; $index++) {
+            $partName = 'part-{0:D4}' -f $index
+            $remotePart = "$remoteDirectory/$partName"
+            $length = [math]::Min([long]$chunkLength, $archive.Length - $source.Position)
+            $part = [System.IO.File]::Create($scratch)
+            try {
+                while ($length -gt 0) {
+                    $read = $source.Read($buffer, 0, [int][math]::Min($length, $buffer.Length))
+                    if ($read -eq 0) { throw 'Unexpected end of compressed image' }
+                    $part.Write($buffer, 0, $read)
+                    $length -= $read
+                }
+            } finally { $part.Dispose() }
+
+            $partHash = (Get-FileHash -LiteralPath $scratch -Algorithm SHA256).Hash.ToLowerInvariant()
+            $existing = Invoke-OpdTransferCommand ('shell -T "if test -f ''{0}''; then sha256sum ''{0}''; fi"' -f $remotePart) 20
+            if ($existing.ExitCode -ne 0) { throw 'ADB interrupted. Re-run the same command to resume.' }
+            $remoteHash = $existing.Output.Split(' ')[0]
+            if ($remoteHash -eq $partHash) { continue }
+            $pending = Invoke-OpdTransferCommand ('shell -T "if test -f ''{0}.incomplete''; then sha256sum ''{0}.incomplete''; fi"' -f $remotePart) 20
+            if ($pending.ExitCode -ne 0) { throw 'ADB interrupted. Re-run the same command to resume.' }
+            $pendingHash = $pending.Output.Split(' ')[0]
+            if ($pendingHash -ne $partHash) {
+                $transfer = Invoke-OpdTransferCommand ('push -Z "{0}" "{1}.incomplete"' -f $scratch, $remotePart) 60
+                if ($transfer.ExitCode -ne 0) { Write-Output 'ADB upload client interrupted. Checking the device copy.' }
+            }
+            $confirm = Invoke-OpdTransferCommand ('shell -T "printf ''%s  %s\n'' ''{0}'' ''{1}.incomplete'' | sha256sum -c - && mv -f ''{1}.incomplete'' ''{1}''"' -f $partHash, $remotePart) 20
+            if ($confirm.ExitCode -ne 0) { throw 'A transferred part did not verify. Re-run with -Write to resume.' }
+            Write-Output ('Verified part {0}/{1}' -f ($index + 1), $chunkCount)
+        }
+    } finally { $source.Dispose() }
+} finally {
+    Remove-Item -LiteralPath $scratch
+}
+
+$remoteScript = @'
+set -eu
+set -o pipefail
+staging=__OPD_STAGING__
+__OPD_TARGET_CHECK__
+set -- "$staging"/part-[0-9][0-9][0-9][0-9]
+test "$#" -eq __OPD_PART_COUNT__
+actual=$(cat "$@" | sha256sum)
+test "${actual%% *}" = __OPD_COMPRESSED_SHA__
+echo 'Complete compressed image checksum matches'
+actual=$(cat "$@" | gzip -dc | sha256sum)
+test "${actual%% *}" = __OPD_RAW_SHA__
+echo 'Decompressed image checksum matches before writing'
+
+printf 'Writing only %s\n' "$target"
+cat "$@" | gzip -dc | dd of="$target" bs=4M conv=notrunc,fsync
+printf 'Reading back %s bytes\n' "$bytes"
+actual=$(dd if="$target" bs=4M count="$bytes" iflag=count_bytes status=none | sha256sum)
+test "${actual%% *}" = __OPD_RAW_SHA__
+echo 'Full image readback SHA-256 matches'
+e2fsck -fn "$target"
+echo ARMADA_ROOT_INSTALL_VERIFIED
+rm -- "$@"
+rmdir -- "$staging"
+'@
+$remoteScript = $remoteScript.Replace('__OPD_TARGET_CHECK__', $targetCheck).Replace('__OPD_STAGING__', $remoteDirectory).Replace('__OPD_PART_COUNT__', [string]$chunkCount).Replace('__OPD_COMPRESSED_SHA__', $compressedHash).Replace('__OPD_RAW_SHA__', $rawHash)
+$remoteScript | adb shell -T 'su -c sh'
+if ($LASTEXITCODE -ne 0) { throw 'Armada root installation or readback failed. Keep the device in ColorOS for diagnosis.' }

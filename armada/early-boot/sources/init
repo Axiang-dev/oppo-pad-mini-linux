@@ -1,0 +1,70 @@
+#!/bin/sh
+export PATH=/bin:/sbin
+diagnostic_console=@OPD2515_DIAGNOSTIC_CONSOLE@
+mount -t devtmpfs devtmpfs /dev
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t tmpfs tmpfs /run
+exec </dev/null >/dev/kmsg 2>&1
+echo 'OPD2515 ivy pure-initramfs init started' >/dev/kmsg
+
+recovery_shell() {
+    echo "OPD2515 ivy shell: $1" >/dev/kmsg
+    if [ "$diagnostic_console" = 1 ]; then
+        if [ -c /dev/ttyGS0 ]; then
+            exec </dev/ttyGS0 >/dev/ttyGS0 2>&1
+        fi
+        exec /bin/sh -i
+    fi
+    exec /bin/busybox sleep 2147483647
+}
+
+# No userdata, no overlay, no switch_root: this image is self-contained so the
+# display bring-up can be exercised with userdata wiped to a stock state.
+mount -t configfs configfs /sys/kernel/config || recovery_shell configfs_mount_failed
+g=/sys/kernel/config/usb_gadget/opd2515
+mkdir -p "$g" || recovery_shell gadget_directory_failed
+echo 0x1d6b >"$g/idVendor"
+echo 0x0104 >"$g/idProduct"
+mkdir -p "$g/strings/0x409" || recovery_shell gadget_strings_failed
+echo opd2515-diag >"$g/strings/0x409/serialnumber"
+echo 'OPD2515 diagnostic' >"$g/strings/0x409/product"
+echo 'Linux' >"$g/strings/0x409/manufacturer"
+mkdir -p "$g/configs/c.1/strings/0x409" "$g/functions/acm.usb0" || \
+    recovery_shell gadget_functions_failed
+echo 'RAM diagnostic console' >"$g/configs/c.1/strings/0x409/configuration"
+echo 100 >"$g/configs/c.1/MaxPower"
+ln -s "$g/functions/acm.usb0" "$g/configs/c.1/acm.usb0" || \
+    recovery_shell gadget_link_failed
+
+for n in $(seq 1 25); do
+    udc=$(ls /sys/class/udc | head -n 1)
+    [ -n "$udc" ] && break
+    sleep 1
+done
+[ -n "$udc" ] || recovery_shell udc_unavailable
+echo "$udc" >"$g/UDC" || recovery_shell udc_bind_failed
+echo 'OPD2515 ivy ACM ready' >/dev/kmsg
+
+# The modules live in /modules inside this initramfs, so nothing is read from
+# or written to userdata.
+mkdir -p /modules
+echo 'OPD2515 ivy loading display modules' >/dev/kmsg
+echo 'EXP119_READY: run /bin/gpu-start after preflight' >/dev/kmsg
+echo "OPD2515 ivy display load returned $?" >/dev/kmsg
+
+for attempt in $(seq 1 20); do
+    [ -b /dev/sda17 ] && break
+    sleep 1
+done
+[ -b /dev/sda17 ] || recovery_shell armada_root_unavailable
+mkdir -p /run/opd2515-armada || recovery_shell armada_staging_failed
+if [ "$diagnostic_console" = 1 ]; then
+    : >/run/opd2515-armada/diagnostic-console || recovery_shell diagnostic_marker_failed
+fi
+cp /modules/armada/hbp_input /modules/armada/uinput.ko /run/opd2515-armada/ ||
+    recovery_shell armada_assets_failed
+: >/run/opd2515-armada/autonomous
+exec </dev/null >/dev/kmsg 2>&1
+echo IVY_ARMADA_NATIVE_DISK_BEGIN >/dev/kmsg
+exec /bin/busybox sh /bin/boot-armada --persist-desktop /dev/sda17

@@ -48,10 +48,17 @@ for name in gen80900_sqe.fw gen80900_aqe.fw gen80900_gmu.bin gen80900_zap.mbn; d
 done
 
 install -m 0644 "$firmware/odm/tp/ivy/vnd_tp_fw_main.bin" "$fw/"
+radio="$boot/local-inputs/firmware"
+if [[ -d "$firmware/qca" ]]; then
+    for path in qca/ornbcscal10.b11 qca/ornbcscal10.bin qca/ornbtfw10.tlv qca/ornnv10.bin qcom/opd2515/qupv3fw.elf; do
+        cmp "$firmware/$path" "$radio/$path"
+    done
+    radio="$firmware"
+fi
 for name in ornbcscal10.b11 ornbcscal10.bin ornbtfw10.tlv ornnv10.bin; do
-    install -m 0644 "$boot/local-inputs/firmware/qca/$name" "$fw/qca/"
+    install -m 0644 "$radio/qca/$name" "$fw/qca/"
 done
-install -m 0644 "$boot/local-inputs/firmware/qcom/opd2515/qupv3fw.elf" "$fw/qcom/opd2515/"
+install -m 0644 "$radio/qcom/opd2515/qupv3fw.elf" "$fw/qcom/opd2515/"
 bash "$here/stage-opd2515-adsp.sh" "$root" "$adsp"
 
 install -D -m 0755 "$assets/bluetooth-address-setup" "$root/etc/opd2515/bluetooth-address-setup"

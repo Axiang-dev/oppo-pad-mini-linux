@@ -20,12 +20,18 @@ also matched the buttons. One earlier hub insertion failed for an undetermined
 reason. The existing OTG module was active during the successful test, so the
 module staged from the rebuilt kernel still needs a fresh-image test.
 
-The first clean installation passed the USB hub test with a controller,
-keyboard, and mouse. Its speaker service reported missing
-`qcom/opd2515/adsp.mdt` during ADSP startup. Speaker playback still requires
-a device test after staging those files.
+The first clean installation passed the external USB checks and exposed a
+missing ADSP firmware stage. After integrating the required ADSP files,
+a subsequent independent build passed the full partition SHA-256 readback,
+ext4 checks and a desktop boot. The same tablet returned to ColorOS and
+then re-entered Armada through BDS. The active swap file was confirmed at
+8 GiB in both the kernel and the KDE sensor service.
 
-The lock file and this inventory are the starting point for assembling an OPD2515 rootfs from the pinned base. A clean installation and recovery have yet to be tested. The device inspection recorded system-level service names and paths. Personal configuration and device-specific addresses are outside the build inputs recorded here.
+The [local installation build](../docs/opd2515-install-preparation.md) collects
+stock firmware and the factory Bluetooth address from the target tablet.
+It can also generate the EFI pair and early userspace from pinned sources.
+That path uses `NativeMulti.dtb` from the verified BDS layout and derives the
+speaker headers from the target's ColorOS calibration file.
 
 ## Unpack the pinned OCI base
 

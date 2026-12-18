@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: BSD-3-Clause
+define(`OPD2515_SPEAKER_SD_LINE', `2')dnl
+include(`OPD2515-Speaker.m4')
+dnl The original secondary MI2S feedback backend is 48 kHz, two 32-bit slots.
+dnl SD0 is the initial receive-only candidate because playback is proven on SD1.
+ifdef(`OPD2515_FEEDBACK_FORMAT',,`define(`OPD2515_FEEDBACK_FORMAT', `S16_LE')')dnl
+STREAM_SG_PCM_ADD(audioreach/subgraph-stream-capture.m4, FRONTEND_DAI_MULTIMEDIA2,
+	OPD2515_FEEDBACK_FORMAT, 48000, 48000, 2, 2,
+	0x00004003, 0x00004003, 0x00006020, `110000')
+DEVICE_SG_ADD(audioreach/subgraph-device-i2s-capture.m4, `Secondary', SECONDARY_MI2S_TX,
+	`S32_LE', 48000, 48000, 2, 2,
+	LPAIF_INTF_TYPE_LPAIF, I2S_INTF_TYPE_SECONDARY, SD_LINE_IDX_I2S_SD0, DATA_FORMAT_FIXED_POINT,
+	0x00004008, 0x00004008, 0x00006080, `SECONDARY_MI2S_TX', `SECONDARY_MI2S_TX')
+STREAM_DEVICE_CAPTURE_MIXER(FRONTEND_DAI_MULTIMEDIA2, ``SECONDARY_MI2S_TX'')
+STREAM_DEVICE_CAPTURE_ROUTE(FRONTEND_DAI_MULTIMEDIA2, ``MultiMedia2 Mixer'', ``SECONDARY_MI2S_TX, device19.logger1'')
