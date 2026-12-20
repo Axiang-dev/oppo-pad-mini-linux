@@ -26,16 +26,16 @@ measurement and a documented rollback path.
 ### AI-assisted ArmadaOS installation
 
 For an owner request to install or reinstall ArmadaOS, follow
-[the Agent installation guide](docs/agent-install.zh-CN.md). Start with
-`scripts/armada-agent.ps1 -Action Inspect`. This workflow uses an existing
-OPD2515 ColorOS and BDS layout with `armada-esp` on sda16 and `armada-root`
-on sda17. Stop at the prerequisite report if a different layout is present.
+[the first-install checks](docs/first-install.zh-CN.md) and
+[the Agent guide](docs/agent-install.zh-CN.md). Ask the owner to verify bootloader
+unlock and the existing GBL/BDS menu. In ColorOS, run `scripts/armada-agent.ps1 -Action Inspect`.
+The supported dual-boot layout has `armada-esp` on sda16 and `armada-root` on sda17.
+Stop at the prerequisite report if a different layout is present.
 
-- Run `Prepare` on the host to verify the prebuilt Release files, collect
-  local firmware and assemble the installation image using the pinned upstream
-  base. Reuse an existing verified installation package when available. A
-  maintainer can explicitly select `-BuildFromSource`. Keep device inputs and
-  logs private.
+- Use `Prepare -RootfsDirectory` for matching prebuilt rootfs parts. It joins
+  and verifies the root image on Windows and collects local firmware over ADB.
+  Reuse an existing verified installation package when available. Maintainers
+  can explicitly use `-BuildFromSource`. Keep device inputs and logs private.
 - Run `Plan` for the selected device and package. Show the owner the model,
   partition paths, image SHA-256, what will be overwritten and the ColorOS
   recovery route. Establish the owner's backup or explicit decision to

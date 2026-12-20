@@ -16,7 +16,30 @@ function Read-LocalPath([string]$Prompt) {
 }
 
 if (-not $PrepareFromSource) {
-    $package = Read-LocalPath 'Path to the local Armada installation package folder'
+    $package = Read-LocalPath 'Folder containing the downloaded rootfs parts or an existing Armada installation package'
+    if (Test-Path -LiteralPath (Join-Path $package 'armada-root.ext4.sha256') -PathType Leaf) {
+        $agentPath = Join-Path $PSScriptRoot 'armada-agent.ps1'
+        $agent = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $agentPath, '-Serial', $devices[0])
+        $prepared = $null
+        & powershell.exe @agent -Action Prepare -RootfsDirectory $package -OutputDirectory $package | ForEach-Object {
+            Write-Output $_
+            if ($_ -match '^OPD2515_PACKAGE_READY=(.+)$') { $prepared = $Matches[1].Trim() }
+        }
+        if ($LASTEXITCODE -ne 0 -or -not $prepared) { throw 'The downloaded rootfs or device firmware did not verify.' }
+
+        $planId = $null
+        & powershell.exe @agent -Action Plan -PackageDirectory $prepared | ForEach-Object {
+            Write-Output $_
+            if ($_ -cmatch '^\s*"PlanId"\s*:\s*"([a-f0-9]{64})",?\s*$') { $planId = $Matches[1] }
+        }
+        if ($LASTEXITCODE -ne 0 -or -not $planId) { throw 'Preflight failed. Nothing was flashed.' }
+        if ((Read-Host 'Type INSTALL to approve this plan') -cne 'INSTALL') {
+            Write-Output 'Installation canceled. Keep the prepared package to resume later.'
+            exit 0
+        }
+        & powershell.exe @agent -Action Install -PackageDirectory $prepared -ApprovedPlan $planId
+        exit $LASTEXITCODE
+    }
 } else {
     $wsl = (Get-Command wsl.exe -ErrorAction Stop).Source
     $distros = @(& $wsl --list --quiet | ForEach-Object { ($_ -replace "`0", '').Trim() } | Where-Object { $_ })

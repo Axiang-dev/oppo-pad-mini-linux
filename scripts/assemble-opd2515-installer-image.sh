@@ -25,32 +25,18 @@ python3 "$repo/scripts/fetch-opd2515-release-assets.py" "$assets" --verify-only
 uuid=$(<"$device/root-filesystem-uuid")
 [[ "$uuid" =~ ^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$ && "$uuid" != 00000000-0000-0000-0000-000000000000 ]]
 mkdir -m 0700 -- "$work"
-rpm_manifest="$repo/armada/device-config/input/fcitx-rpms.SHA256SUMS"
-if [[ $# == 6 ]]; then
-    rpm_cache=$(realpath -e -- "$6")
-else
-    rpm_cache="$work/fcitx-rpms"
-    python3 "$repo/armada/fetch-fedora-rpms.py" "$rpm_manifest" "$rpm_cache"
-fi
-(cd "$rpm_cache"; sha256sum --strict -c "$rpm_manifest")
+rpm_cache="$work/fcitx-rpms"
+if [[ $# == 6 ]]; then rpm_cache=$(realpath -e -- "$6"); fi
 
 python3 "$repo/armada/unpack-rootfs.py" "$cache" "$cache/config.json" "$work/armada"
 root="$work/armada/bundle/rootfs"
-tar -xJf "$assets/opd2515-system-addon.tar.xz" -C "$root" --numeric-owner --same-permissions
+bash "$repo/armada/stage-opd2515-prebuilt-rootfs.sh" "$root" "$assets" "$rpm_cache"
 tar -xJf "$device/opd2515-device-addon.tar.xz" -C "$root" --numeric-owner --same-permissions
-rpm_target="$root/var/lib/opd2515/fcitx-rpms"
-while read -r digest filename; do
-    name=${filename#./}
-    [[ "$digest" =~ ^[a-f0-9]{64}$ && "$name" =~ ^[A-Za-z0-9.+_-]+\.rpm$ ]]
-    install -m 0644 -- "$rpm_cache/$name" "$rpm_target/"
-done < "$rpm_manifest"
-(cd "$rpm_target"; sha256sum --strict -c SHA256SUMS)
 for directory in early-firmware speaker-calibration; do
     (cd "$root/var/lib/opd2515/$directory"; sha256sum --strict -c SHA256SUMS)
 done
 cmp "$device/bluetooth-address" "$root/etc/opd2515/bluetooth-address"
 test -s "$root/usr/lib/firmware/qcom/opd2515/adsp.mdt"
-test -s "$root/var/home/armada/.local/lib/opd2515/qt6/plugins/ksystemstats/ksystemstats_plugin_gpu.so"
 
 mkdir -m 0700 -- "$package"
 install -m 0600 -- "$assets/"{NativeArmadaLocal.efi,NativeArmadaLocal.img,NativeMulti.dtb,NativeRadio.dtb} "$package/"

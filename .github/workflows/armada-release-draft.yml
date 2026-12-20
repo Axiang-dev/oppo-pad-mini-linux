@@ -1,0 +1,120 @@
+name: Prepare OPD2515 ArmadaOS release draft
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: New opd2515 release tag
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: opd2515-armada-release
+  cancel-in-progress: false
+
+jobs:
+  prepare-draft:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check the requested release tag
+        run: |
+          [[ "$RELEASE_TAG" =~ ^opd2515-[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+             git ls-remote --exit-code origin "refs/tags/$RELEASE_TAG" >/dev/null; then
+            echo "Release or tag already exists: $RELEASE_TAG" >&2
+            exit 1
+          fi
+
+      - name: Install image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends e2fsprogs pigz skopeo umoci xz-utils
+
+      - name: Build and attach the matching files to a draft
+        run: |
+          base="$RUNNER_TEMP"
+          if [[ -d /mnt ]] && [[ $(df -B1 --output=avail /mnt | tail -1) -gt $(df -B1 --output=avail "$base" | tail -1) ]]; then
+            base=/mnt
+          fi
+          session=$(sudo mktemp -d "$base/opd2515-release.XXXXXXXX")
+          sudo chown "$(id -u):$(id -g)" "$session"
+          sudo env GITHUB_SHA="$GITHUB_SHA" bash armada/build-opd2515-ci-rootfs.sh "$session/rootfs"
+          sudo chown -R "$(id -u):$(id -g)" "$session/rootfs"
+          python3 scripts/fetch-opd2515-release-assets.py "$session/boot"
+          image="$session/rootfs"
+          parts=("$image"/armada-root.ext4.gz.part-*)
+          (cd "$image"; sha256sum --strict -c SHA256SUMS)
+          {
+            printf '[Windows 安装工具](https://github.com/%s/archive/%s.zip) · [安装说明](https://github.com/%s/blob/%s/docs/opd2515-user-install.zh-CN.md)\n\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$GITHUB_REPOSITORY" "$GITHUB_SHA"
+            cat <<'NOTES'
+          # OPPO Pad Mini ArmadaOS
+
+          适用于已解锁、已安装 GBL/BDS、已有 Armada 双系统分区的 OPD2515。
+          需要已 root 的 ColorOS、USB 调试、Windows、ADB 和 Python 3.11 或更高版本。
+
+          1. 下载上方安装工具并解压。另建一个目录，放入以下 9 个附件。
+             - 四个 `armada-root.ext4.gz.part-00` 至 `part-03` 分卷
+             - `SHA256SUMS`、`armada-root.ext4.sha256`、`armada-root.ext4.gz.sha256`
+             - `opd2515-build.lock.json`、`opd2515-release-assets.json`
+          2. 在 ColorOS 下连接平板并允许 USB 调试。双击工具中的 `Install-Armada.cmd`，选择分卷目录。
+             工具会合并镜像，获取配套启动文件，从本机提取固件、校准文件和蓝牙地址。无需 WSL。
+          3. 请先备份。输入 `INSTALL` 将覆盖 `armada-root` 并部署 EFI 文件。分区不符时请停止。
+             安装完成后从 BDS 选择 `EFI/Armada/NativeArmadaLocal.efi`。
+
+          此前的本机安装版本已通过真机测试。本次云构建分卷尚未单独刷机。
+
+          Download all rootfs parts and the checksum and lock files into one folder.
+          Launch Install-Armada.cmd on Windows and select that folder. The installer
+          verifies and joins the parts, collects firmware and the Bluetooth address
+          from your own ColorOS, and displays the write plan before installation.
+
+          The installer expects an unlocked OPD2515 with GBL/BDS and the existing
+          Armada dual-boot layout. Read the first-install and Windows installation
+          guides in the repository before proceeding.
+
+          NOTES
+            cat "$image/BUILD-SUMMARY.md"
+          } > "$session/NOTES.md"
+          gh release create "$RELEASE_TAG" "${parts[@]}" \
+            "$image/SHA256SUMS" "$image/armada-root.ext4.sha256" \
+            "$image/armada-root.ext4.gz.sha256" "$image/opd2515-build.lock.json" \
+            "$image/opd2515-release-assets.json" "$image/BUILD-SUMMARY.md" \
+            "$session/boot/NativeArmadaLocal.efi" "$session/boot/NativeArmadaLocal.img" \
+            "$session/boot/NativeMulti.dtb" "$session/boot/NativeRadio.dtb" \
+            "$session/boot/opd2515-system-addon.tar.xz" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --prerelease \
+            --title "OPPO Pad Mini ArmadaOS $RELEASE_TAG" --notes-file "$session/NOTES.md"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish,assets > "$session/draft.json"
+          python3 - "$session" "$GITHUB_SHA" <<'PY'
+          import hashlib, json, pathlib, sys
+          directory = pathlib.Path(sys.argv[1])
+          draft = json.loads((directory / "draft.json").read_bytes())
+          expected = {
+              line.split()[1]: line.split()[0]
+              for line in (directory / "rootfs/SHA256SUMS").read_text().splitlines()
+          }
+          expected.update(json.loads((directory / "rootfs/opd2515-release-assets.json").read_bytes())["files"])
+          for name in (
+              "SHA256SUMS", "armada-root.ext4.sha256", "armada-root.ext4.gz.sha256",
+              "opd2515-build.lock.json", "opd2515-release-assets.json", "BUILD-SUMMARY.md",
+          ):
+              expected[name] = hashlib.sha256((directory / "rootfs" / name).read_bytes()).hexdigest()
+          actual = {asset["name"]: asset["digest"] for asset in draft["assets"] if asset["state"] == "uploaded"}
+          if not draft["isDraft"] or draft["targetCommitish"] != sys.argv[2] or actual != {
+              name: "sha256:" + digest for name, digest in expected.items()
+          }:
+              sys.exit("The draft files or target do not match the build. Keep the release in draft.")
+          print(f"Verified {len(actual)} draft attachments.")
+          PY

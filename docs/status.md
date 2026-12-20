@@ -6,6 +6,22 @@ For ArmadaOS #184 and its device tests, see the
 
 ## ArmadaOS installation
 
+[Run 50667014877](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
+uploaded all 15 files for `opd2515-rootfs-preview1` to a Release draft and
+verified their digests. The draft remains unpublished pending
+[third-party redistribution review](../firmware/README.md). The public Agent
+preview supplies the boot files and device support package only.
+
+The GitHub ARM64 workflow built the generic 32 GiB Armada rootfs in
+[run 50661835795](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50661835795).
+Four gzip parts passed the ext4 check and decompressed SHA-256 verification.
+The image remains a build candidate. The Windows prebuilt preparation path
+joins those parts and prepares the locally collected firmware for installation
+in ColorOS after the root image readback. Hardware validation of that path is pending.
+The revised installation guides describe the existing dual-boot layout and
+the read-only GBL/BDS checks. First-time GPT changes and a Linux-only layout
+remain outside the tested installer.
+
 The local installer build can fetch pinned Fedora RPMs and compile the Adreno
 monitor plugin against the pinned Armada userspace. A freshly assembled local
 installation package passed filesystem and archive checks and Windows

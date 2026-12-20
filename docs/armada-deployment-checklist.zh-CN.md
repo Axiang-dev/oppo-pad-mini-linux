@@ -7,7 +7,7 @@
 | 仓库 | 内容 | 当前进度 |
 | --- | --- | --- |
 | [独立内核](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel) | Linux 源码、设备树、驱动、内核配置和编译工作流 | 已通过 GitHub Actions 编译。同一提交重建的 #184 已在真机启动。 |
-| [ArmadaOS 主项目](https://github.com/Axiang-dev/oppo-pad-mini-linux) | 基础系统版本锁、设备配置、EFI 和 initramfs 构建、固件获取、安装与恢复 | 本地构建入口已从锁定源码生成并安装新组合。仍需提供现有 BDS 布局的 `NativeMulti.dtb`。 |
+| [ArmadaOS 主项目](https://github.com/Axiang-dev/oppo-pad-mini-linux) | 基础系统版本锁、设备配置、EFI 和 initramfs 构建、固件获取、安装与恢复 | 已在 GitHub ARM64 runner 生成通用 rootfs，启动附件按版本锁核对。 |
 
 ## 新组合的安装与双系统验收
 
@@ -35,6 +35,7 @@ Runtime EFI 与内核镜像在卸载、重挂后读回一致。
 | 系统监视器 | 安装 Adreno 传感器插件和 Plasma 用户服务配置，从内核现有接口读取 GPU 负载及频率。CPU、物理内存、Swap 继续使用 KDE 的传感器和页面。 | 插件源码和部署步骤已接入打包入口。当前真机确认四项均显示，拖动窗口时 GPU 占用会上升。最终镜像仍需重刷验收。 |
 | 电源键 | 写入 Plasma PowerDevil 的交流电、用电池、低电量三档配置，实现短按锁屏并熄屏、再按亮屏。 | 已纳入镜像，用户已在重新安装后确认短按锁屏可用。 |
 | Swap 和开关机 | 通过 [Swap 部署脚本](../armada/stage-opd2515-swap.sh)启用 8 GiB 文件 Swap，并取消不存在的 `/dev/zram0` 等待。单独核对 SteamOS Manager 超时。 | 首轮干净安装的系统启动约 94 秒。恢复 Swap 后为 27.3 秒，跳过内置手柄类型设置后为 11.8 秒。关机耗时仍待单独测量。 |
+| Steam 桌面版 | 运行 Steam 和用户自己的游戏库。 | 早期真机桌面上，《WRC 9》和《欧洲卡车模拟 2》都进入游戏，《WRC 9》完成一趟赛道。云端候选的默认 Vulkan 用户态、游戏性能及兼容性仍需复测。 |
 
 固件输入按[固件政策](../firmware/README.md)处理。公共仓库记录来源、文件名、版本和校验方法。本机出厂蓝牙地址、设备标识、原厂备份和其他私有输入由用户自行保管。
 
@@ -44,16 +45,15 @@ Runtime EFI 与内核镜像在卸载、重挂后读回一致。
 2. **安装前检查与本机数据迁移**。已有布局的安装工具检查型号、分区、出厂蓝牙地址、容量和回退文件。首次迁移原厂用户数据、建分区与安装 BDS 的流程仍需验证。
 3. **可续传、可读回的安装工具**。最新版 Windows 安装器从 ColorOS 完成了中断续传、32 GiB 根镜像写入和整分区读回校验，并在已有 ESP 上创建了 `EFI/Armada`。安装后 ColorOS 正常启动。[安装指南](opd2515-user-install.zh-CN.md)
 4. **从全新安装开始回归**。用户确认 `NativeArmadaLocal` 能进入桌面，触控和内置扬声器正常。后续复测中，拔线冷启动、蓝牙配对和返回 ColorOS 均通过。最终下载包仍需按公开教程核对安装路径，并复核 Wi-Fi、USB、输入法、GPU 监视器、Swap、电源键、睡眠唤醒、关机和 Steam。
-5. **预构建根文件系统**。Preview 2 已公开，源码和校验文件已重新下载并核对。通用 ext4 底包在本机通过文件系统检查，在只读挂载上以临时覆盖层验证了固件和蓝牙地址注入。还需核对底包软件的再分发条件，并用用户下载的输入走完整安装。
+5. **预构建根文件系统**。GitHub Actions 已产出并核验 32 GiB 的通用镜像和四个分卷。Windows 已用测试分卷验证无需 WSL 的准备入口。仍需核对底包软件的再分发条件，并用最终下载的镜像完成一次真机安装。
 
 ## 发布前审查
 
 - 真机验证使用的根镜像和启动负载含从目标机取得的固件或设备数据。公开构建材料应由使用者在本机生成这些文件。
-- 通用底包保留了上游镜像中的 Steam 客户端和其他设备的固件。Armada 本身的许可证说明各组件沿用各自的条款。当前采用从上游 GHCR 按摘要下载、在用户电脑组装的流程。分卷保留用于本地验证，整包再分发仍待核对。[Armada 许可证](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/LICENSE.md) · [该版本的 Steam 组装步骤](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/build_files/30-install-steam-session.sh)
-- 上游 GHCR 匿名读取已核对镜像清单、配置及最小层的摘要。新缓存布局用已有的 128 层逐层验证通过。远端整包下载因传输速度暂缓，完整下载和展开需另行验证。
+- [Armada 上游](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/build_files/30-install-steam-session.sh)已预装 ARM64 Steam 客户端。项目暂无 Valve 单独授权记录。公开版应取得相应授权或移除客户端，改由用户从 Valve 下载。其他设备的固件许可和源码提供义务需分别核对。[许可依据](../firmware/README.md)
+- [云端发行构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)已在草稿中保存四卷镜像、五个启动及适配文件和六个校验与构建文件，15 个附件摘要均已核对。该分卷组合未单独刷机。
 - 新候选从安装目标取得 Armada 根分区 GPT 标识，启动时核对分区名、GPT 标识和根文件系统 UUID。安装脚本在写入前也核对目标标识。
 - 新候选默认禁用 USB 串口的 root 调试 shell，包括启动失败路径。独立入口 `NativeGh184Public.efi` 已通过 EFI 读回校验和拔线冷启动。接回电脑后 COM20 已枚举，写入超时且未收到提示符。用户在桌面实测 `opd2515-armada-console.service` 与 `serial-getty@ttyGS0.service` 均显示 `masked-runtime`，确认这次启动已屏蔽两个服务。
-- 内核仓库此次待发布的变更是 README。设备专用启动环境的检查与该文档更新无关。
 
 ## 后续功能研究
 

@@ -3,13 +3,15 @@
 """Generate ArmadaRoot.cfg from the target GPT identifier and a local ext4 image."""
 
 import argparse
+import gzip
 from pathlib import Path
 import re
 from uuid import UUID
 
 
 def root_uuid(image):
-    with image.open("rb") as stream:
+    opener = gzip.open if image.suffix == ".gz" else open
+    with opener(image, "rb") as stream:
         stream.seek(1024)
         superblock = stream.read(1024)
     if (len(superblock) != 1024 or superblock[0x38:0x3a] != b"\x53\xef"
@@ -20,7 +22,7 @@ def root_uuid(image):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("image", type=Path)
+    parser.add_argument("image", type=Path, help="Raw ext4 image or its gzip archive")
     parser.add_argument("partuuid", type=Path, help="The armada-root-partuuid file from the target tablet")
     parser.add_argument("output", type=Path, help="A new ArmadaRoot.cfg file")
     args = parser.parse_args()

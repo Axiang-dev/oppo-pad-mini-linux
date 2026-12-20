@@ -22,6 +22,37 @@ See [evidence.md](evidence.md) for the current classification.
 
 ## ArmadaOS installer build verification
 
+- CI host test: [run 50667014877](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
+  built commit `1905297a7d304ad6b18e9f4ba8df0c92b3015cc6` on Ubuntu 24.04 ARM64
+  using `bash armada/build-opd2515-ci-rootfs.sh` and the
+  [build lock](../armada/opd2515-build.lock.json). The draft contains 15 assets
+  with matching GitHub digests. The 32 GiB raw image SHA-256 is
+  `5af5c9425af2eea19db443fbe8bc656f506392d8a21b4e94e3e0edd44c21ccd4`.
+  The joined gzip SHA-256 is
+  `e3f6f73b0186d1387a93fe40ff5b0f49b29527f78583891df15345761dc8c373`.
+  No tablet partitions were written during this run.
+
+- CI host test: [run 50661835795](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50661835795)
+  fetched the 128 pinned OCI layers and the prebuilt device add-on on a
+  GitHub ARM64 runner. The generic ext4 image passed e2fsck. Its four gzip
+  parts reconstructed the expected raw SHA-256. The runner logged the
+  checksums for the 32 GiB image and all four parts and did not publish it.
+  The two earlier runs stopped at a Markdown lint error and a check for a
+  speaker unit supplied at boot by the initramfs.
+- Windows host test: the prebuilt path verified a synthetic 32 GiB image
+  and rejected a damaged part. With a small image fixture, the Agent also
+  collected 87 files from the test tablet's ColorOS and prepared the local
+  bundle. A simulated ADB run confirmed the approval gate, base write and
+  readback, followed by firmware verification and EFI installation. On
+  ColorOS, a separate RAM-backed tar test preserved root ownership and the
+  required file and directory modes. No tablet partition was written.
+- Windows host test: `Install-Armada.cmd` delegates rootfs preparation and
+  planning to the Agent. A simulated launcher run accepted the displayed
+  PlanId on confirmation and stopped before Install on cancellation.
+- Direct device evidence: a read-only GPT check verified the existing
+  `userdata`, 512 MiB `armada-esp` and `armada-root` layout against its primary
+  GPT CRC. The owner confirmed that ColorOS's locked report was obtained
+  from a BDS boot option that changes the Android-reported state.
 - Host test: the ARM64 Adreno plugin was rebuilt with the pinned Fedora SDK.
   The pinned Armada Qt runtime loaded its KDE plugin factory under QEMU.
 - Host test: input and monitor staging populated a fresh rootfs fixture.

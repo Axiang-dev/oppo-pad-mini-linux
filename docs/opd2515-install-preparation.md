@@ -1,11 +1,34 @@
-# OPD2515 本地安装包构建
+# OPD2515 安装包构建
 
-使用 Linux 或 WSL。平板需要运行已取得 root 权限的 ColorOS，已开启 USB 调试，
-并授权当前电脑。此步骤只读访问平板。平板必须是 OPD2515。
+已有配套系统分卷或本机安装包时，直接按[Windows 安装指南](opd2515-user-install.zh-CN.md)操作，无需 WSL。
+
+在本机从源码构建需要 Linux 或 WSL。平板需运行已 root 的 ColorOS，并打开 USB 调试、授权当前电脑。采集步骤只读访问 OPD2515。
 
 查看 `adb devices` 获得设备编号。首次构建可以由脚本下载锁定的公开构建输入。
 已有缓存或已校验的 #184 启动包时，可按下文复用。各输入格式见
 [构建基线](../armada/OPD2515-BASELINE.md)。
+
+## 在 GitHub Actions 构建通用根镜像
+
+[ArmadaOS rootfs 工作流](../.github/workflows/armada-rootfs.yml)在 ARM64 runner 上把锁定的
+ArmadaOS 底包、预编译设备适配和输入法 RPM 组装成 32 GiB 的 `armada-root` ext4 镜像。
+构建校验文件系统、分卷、合并后的 gzip 文件及解压镜像。分卷按文件名顺序合并后得到
+`armada-root.ext4.gz`，与现有安装器的传输格式一致。
+
+测试分支的工作流在运行摘要里记录文件大小、SHA-256 和文件系统 UUID。第一个通过的
+[Actions 构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50661835795)
+耗时约 9 分钟，得到四卷共约 6.71 GiB 的候选附件。此次运行保留校验记录。
+
+正式准备版本时，由维护者从 `main` 手动运行[发行草稿工作流](../.github/workflows/armada-release-draft.yml)。
+工作流一次生成 rootfs 分卷，将同版启动文件、分卷与校验文件一起上传到 Release 草稿，再核对 GitHub
+给出的附件摘要。公开前处理上游镜像中各组件的再分发条件。
+
+持有同一次构建的分卷、`SHA256SUMS`、`armada-root.ext4.sha256`、
+`armada-root.ext4.gz.sha256`、`opd2515-build.lock.json` 和 `opd2515-release-assets.json` 时，
+可通过 [Agent 安装入口](agent-install.zh-CN.md)的 `Prepare -RootfsDirectory` 在 Windows 上准备。
+Agent 合并分卷、核验镜像，从该平板的 ColorOS 采集固件、校准与蓝牙地址。获准刷入后，它先读回
+验证通用镜像，再把设备文件写进根分区，卸载重挂核对后部署 EFI。下载端使用 Windows、ADB 和 Python。
+该候选尚未走完真机刷写链路。
 
 ## 从源码生成启动包和根镜像
 
