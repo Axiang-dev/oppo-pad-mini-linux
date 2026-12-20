@@ -68,6 +68,14 @@ trap cleanup EXIT
 trap 'exit 0' TERM INT
 
 mkdir -p "$run/dsp" "$run/firmware/qcom/molokai" /run/modprobe.d
+calibration=/var/lib/opd2515/speaker-calibration
+if [[ -f require-local-calibration ]]; then
+    (
+        cd "$calibration"
+        sha256sum opd2515-vi.bin opd2515-nxp-profile-zero.bin | cmp - SHA256SUMS
+        install -m 0600 opd2515-vi.bin opd2515-nxp-profile-zero.bin "$run/firmware/"
+    )
+fi
 ln -s /usr/lib/firmware/qcom/opd2515 "$run/firmware/qcom/opd2515"
 cp OPD2515-Speaker-feedback.bin "$run/firmware/qcom/molokai/OPD2515-Speaker-tplg.bin"
 tar -xJf fastrpc-arm64.tar.xz --strip-components=1 -C "$run"

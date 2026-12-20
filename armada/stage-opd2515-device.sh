@@ -38,12 +38,27 @@ for path in qcom qcom/opd2515 qca; do
 done
 
 ramdisk="$boot/inputs/rebuilt-autonomous.cpio"
-for name in gen80900_sqe.fw gen80900_aqe.fw gen80900_gmu.bin gen80900_zap.mbn; do
-    entry="lib/firmware/qcom/$name"
-    if [[ "$name" == gen80900_zap.mbn ]]; then
-        entry="lib/firmware/qcom/opd2515/$name"
+external_firmware=0
+if cpio -it --quiet -F "$ramdisk" | grep -Fx 'bin/early-firmware.paths' >/dev/null; then
+    state="$root/var/lib/opd2515"
+    test "$(realpath -m -- "$state")" = "$state"
+    install -d -m 0755 "$state"
+    if [[ -f "$boot/result/speaker-calibration-runtime" ]]; then
+        grep -qx 1 "$boot/result/speaker-calibration-runtime"
+        python3 "$here/early-boot/build-speaker-headers.py" "$firmware/speaker/acdb_cal.acdb" \
+            "$state/speaker-calibration" --runtime-calibration
     fi
-    cpio -i --quiet --to-stdout -F "$ramdisk" "$entry" | cmp - "$firmware/vendor/$name"
+    python3 "$here/early-boot/initramfs_stock.py" "$firmware" "$state/early-firmware"
+    external_firmware=1
+fi
+for name in gen80900_sqe.fw gen80900_aqe.fw gen80900_gmu.bin gen80900_zap.mbn; do
+    if [[ "$external_firmware" == 0 ]]; then
+        entry="lib/firmware/qcom/$name"
+        if [[ "$name" == gen80900_zap.mbn ]]; then
+            entry="lib/firmware/qcom/opd2515/$name"
+        fi
+        cpio -i --quiet --to-stdout -F "$ramdisk" "$entry" | cmp - "$firmware/vendor/$name"
+    fi
     install -m 0644 "$firmware/vendor/$name" "$fw/qcom/opd2515/"
 done
 

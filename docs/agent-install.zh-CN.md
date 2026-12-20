@@ -1,0 +1,57 @@
+# 用 AI Agent 安装 ArmadaOS
+
+在 Windows 上用 Codex、Claude Code 或 Cursor 打开已克隆的仓库，把下面一句发给 AI。
+
+> 请按本仓库的 AGENTS.md 和 docs/agent-install.zh-CN.md 帮我安装 OPD2515 的 ArmadaOS。先只读检查设备和分区，再自动准备并校验安装文件。请展示写入计划，等我确认后再刷写，并带我完成 BDS 首次启动验证。
+
+只想检查平板时，可以说「请按 AGENTS.md 只读检查我的平板能不能装 ArmadaOS」。
+
+## 适用条件
+
+使用已 root 的 OPPO Pad Mini OPD2515，进入 ColorOS，开启 USB 调试并在平板上授权。
+已验证的 ColorOS 版本是 16.0.10.500。平板需已具备 BDS，且 `armada-esp` 和
+`armada-root` 分别位于 `sda16` 和 `sda17`。电脑需要能运行 `adb.exe` 和 Python 3.11
+或更新版本。从源码准备系统盘时，Agent 使用 x86-64 上的 Ubuntu 24.04 WSL。
+已有匹配安装包时，Agent 直接进入检查和安装计划。
+
+全原厂设备、分区缺失或根分区被改作其他系统时，本流程停在检查结果。需要单独确认建立
+BDS 或恢复 Armada 分区的方案。
+
+## Agent 执行顺序
+
+1. **只读检查。** 运行 `Inspect`。检查设备型号、ADB 授权、root 权限、现有分区、
+   容量、挂载状态、出厂蓝牙地址和启动模板摘要。存在多个设备时，请设备所有者选定序列号。
+   如果分区已具备但缺少启动模板，可以提供与构建锁相符的本地 `NativeMulti.dtb`。
+2. **准备文件。** 有现成的 `NativeArmadaLocal` 安装包就复用。否则运行 `Prepare`，
+   在 WSL 获取固定版本的内核和 ArmadaOS 底包，从本机 ColorOS 采集固件、扬声器校准及
+   蓝牙地址，然后构建系统镜像。保留日志中的 `OPD2515_PACKAGE_READY` 路径。
+3. **列出计划并等确认。** 运行 `Plan`。展示编好的镜像 SHA-256、目标分区和 EFI
+   入口，并向设备所有者确认已有备份或明确同意丢弃旧 Armada 数据。若要保留原系统，
+   先保存匹配的根镜像、EFI 及所需数据。BDS 的 Normal Boot 可回到 ColorOS，
+   原 Armada 的内容要用匹配备份恢复。取得本次计划的明确授权后继续。
+4. **安装并核对。** 用获批计划返回的 `PlanId` 运行 `Install`。脚本重新核对设备、
+   分区和包的绑定，然后调用已在真机验证的 ADB 写入流程。等到根镜像和 EFI 的读回校验
+   都通过，再请用户进入 BDS 选 `EFI/Armada/NativeArmadaLocal.efi`。确认能进桌面，
+   然后检查触控、内置扬声器和联网。
+
+ADB 传输中断时，继续使用同一安装包。安装器会复用校验一致的分片。写入或读回失败时，
+保留现场和日志，再定位失败阶段。EFI 存在不同内容时，先核对已有启动文件和恢复路径。
+
+## Agent 命令
+
+在仓库根目录执行。只有一台已连接平板时可省略 `-Serial`。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Inspect
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Prepare
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Plan -PackageDirectory $package
+```
+
+需要使用本地启动模板时，在前两条命令里加上 `-LocalTemplate $template`。
+`$package` 是已准备的安装包目录，`$approvedPlan` 是设备所有者刚确认的计划 ID。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Install -PackageDirectory $package -ApprovedPlan $approvedPlan
+```
+
+计划和安装使用同一个设备、分区及安装包。它们发生变化时，重新检查并取得授权。

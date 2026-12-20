@@ -8,7 +8,6 @@ if [[ $# != 2 ]]; then
     exit 2
 fi
 root=$(realpath -e -- "$1")
-artifacts=$(realpath -e -- "$2")
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 plugin=ksystemstats_plugin_gpu.so
 home="$root/var/home/armada"
@@ -19,6 +18,14 @@ test "$root" != /
 grep -qx 'ID=armada' "$root/usr/lib/os-release"
 test -x "$root/usr/bin/ksystemstats"
 test -f "$root/usr/lib/systemd/user/plasma-ksystemstats.service"
+if [[ "$2" == - ]]; then
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    artifacts="$work/monitor"
+    bash "$here/build-opd2515-monitor.sh" "$root" - "$artifacts"
+else
+    artifacts=$(realpath -e -- "$2")
+fi
 for path in "$plugin_target" "$service_target"; do
     test "$(realpath -m -- "$path")" = "$path"
 done

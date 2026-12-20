@@ -60,10 +60,18 @@ and the external controller drivers remain available.
 
 ## Stage the bilingual input configuration
 
-Supply the Fedora 44 ARM64 and noarch RPMs listed in `device-config/input/fcitx-rpms.SHA256SUMS` from a verified local cache.
+Use `-` to download the Fedora 44 ARM64 and noarch RPMs listed in
+`device-config/input/fcitx-rpms.SHA256SUMS`, or supply an existing cache.
 
 ```sh
-sudo bash armada/stage-opd2515-input.sh ROOTFS_COPY VERIFIED_RPM_CACHE
+sudo bash armada/stage-opd2515-input.sh ROOTFS_COPY -
+```
+
+To keep the downloaded RPMs for later builds, fetch them into a cache and pass
+that directory as `RPM_CACHE`.
+
+```sh
+python3 armada/fetch-fedora-rpms.py armada/device-config/input/fcitx-rpms.SHA256SUMS NEW_RPM_CACHE
 ```
 
 The stage configures the existing Armada account with Plasma Keyboard for English and Simplified Chinese touch input. A user service selects Fcitx Pinyin when a physical keyboard is detected. The system service uses the checksummed RPMs at first boot on the target. The tested build checks Fedora package signatures offline with rpmkeys and runs an RPM transaction test against the pinned root filesystem before staging. The committed files include the checksums and configuration. The package cache is a local input.
@@ -129,17 +137,36 @@ sudo bash armada/pack-opd2515-rootfs.sh NEW_WORK/bundle/rootfs VERIFIED_BOOT ROO
 
 ### Build and stage the monitor plugin
 
-Build the [Adreno plugin](system-monitor/) on ARM64 using Qt 6, KF6 CoreAddons
-and libksysguard development files compatible with the locked Armada userspace.
+Set `MONITOR_ASSETS` to `-` to build the [Adreno plugin](system-monitor/) with
+the Fedora 44 development RPMs pinned in `system-monitor/sdk-rpms.SHA256SUMS`
+and the runtime libraries in the locked Armada root filesystem. On x86-64,
+the builder uses `aarch64-linux-gnu-g++` and `qemu-aarch64-static`.
+It also requires Python 3.11+, curl, bsdtar and readelf.
 
 ```sh
-cmake -S armada/system-monitor -B monitor-build
-cmake --build monitor-build
-(cd monitor-build && sha256sum ksystemstats_plugin_gpu.so > SHA256SUMS)
+bash armada/build-opd2515-monitor.sh ROOTFS_COPY - monitor-build
 ```
 
-Pass `monitor-build` as `MONITOR_ASSETS`. The staging step verifies the checksum
-and AArch64 binary, then adds a Plasma user-service override. KDE's packaged
+The standalone builder also accepts a local SDK RPM cache in place of `-`.
+Pass `monitor-build` as `MONITOR_ASSETS` to reuse that output. The staging step
+verifies the checksum and AArch64 binary and adds a Plasma user-service override.
+KDE's packaged
 Overview and History pages keep the normal CPU, physical memory and swap sensors.
 The plugin supplies the missing Adreno usage sensor and exposes core frequency.
 The KDE service uses its packaged plugin when the kernel lacks the GPU load node.
+
+### Prepare a local plugin update
+
+Provide the previous verified monitor output and its replacement, both with
+their original `SHA256SUMS`. The updater accepts the previous plugin specified
+in the bundle and the existing Armada monitor service configuration.
+
+```sh
+python3 armada/system-monitor/monitor-update.py prepare \
+  PREVIOUS_MONITOR_BUILD NEW_MONITOR_BUILD armada/device-config/90-opd2515-adreno.conf NEW_UPDATE_DIRECTORY
+```
+
+For local validation, pass this directory to the desktop user. The updater
+checks the board, library versions and installed plugin before replacing the
+file. It retains the old bytes for rollback across interruptions or repeated
+attempts.

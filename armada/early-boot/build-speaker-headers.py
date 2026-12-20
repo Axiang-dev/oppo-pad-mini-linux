@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Build the verified OPD2515 speaker graph headers from local ColorOS ACDB."""
+"""Derive OPD2515 speaker headers or runtime calibration from local ColorOS ACDB."""
 
 from collections import defaultdict
 from hashlib import sha256
@@ -152,10 +152,10 @@ def spf_parameter(instance, parameter, payload):
     return pack("<4I", instance, parameter, len(payload), 0) + payload + bytes(-len(payload) % 8)
 
 
-def write_silent_graph(sections, instances, output, capture=False, playback=False,
-                       raw_tap=False, rx_tap=False, rx_input_tap=False,
-                       playback_endpoint_s32=False, playback_mfc=False,
-                       alsa_endpoint_sizes=False, sd1_input_tap=False, bypass_nxp_rx=False):
+def speaker_graph(sections, instances, capture=False, playback=False,
+                  raw_tap=False, rx_tap=False, rx_input_tap=False,
+                  playback_endpoint_s32=False, playback_mfc=False,
+                  alsa_endpoint_sizes=False, sd1_input_tap=False, bypass_nxp_rx=False):
     rx_graph, tx_graph = 0xB0000002, 0xB00000D5
     wanted = {rx_graph, tx_graph}
     if {graph for graph, _, _, _ in instances} != wanted:
@@ -330,22 +330,43 @@ def write_silent_graph(sections, instances, output, capture=False, playback=Fals
             key = ((0xEF000000, 0),) if graph == rx_graph else ()
             nxp_profile_zero += spf_parameter(instance, param, values[key])
 
+    return {
+        "speaker_graph_open": graph_open,
+        "speaker_graph_close": graph_close,
+        "speaker_feedback_graph": feedback_graph,
+        "speaker_vi_config": vi_config,
+        "speaker_feedback_capture": capture_config,
+        "speaker_playback_format": playback_config,
+        "speaker_endpoint_config": endpoint_config,
+        "speaker_nxp_config": nxp_config,
+        "speaker_nxp_profile_zero": nxp_profile_zero,
+    }
+
+
+def write_header(output, graph):
     with output.open("w", encoding="ascii", newline="\n") as handle:
         handle.write("/* Generated from the verified OPD2515 stock ACDB. */\n")
-        handle.write(f"#define SPEAKER_RX_TAP {int(rx_tap)}\n")
-        for name, data in (("speaker_graph_open", graph_open),
-                           ("speaker_graph_close", graph_close),
-                           ("speaker_feedback_graph", feedback_graph),
-                           ("speaker_vi_config", vi_config),
-                           ("speaker_feedback_capture", capture_config),
-                           ("speaker_playback_format", playback_config),
-                           ("speaker_endpoint_config", endpoint_config),
-                           ("speaker_nxp_config", nxp_config),
-                           ("speaker_nxp_profile_zero", nxp_profile_zero)):
+        handle.write("#define SPEAKER_RX_TAP 0\n")
+        for name, data in graph.items():
             handle.write(f"static const u8 {name}[] = {{\n")
             for offset in range(0, len(data), 12):
                 handle.write("\t" + ", ".join(f"0x{b:02x}" for b in data[offset:offset + 12]) + ",\n")
             handle.write("};\n")
+
+
+def write_runtime_calibration(output, graph):
+    files = {
+        "opd2515-vi.bin": graph["speaker_vi_config"],
+        "opd2515-nxp-profile-zero.bin": graph["speaker_nxp_profile_zero"],
+    }
+    for name, data in files.items():
+        (output / name).write_bytes(data)
+        (output / name).chmod(0o600)
+    (output / "SHA256SUMS").write_text(
+        "".join(f"{sha256(data).hexdigest()}  {name}\n" for name, data in files.items()),
+        encoding="ascii",
+        newline="\n",
+    )
 
 
 ACDB_SHA256 = "3762ee7b2ac4868f53be5817b67cb04cb455da8b46f7474bf4bf4c45365df156"
@@ -354,7 +375,8 @@ ACDB_SHA256 = "3762ee7b2ac4868f53be5817b67cb04cb455da8b46f7474bf4bf4c45365df156"
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("acdb", type=Path)
-    parser.add_argument("output", type=Path, help="New directory for local speaker headers")
+    parser.add_argument("output", type=Path, help="New output directory")
+    parser.add_argument("--runtime-calibration", action="store_true", help="Write the runtime calibration files")
     args = parser.parse_args()
     try:
         raw = args.acdb.read_bytes()
@@ -366,22 +388,23 @@ def main():
         mapping, = sections[b"SGIT"]
         instances = list(find_instances(mapping))
         with tempfile.TemporaryDirectory(dir=args.output.parent, prefix=".speaker-") as work:
-            headers = Path(work) / "headers"
-            headers.mkdir(mode=0o700)
-            apm = headers / "apm-stock-speaker-graph.h"
-            amdb = headers / "amdb-stock-speaker-graph.h"
-            write_silent_graph(sections, instances, apm)
-            write_silent_graph(
-                sections, instances, amdb, capture=True, playback=True, raw_tap=True,
-                playback_endpoint_s32=True, playback_mfc=True, alsa_endpoint_sizes=True,
-            )
-            for path, expected in (
-                (apm, "ab5bb0d50041e9eca87649755af5cb56a8a01602c04e2600928d660bebfbce94"),
-                (amdb, "aa40e0ec1d8533e142064d21831a96a9b097df4870cf8c4a21b2bfc00021d6dc"),
-            ):
-                if sha256(path.read_bytes()).hexdigest() != expected:
-                    raise ValueError(f"Speaker header differs from the verified build: {path.name}")
-            headers.rename(args.output)
+            output = Path(work) / "output"
+            output.mkdir(mode=0o700)
+            apm = speaker_graph(sections, instances)
+            if args.runtime_calibration:
+                write_runtime_calibration(output, apm)
+            else:
+                amdb = speaker_graph(sections, instances, capture=True, playback=True, raw_tap=True,
+                                     playback_endpoint_s32=True, playback_mfc=True, alsa_endpoint_sizes=True)
+                for name, graph, expected in (
+                    ("apm", apm, "ab5bb0d50041e9eca87649755af5cb56a8a01602c04e2600928d660bebfbce94"),
+                    ("amdb", amdb, "aa40e0ec1d8533e142064d21831a96a9b097df4870cf8c4a21b2bfc00021d6dc"),
+                ):
+                    path = output / f"{name}-stock-speaker-graph.h"
+                    write_header(path, graph)
+                    if sha256(path.read_bytes()).hexdigest() != expected:
+                        raise ValueError(f"Speaker header differs from the verified build: {path.name}")
+            output.rename(args.output)
     except (OSError, ValueError) as error:
         parser.exit(1, f"{error}\n")
 

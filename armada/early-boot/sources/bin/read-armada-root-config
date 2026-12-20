@@ -1,0 +1,23 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Read a data-only configuration. Never source the file from the EFI partition.
+
+read_armada_root_config() {
+    config=$1
+    uuid_pattern='[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}'
+    [ -f "$config" ] && [ ! -L "$config" ] || return 1
+    # The version line and two 36-character UUID fields, with LF endings.
+    [ "$("$bb" wc -c < "$config")" -eq 115 ] || return 1
+    {
+        IFS= read -r version &&
+        IFS= read -r part_line &&
+        IFS= read -r fs_line || return 1
+    } < "$config"
+    [ "$version" = OPD2515_ARMADA_ROOT_V1 ] || return 1
+    printf '%s\n' "$part_line" | "$bb" grep -Eq "^PARTUUID=$uuid_pattern$" || return 1
+    printf '%s\n' "$fs_line" | "$bb" grep -Eq "^ROOTUUID=$uuid_pattern$" || return 1
+    armada_partuuid=${part_line#PARTUUID=}
+    armada_uuid=${fs_line#ROOTUUID=}
+    [ "$armada_partuuid" != 00000000-0000-0000-0000-000000000000 ] &&
+        [ "$armada_uuid" != 00000000-0000-0000-0000-000000000000 ]
+}

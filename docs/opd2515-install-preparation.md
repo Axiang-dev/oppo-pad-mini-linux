@@ -3,10 +3,15 @@
 使用 Linux 或 WSL。平板需要运行已取得 root 权限的 ColorOS，已开启 USB 调试，
 并授权当前电脑。此步骤只读访问平板。平板必须是 OPD2515。
 
-查看 `adb devices` 获得设备编号。准备锁定的 OCI 缓存、原始 OCI 配置、已校验的
-#184 启动包、Fcitx RPM 缓存和监视器插件。各输入格式见[构建基线](../armada/OPD2515-BASELINE.md)。
+查看 `adb devices` 获得设备编号。首次构建可以由脚本下载锁定的公开构建输入。
+已有缓存或已校验的 #184 启动包时，可按下文复用。各输入格式见
+[构建基线](../armada/OPD2515-BASELINE.md)。
 
 ## 从源码生成启动包和根镜像
+
+这一节用于维护者构建。需要在 Windows 自动准备本机构建环境时，在项目目录运行
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-opd2515-interactive.ps1 -PrepareFromSource`。
+它使用 x86-64 Ubuntu 24.04 WSL。用户持有配套安装包时直接使用 `Install-Armada.cmd`。
 
 如果要重建启动包，准备[锁定的内核源码归档](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/archive/970684e50fa7b50a3f801163c8a18fb595e85c54.tar.gz)、
 [EDK II 的 MdePkg/Include](https://github.com/tianocore/edk2/tree/46548b1adac82211d8d11da12dd914f41e7aa775/MdePkg/Include)、
@@ -20,10 +25,34 @@ sudo bash armada/build-opd2515-from-source.sh \
   RPM_CACHE MONITOR_ASSETS NEW_WORK NEW_OUTPUT
 ```
 
+首次构建可安装 `skopeo`，将 `OCI_CACHE` 与 `RAW_CONFIG` 都传 `-`。
+脚本会从 Armada 的 GHCR 下载锁定镜像到 `NEW_WORK/oci-download`，校验后在本机展开。
+已有缓存可继续传原来的两个路径。也可以先把上游镜像下载到计划重复使用的目录：
+
+```sh
+bash armada/fetch-opd2515-oci.sh NEW_OCI_CACHE
+```
+
+再把 `NEW_OCI_CACHE` 和其中的 `config.json` 作为构建参数。
+
+`KERNEL_ARCHIVE` 和 `EDK2_INCLUDE` 也可以各自传 `-`，由脚本从 GitHub 下载固定版本。
+`NATIVE_MULTI_DTB` 传 `-` 时，采集器从目标平板只读挂载现有的 Armada EFI 分区，
+提取并核对 `NativeMulti.dtb`。如果该文件尚未安装，需提供已验证的本地模板。
+保留本地路径可以复用已下载的内核和头文件。`RPM_CACHE` 传 `-` 时会下载并校验
+锁定的 Fedora 44 输入法包。`MONITOR_ASSETS` 传 `-` 时，会下载并校验开发包，
+再使用锁定版 ArmadaOS 的运行库交叉编译 Adreno 监视器插件。
+x86-64 Ubuntu 或 WSL 需要 `curl`、`libarchive-tools`、`g++-aarch64-linux-gnu`
+和提供 `qemu-aarch64-static` 的包。原生 ARM64 可直接使用 `g++`。
+
+```sh
+sudo bash armada/build-opd2515-from-source.sh \
+  ADB_SERIAL - - - - - - - NEW_WORK NEW_OUTPUT
+```
+
 脚本核对内核源码树，从当前 ColorOS 读取固件、蓝牙地址、扬声器 ACDB 和 Armada 根分区标识，
 在本机生成扬声器配置、驱动模块、initramfs、EFI 和根镜像。支持已验证的
-ColorOS 16.0.10.500 校准文件。输出包含 `NativeGh184Runtime.efi`、
-`NativeGh184Runtime.img`、`NativeMulti.dtb`、`armada-root.ext4`、本机的
+ColorOS 16.0.10.500 校准文件。输出包含本次构建生成的 `NativeArmada….efi`、
+`NativeArmada….img`、`NativeMulti.dtb`、`armada-root.ext4`、本机的
 `armada-root-partuuid` 和校验清单。USB 串口的 root 调试 shell 默认关闭。
 本次构建生成一组专用的根分区 UUID，启动文件和根镜像需要配套使用。
 工作目录和输出包含从用户设备取得的数据，应保留在本机。
@@ -47,6 +76,32 @@ WSL 可通过 `OPD2515_ADB` 指定 Windows 版 ADB。请在 Linux 文件系统�
 按本节构建时需提供本地验证过的启动包。[早期启动组装配方](../armada/early-boot/README.md)也可以分阶段验证各构建产物。
 已有 BDS 双启动布局的设备才能使用对应启动文件。如果需要新建分区或安装 BDS，
 应先按该设备的恢复文档准备，下面的写入工具只负责已有的 Armada 根分区。
+
+## 预构建根文件系统底包
+
+维护者可以从锁定的 OCI 基础镜像生成本地通用底包 `armada-base.ext4.zst`。需要安装
+`zstd`。底包预装内核模块、输入法、交换空间配置和系统监视器插件，留出本机固件和
+蓝牙地址的注入步骤。
+
+```sh
+sudo bash armada/build-opd2515-base-rootfs.sh \
+  OCI_CACHE RAW_CONFIG KERNEL_ARTIFACTS RPM_CACHE MONITOR_ASSETS NEW_WORK NEW_BASE
+```
+
+底包生成后，给 `build-opd2515-from-source.sh` 追加 `NEW_BASE` 目录即可复用。
+使用底包时，原来的 `OCI_CACHE`、`RAW_CONFIG`、`RPM_CACHE` 和 `MONITOR_ASSETS`
+参数传 `-`。本机仍需从 ColorOS 采集材料并生成与目标设备匹配的启动负载和最终根镜像。
+底包是安装输入，直接刷入前需要完成本机组装。
+
+如果底包以分卷提供，将全部 `armada-base.ext4.zst.part-*`、`PARTS.SHA256SUMS`、
+`SHA256SUMS` 和 `opd2515-build.lock.json` 下载到同一目录。用 Linux 或 WSL 执行：
+
+```sh
+bash scripts/join-opd2515-base-rootfs.sh DOWNLOAD_DIRECTORY
+```
+
+合并脚本会校验每卷和完整文件，生成 `armada-base.ext4.zst`。把下载目录作为
+`PREBUILT_BASE_DIRECTORY` 传给本机组装脚本。
 
 ## 校验并安装
 
@@ -72,14 +127,39 @@ powershell.exe -NoProfile -File .\scripts\install-opd2515-rootfs.ps1 `
 
 ## EFI 与启动包发布
 
-同机型 macOS 项目的[源码构建说明](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/v0.2.2/docs/BUILD_FROM_SOURCE.md)
-和[双启动说明](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/v0.2.2/docs/DUALBOOT_GUIDE.md)
-提供了一个布局参考。它固定启动项目提交、由用户本机读取固件，并为已验证入口保留回退选择。
+同机型 macOS 项目将预构建启动包、系统盘的本机准备、外置固件和脱线双启动拆开。
+ArmadaOS 采用相同的发布顺序，沿用现有 Linux 内核、驱动与 GBL 菜单。
+[同机型首次安装说明](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/v0.3.2/docs/FIRST_TIME_INSTALL.md)
+和[双启动说明](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/v0.3.2/docs/DUALBOOT_GUIDE.md)。
 
 ArmadaOS 的候选包沿用现有 BDS。为 Linux 单独生成并校验 EFI 与内核启动负载，
 保留已验证入口，然后通过新入口验证冷启动和回退。macOS 的 DarwinBoot、UniXNU
 二进制和分区操作属于该项目自己的启动路径。我们的测试机已经使用独立的
 `armada-esp` 和 `armada-root`，公开构建和根分区安装脚本均不修改 GPT。
+
+### 预构建 EFI 的本机配置
+
+维护者可设置 `OPD2515_EFI_ROOT_CONFIG=1` 后运行本页的源码构建命令。新测试入口
+为 `NativeArmadaCfg.efi`，由 Linux 在启动时从
+现有 `armada-esp` 只读读取 `EFI/Armada/ArmadaRoot.cfg`。配置记录目标 GPT 分区
+和 ext4 文件系统的 UUID，启动时会同时核对这两个标识。换一台设备可以生成新的小配置。
+
+```sh
+python3 armada/early-boot/efi/write-armada-root-config.py \
+  armada-root.ext4 armada-root-partuuid ArmadaRoot.cfg
+```
+
+这是预构建启动链的测试入口。通用镜像仍需将设备固件与扬声器配置从预构建内核分离，
+并验证首次安装、GBL 启动及 ColorOS 回退。旧的固定 UUID 入口可继续使用原来的配套镜像。
+使用新入口的本机安装包还包含 `ArmadaRoot.cfg`。Windows 安装器会在传输前核对它指向
+本包声明的分区及系统盘。已有内容与本包不同的 EFI 文件会由预检拦下。
+
+设置 `OPD2515_EXTERNAL_EARLY_FIRMWARE=1` 可以构建下一阶段的测试入口
+`NativeArmadaFw.efi`。它同样使用 `ArmadaRoot.cfg`，并将 Wi‑Fi、Adreno 和 NXP
+扬声器库共 21 份资源存放在本机根镜像的 `/var/lib/opd2515/early-firmware`。
+安装时可用 `initramfs_stock.py` 从已校验的 ColorOS 采集目录单独生成这批文件。
+启动时 Linux 会先只读挂载根分区，校验后才把资源载入内存。
+当前内核仍含内建 QUP、蓝牙固件和依据扬声器 ACDB 编译的模块。这批测试文件需留在本机。
 
 从源码生成的启动包和根镜像已配套刷入一台 OPD2515，根分区完整读回通过。
 Runtime 入口通过拔线冷启动和 ColorOS 往返测试。刷入时保留了原回退入口。

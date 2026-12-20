@@ -11,8 +11,10 @@ config=$(realpath -e -- "$2")
 boot=$(realpath -e -- "$3")
 firmware=$(realpath -e -- "$4")
 adsp=$(realpath -e -- "$5")
-rpms=$(realpath -e -- "$6")
-monitor=$(realpath -e -- "$7")
+rpms=$6
+monitor=$7
+if [[ "$rpms" != - ]]; then rpms=$(realpath -e -- "$rpms"); fi
+if [[ "$monitor" != - ]]; then monitor=$(realpath -e -- "$monitor"); fi
 address_file=$(realpath -e -- "$8")
 uuid=$9
 work=$(realpath -m -- "${10}")

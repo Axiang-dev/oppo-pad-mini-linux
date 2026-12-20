@@ -63,6 +63,22 @@ esac
 [ "$disk" = /dev/sda17 ] || fail 'use the independent Armada partition'
 $bb grep -qx 'PARTNAME=armada-root' /sys/class/block/sda17/uevent ||
     fail 'unexpected Armada partition name'
+
+if [ -z "$armada_uuid" ] && [ -z "$armada_partuuid" ]; then
+    esp=/dev/sda16
+    esp_mount=$base/esp
+    [ -b "$esp" ] && $bb grep -qx 'PARTNAME=armada-esp' /sys/class/block/sda16/uevent ||
+        fail 'Armada EFI partition not found'
+    $bb mkdir -p "$esp_mount" || fail 'create EFI configuration mountpoint'
+    $bb mount -t vfat -o ro,nosuid,nodev,noexec "$esp" "$esp_mount" ||
+        fail 'mount Armada EFI configuration read-only'
+    . /bin/read-armada-root-config
+    binding_ok=0
+    read_armada_root_config "$esp_mount/EFI/Armada/ArmadaRoot.cfg" && binding_ok=1
+    $bb umount "$esp_mount" || fail 'unmount Armada EFI configuration'
+    [ "$binding_ok" -eq 1 ] || fail 'invalid or missing ArmadaRoot.cfg'
+fi
+
 $bb grep -qix "PARTUUID=$armada_partuuid" /sys/class/block/sda17/uevent ||
     fail 'unexpected Armada partition GUID'
 [ -b "$disk" ] || fail 'root block device absent'
@@ -76,17 +92,21 @@ case "$identity" in
 esac
 
 $bb mkdir -p "$root" "$lower" "$base/upper" "$base/work" || fail 'create staging directories'
+$bb mount -t ext4 -o ro,noload "$disk" "$lower" || fail 'inspect Armada read-only'
+lower_mounted=1
+if [ -f /bin/early-firmware.paths ]; then
+    $bb grep -qx 'ID=armada' "$lower/usr/lib/os-release" || fail 'unexpected OS release'
+    . /bin/load-armada-early-firmware
+    load_armada_early_firmware "$lower/var/lib/opd2515/early-firmware" /bin/early-firmware.paths / ||
+        fail 'missing or invalid local early-boot firmware'
+fi
 if [ "$mode" = --persist-desktop ]; then
     [ "$disk" = /dev/sda17 ] || fail 'persistent mode requires Armada root'
-    $bb mount -t ext4 -o ro,noload "$disk" "$lower" || fail 'inspect Armada read-only'
-    lower_mounted=1
     $bb grep -qx 'ID=armada' "$lower/usr/lib/os-release" || fail 'unexpected OS release'
     $bb umount "$lower" || fail 'release Armada preflight mount'
     lower_mounted=0
     $bb mount -t ext4 -o rw "$disk" "$root" || fail 'mount writable Armada root'
 else
-    $bb mount -t ext4 -o ro,noload "$disk" "$lower" || fail 'mount Armada read-only lower'
-    lower_mounted=1
     $bb mount -t overlay overlay -o "lowerdir=$lower,upperdir=$base/upper,workdir=$base/work" "$root" ||
         fail 'mount RAM overlay'
 fi

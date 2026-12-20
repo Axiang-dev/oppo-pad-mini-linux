@@ -47,6 +47,41 @@ boot scripts check the `armada-root` partition name, the locally collected
 partition UUID and the filesystem UUID. The existing layout places it at
 `/dev/sda17`.
 
+The `--efi-root-config --external-firmware` combination can assemble the
+initramfs without `--stock`. With this variant, stage device-local resources
+under `var/lib/opd2515/early-firmware` in the root filesystem, using the same
+allowlist as the initramfs. The existing root binding must pass before these
+files are verified and loaded from a read-only mount.
+
+```sh
+python3 armada/early-boot/initramfs_stock.py PRIVATE_INPUTS ROOTFS/var/lib/opd2515/early-firmware
+```
+
+The `NativeArmadaFw` variant retains kernel-linked QUP and Bluetooth firmware.
+
+Set `OPD2515_EXTERNAL_RADIO=1` when running
+`armada/build-opd2515-from-source.sh` to build the `NativeArmadaRadio`
+candidate. The loader reads the five `Radio-*` files collected from the
+target tablet and prepares an initramfs archive before Linux starts. The
+installer checks and stages those files and `NativeRadio.dtb` alongside
+the matching EFI pair. This path also uses `ArmadaRoot.cfg` and the firmware
+staged in the root filesystem.
+
+Set `OPD2515_EXTERNAL_SPEAKER=1` to build the `NativeArmadaLocal`
+candidate with the same early firmware layout. Device staging derives
+two speaker calibration files from the target tablet's supported
+ColorOS 16.0.10.500 ACDB. The speaker service checks the files and
+copies them to its runtime firmware directory. The APM module loads
+them before opening the speaker graphs. The AMDB module retains the
+registration used during normal playback and omits the optional silent
+graph diagnostic.
+
+The candidates have passed host build and archive checks. The runtime
+calibration produced the same RX and TX DSP commands as the earlier
+module in a host fixture. The device owner confirmed desktop startup,
+touch input and internal speaker playback after installing
+`NativeArmadaLocal` on the test tablet.
+
 ## Package the kernel and EFI entry
 
 Recompile the locked #184 kernel with the new initramfs and the locally

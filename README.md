@@ -1,206 +1,51 @@
-# OPPO Pad Mini Linux Port
+# ArmadaOS on OPPO Pad Mini
 
-**OPD2515 / SM8845P / Molokai native ARM64 Linux bring-up**
+[简体中文](README.zh-CN.md) · [Releases](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases) · [Kernel sources](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)
 
-English | [简体中文](README.zh-CN.md)
+This community port runs native ARM64 ArmadaOS with KDE Plasma on the OPPO Pad Mini **OPD2515 / Snapdragon 8s Gen 4 (SM8845)** and keeps ColorOS available through BDS. Validation covers one tablet with ColorOS 16.0.10.500 and an existing Armada partition layout.
 
-This is an unofficial community research project. It is not affiliated with,
-endorsed by, or supported by OPPO, Qualcomm, Armada OS, ROCKNIX, or any other
-upstream project named here.
+## AI-assisted installation
 
-## Project overview
+Open this repository in Codex, Claude Code, or Cursor, then paste this prompt.
 
-This repository provides the ArmadaOS system build sources for the OPPO Pad
-Mini OPD2515. The [separate Linux kernel repository](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)
-hosts the #184 source baseline. See the [ArmadaOS build guide](armada/OPD2515-BASELINE.md)
-and the [Chinese deployment checklist](docs/armada-deployment-checklist.zh-CN.md).
-The [local package build guide](docs/opd2515-install-preparation.md) covers
-collecting device inputs and assembling the EFI pair and Armada root image.
+> Follow AGENTS.md and docs/agent-install.zh-CN.md to install ArmadaOS on my OPD2515. Start with a read-only inspection, prepare and verify the installation files, and show me the write plan. Wait for my approval before writing, then guide me through the first BDS boot.
 
-An independently rebuilt image has been installed on one OPD2515 and read back
-in full. The tablet booted into Plasma and returned to ColorOS and Armada through
-BDS. Tests on this unit covered the display, touch, Wi-Fi, speaker playback,
-USB peripherals, and 8 GiB of active swap. The port remains experimental. See the [local installation build](docs/opd2515-install-preparation.md)
-and the [source previews](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases).
+The agent can prepare the pinned system and collect stock files from the selected
+tablet. The owner authorizes USB debugging and disk writes, and selects the
+first boot entry. This workflow requires an existing Armada BDS and partition
+layout and rooted ColorOS. Preparing a package from the repository uses
+Ubuntu 24.04 on x86-64 WSL. [Agent workflow](docs/agent-install.zh-CN.md)
 
-The repository also retains the initial RAM-only diagnostics and display
-bring-up evidence for reproducibility.
+## Manual installation
 
-## Supported devices
+[Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-preview2) contains source code and checksums. The Windows installer accepts a prepared installation package. Current device requirements are rooted ColorOS, authorized USB debugging, and an existing BDS layout with `armada-esp` and `armada-root`. Maintainers can prepare packages on a Linux or WSL build host using firmware and factory data collected from the target tablet.
 
-| Device | Status | Tested software | Notes |
-|---|---|---|---|
-| OPPO Pad Mini OPD2515 | Experimental | ColorOS 16, build 16.0.10.500 CN01 | One test tablet booted ArmadaOS with the #184 kernel. |
-| OPPO Pad Mini OPD2516 or other variants | Unsupported | None | No runtime evidence exists. Do not use this repository on another model. |
+A 32 GiB root image and `NativeArmadaLocal.efi` have been installed and verified on
+the test tablet. Preparation generates the matching files on the owner's
+computer using the tablet's stock firmware, speaker calibration and Bluetooth
+address. Stock tablets need separate BDS and partition preparation.
 
-Support is tied to the documented hardware and firmware family. Bootloader
-variants, panel revisions, partition layouts, and ABI-sensitive vendor
-components must be revalidated.
+- [Installation guide for an existing Armada layout](docs/opd2515-user-install.zh-CN.md)
+- [Local build and installation instructions](docs/opd2515-install-preparation.md)
+- [Recovery and historical diagnostics](docs/recovery.md)
 
-## Hardware summary
+## What works on the test tablet
 
-| Component | Observed target |
-|---|---|
-| SoC | Qualcomm SM8845P, vendor platform `canoe`, upstream family Molokai |
-| CPU | Eight ARM64 cores |
-| GPU | Adreno 829, vendor generation 8.9.0 |
-| Memory | LPDDR target; exact population must be checked per unit |
-| Storage | Qualcomm UFS host |
-| Display | 1680 x 2520 command-mode MIPI DSI, XN254 panel binding |
-| DPU / DSI | SDE/DPU D10, DSI v2.10, PHY v7.2, four lanes |
-| Compression | VESA DSC 1.2, 8 bits per pixel, two 840 x 24 slices per line |
-| Touch | Goodix GT9966 identified in vendor data |
-| Wireless | WCN7750-family integration identified in vendor data |
-| Audio | Two TFA98xx amplifier descriptions in vendor data |
+| Area | Verified result |
+| --- | --- |
+| Dual boot | The 32 GiB root partition passed full SHA-256 readback and ext4 checks. The owner confirmed unplugged cold boot and return to ColorOS with `NativeArmadaLocal.efi`. |
+| Display and input | Plasma desktop, touchscreen, brightness adjustment, volume keys, and short-press power-button locking. |
+| Sound and wireless | Internal speaker playback, Wi-Fi and Bluetooth. Firmware and the factory Bluetooth address are collected during local preparation. |
+| USB and controllers | USB hub, keyboard, mouse and 2.4 GHz receiver. Earlier tests also verified Bluetooth gamepad mapping and USB device recovery after sleep. |
+| GPU and monitoring | Adreno 829 and KDE sensors for CPU, GPU, physical memory and swap. GPU load increased during window movement in testing. |
+| Memory and swap | Linux reports approximately 10.38 GiB of physical memory and 8 GiB of swap. |
+| Chinese and English input | Plasma touch keyboard and physical-keyboard Pinyin/English switching were tested. |
+| USB console | The Public entry masks the diagnostic root shell and serial login service. Both reported `masked-runtime` on the tablet. |
 
-See [docs/hardware.md](docs/hardware.md) for source qualifications and the
-strict distinction between vendor-tree identification and mainline support.
+The [validation checklist](docs/armada-deployment-checklist.zh-CN.md) records the test scope. Remaining work includes first-time BDS and partition setup for stock tablets, SUPERVOOC, and broader suspend, Vulkan and Steam compatibility checks on the release build.
 
-## Initial diagnostic baseline
+## Source repositories
 
-These are historical results from the initial RAM-only diagnostic image.
+This repository contains the ArmadaOS build, firmware collection, EFI, root filesystem staging and installation tools. The [kernel repository](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel) contains the full Linux source tree and CI workflow. The [build lock](armada/opd2515-build.lock.json) pins the tested kernel #184 commit and ArmadaOS base image.
 
-| Area | Status | Evidence boundary |
-|---|---|---|
-| Bootloader and reversible test partition | Working | Fastboot access, `boot_b` writes, reboot, and restoration were exercised on the tested unit. |
-| Linux ARM64 boot | Partial | The patched mainline kernel reaches a RAM initramfs and USB ACM shell. A persistent distribution boot is not validated. |
-| Internal display | Broken | Firmware splash appears, then the panel turns black after native takeover. |
-| DPU | Partial | LM and INTF CRC signatures distinguish native blue and red frames. |
-| MIPI DSI / DSC | Partial | Controller configuration is plausible, but packet delivery to the panel is unproven. |
-| Touchscreen | WIP | The controller is identified; no mainline input path is validated. |
-| Adreno GPU | Blocked | The target GPU catalog and GMU firmware path are incomplete for the selected baseline. |
-| OpenGL / Vulkan | Blocked | Hardware rendering is blocked by GPU bring-up. |
-| USB device console | Partial | USB ACM diagnostic access works. Host mode and gamepads are unverified. |
-| Wi-Fi / Bluetooth | Not Tested | No mainline connectivity result exists. |
-| Audio | Not Tested | No end-to-end playback or capture result exists. |
-| Battery / charging / thermal | Not Tested | Vendor protection and power-management components remain unreplaced. |
-| Suspend / resume | Not Tested | No repeated suspend cycle has been validated. |
-| Armada OS / desktop / Steam | Blocked | There is no usable Linux user session on the device yet. |
-
-The complete matrix and promotion rules are in [docs/status.md](docs/status.md).
-
-## Known issues
-
-- Validation covers one OPD2515 with the existing BDS dual-boot layout.
-- The device-specific installation image contains stock firmware and local
-  identity data. Public installation must acquire those inputs on the user's
-  own device.
-- SUPERVOOC negotiation and some game and Vulkan configurations still need testing.
-- The table below the hardware summary records an earlier RAM-only experiment.
-  Its display, desktop, and peripheral results describe that historical baseline.
-
-## Repository layout
-
-```text
-.
-├── device/opd2515/        Device-specific initramfs and diagnostic sources
-├── docs/                  Status, evidence, build, recovery, and design notes
-├── firmware/              Firmware policy; no proprietary firmware is stored
-├── kernel/configs/        Tested diagnostic kernel configuration
-├── kernel/patches/        Fixed-baseline patch and experiment patches
-├── scripts/               Fetch, patch, build, package, and validation tools
-├── tests/                 Repository, script, patch, and Markdown checks
-└── .github/               CI and contribution templates
-```
-
-## Prerequisites
-
-The current build path targets Linux on an x86_64 host with an AArch64 cross
-toolchain. The tested environment used GCC 13 for cross compilation, GNU make,
-Python 3, Device Tree Compiler, `cpio`, gzip, bzip2, and standard kernel build
-dependencies.
-
-Run the dependency check with:
-
-```sh
-./scripts/setup.sh
-```
-
-Use `./scripts/setup.sh --install-deps` on an Ubuntu or Debian host to install
-the documented packages through the system package manager.
-
-## Build overview
-
-The source baseline is fixed to Linux commit
-`6a876df4686788cd39128b62d7fcbff62f39278f`. The patch applies to that exact
-tree and is a diagnostic baseline, not an upstream submission series.
-
-```sh
-./scripts/setup.sh
-./scripts/fetch-sources.sh
-./scripts/build-kernel.sh
-```
-
-A boot-partition image for the local test path also requires the developer's
-legally obtained stock `boot_b` image:
-
-```sh
-./scripts/build-image.sh \
-  --stock /path/to/stock-boot_b.img \
-  --kernel artifacts/Image \
-  --dtb artifacts/molokai-oppo-opd2515-diag.dtb
-```
-
-Read [docs/building.md](docs/building.md) before building and
-[docs/installation.md](docs/installation.md) before considering a device test.
-No boot-partition write is part of the default build workflow.
-
-## Installation
-
-There is no supported end-user installation. Developer testing is limited to
-devices with a verified original `boot_b` backup, a tested return-to-Fastboot
-path, and explicit authorization for each partition write. See
-[docs/installation.md](docs/installation.md).
-
-## Recovery
-
-A diagnostic candidate can lose display, USB, or automatic boot progress. The
-operator must know how to enter standard Fastboot with the physical keys before
-writing `boot_b`. Restore the original image only after verifying its hash. See
-[docs/recovery.md](docs/recovery.md).
-
-## Development roadmap
-
-1. Complete DSI command/DSC transport and XN254 visible-output bring-up.
-2. Validate brightness, blanking, panel power sequencing, and cold boot.
-3. Build a minimal persistent ARM64 userspace and touchscreen input path.
-4. Enable Adreno GPU, OpenGL, and Vulkan through reviewed mainline interfaces.
-5. Bring up wireless, audio, USB host, battery, charging, thermal, and suspend.
-6. Integrate Armada OS and the graphics/game stack only after the hardware
-   foundation is stable.
-
-See [docs/roadmap.md](docs/roadmap.md) for acceptance criteria.
-
-## Contributing
-
-Contributions should preserve the evidence classes in
-[docs/evidence.md](docs/evidence.md), apply to the fixed kernel baseline, avoid
-private device data, and keep one behavioral variable per hardware experiment.
-See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-Raw diagnostic logs, photos, firmware, partition backups, and local build trees
-are retained outside this repository. Reports should include sanitized command
-output, hashes, the exact patch, the firmware family, and the observed result.
-
-## Credits
-
-This work builds on the Linux kernel community, Qualcomm platform and DRM/MSM
-source, Mesa/Freedreno, OPPO's published kernel sources, Armada OS and related
-gaming-stack research, and prior OPD2515 investigations. Source locations and
-pins are listed in [docs/sources.md](docs/sources.md). Naming an upstream
-project does not imply endorsement.
-
-## License
-
-Original repository code is licensed under GPL-2.0-only unless a file carries a
-different SPDX identifier. Kernel-derived code remains under its upstream
-license and copyright. Documentation and third-party material retain their
-indicated licenses. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-
-## Disclaimer
-
-Flashing or booting an experimental kernel can render a device temporarily or
-permanently unusable, corrupt data, or prevent recovery. This project does not
-provide a production image or a guarantee that any other OPD2515 unit has the
-same boot chain, panel, firmware, or partition layout. Device owners are
-responsible for backups, authorization, and recovery.
+This is an unofficial community project. See the [license and attribution](NOTICE) and the [firmware policy](firmware/README.md).

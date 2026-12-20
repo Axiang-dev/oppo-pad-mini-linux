@@ -15,3 +15,4 @@ d096bfe95125f5cb82af837feb3a87898454674ae34cc8307f91109a6c952cd4  ./experiments/
 ed2513d2149c78e4bf9d9ccb2ff71672afa111a7d42c70af5c6c0a48b5208b9a  ./experiments/xn254-preserve-probe-gpios.patch
 7ba76b642b368cfb2a510c48a17b5e7bb6c1a009db87abebf9d3015bcedebd51  ./experiments/xn254-splash-gpio-mask.patch
 772ed8f4a1973621abb9f03403923db0b0fb9eb6e11b9b06047389f4f4a2b39b  ./experiments/xn254-stock-pps88.patch
+c0d27dd48907281f9b3e32f17da7c05a5584b8a27424bb7f63305dffbe2625ca  ./opd2515-runtime-speaker-calibration.patch

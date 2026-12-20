@@ -19,7 +19,11 @@ mkdir "$scratch"/{source,sysroot,packages,runtime} "$scratch/runtime/lib"
 git -C "$source_tree" archive "$revision" | tar -x -C "$scratch/source"
 
 cd "$scratch/packages"
-apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=30 download \
+apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=30)
+if [[ -n "${OPD2515_FASTRPC_APT_CONFIG:-}" ]]; then
+    apt_options+=(-c "$OPD2515_FASTRPC_APT_CONFIG")
+fi
+apt-get "${apt_options[@]}" download \
     libyaml-dev:arm64=0.2.5-1build1 libyaml-0-2:arm64=0.2.5-1build1 \
     libbsd-dev:arm64=0.12.1-1build1.1 libbsd0:arm64=0.12.1-1build1.1 \
     libmd-dev:arm64=1.1.0-2build1.1 libmd0:arm64=1.1.0-2build1.1 \

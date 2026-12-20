@@ -1,0 +1,36 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+
+load_armada_early_firmware() (
+    firmware_source=$1
+    firmware_paths=$2
+    initramfs_root=${3%/}
+    [ "$("$bb" readlink -f "$firmware_source")" = "$firmware_source" ] || return 1
+    checksums=$firmware_source/SHA256SUMS
+    [ -f "$checksums" ] && [ ! -L "$checksums" ] || return 1
+    [ "$("$bb" wc -c < "$checksums")" -le 4096 ] || return 1
+    expected=$("$bb" cat "$checksums") || return 1
+
+    actual=$(
+        cd "$firmware_source" || exit 1
+        while IFS= read -r file; do
+            [ -s "$file" ] && [ -f "$file" ] &&
+                [ "$("$bb" readlink -f "$file")" = "$firmware_source/$file" ] || exit 1
+            "$bb" sha256sum "$file" || exit 1
+        done < "$firmware_paths"
+    ) || return 1
+    [ -n "$actual" ] && [ "$actual" = "$expected" ] || return 1
+
+    while IFS= read -r file; do
+        "$bb" cp "$firmware_source/$file" "$initramfs_root/$file" || return 1
+    done < "$firmware_paths"
+
+    speaker_dir=$initramfs_root/speaker-root/usr/lib/opd2515/speaker-assets
+    (
+        cd "$speaker_dir" || exit 1
+        checksum=$("$bb" sha256sum speaker-nxp-libs.tar.xz) || exit 1
+        if ! "$bb" grep -Fxq "$checksum" SHA256SUMS; then
+            printf '%s\n' "$checksum" >> SHA256SUMS
+        fi
+    )
+)

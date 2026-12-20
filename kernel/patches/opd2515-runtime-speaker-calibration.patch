@@ -1,0 +1,131 @@
+diff --git a/speaker-apm/speaker-alsa-rx-graft.inc b/speaker-apm/speaker-alsa-rx-graft.inc
+--- a/speaker-apm/speaker-alsa-rx-graft.inc
++++ b/speaker-apm/speaker-alsa-rx-graft.inc
+@@ -1,7 +1,44 @@
+-/* Diagnostic grafts. Included by the isolated q6apm build. */
+-#include <linux/unaligned.h>
+-#include "opd-alsa-rx-graft.h"
+-#include "stock-speaker-graph.h"
+-
++/* Diagnostic grafts. Included by the isolated q6apm build. */
++#include <linux/firmware.h>
++#include <linux/unaligned.h>
++#include "opd-alsa-rx-graft.h"
++
++#define OPD_NXP_CALIBRATION "opd2515-nxp-profile-zero.bin"
++#define OPD_NXP_CALIBRATION_SIZE 5432
++#define OPD_VI_CALIBRATION "opd2515-vi.bin"
++#define OPD_VI_CALIBRATION_SIZE 288
++
++static const struct firmware *opd_alsa_calibration(struct q6apm *apm,
++						  const char *name, size_t expected_size)
++{
++	const struct firmware *firmware;
++	size_t offset;
++	int ret;
++
++	ret = request_firmware_direct(&firmware, name, &apm->gdev->dev);
++	if (ret)
++		return ERR_PTR(ret);
++	if (firmware->size != expected_size)
++		goto invalid;
++
++	for (offset = 0; offset < firmware->size;) {
++		size_t remaining = firmware->size - offset;
++		u32 length;
++
++		if (remaining < 16)
++			goto invalid;
++		length = get_unaligned_le32(firmware->data + offset + 8);
++		if (length > remaining - 16 || ALIGN((size_t)length, 8) > remaining - 16)
++			goto invalid;
++		offset += 16 + ALIGN((size_t)length, 8);
++	}
++
++	return firmware;
++
++invalid:
++	release_firmware(firmware);
++	return ERR_PTR(-EINVAL);
++}
++
+ static int opd_alsa_send(struct q6apm *apm, const struct gpr_pkt *original,
+ 			 u32 opcode, const u8 *data, size_t length)
+@@ -52,31 +89,49 @@
+ 	       !memcmp((const u8 *)pkt + offset, expected, length);
+ }
+ 
+-static int opd_alsa_open_rx(struct q6apm *apm, const struct gpr_pkt *original)
+-{
+-	int ret = opd_alsa_send(apm, original, APM_CMD_GRAPH_OPEN,
+-			      opd_alsa_rx_graft, sizeof(opd_alsa_rx_graft));
+-
+-	pr_info("opd-alsa-nxp RX graph open rc=%d\n", ret);
+-	if (ret)
+-		return ret;
+-	return opd_alsa_configure(apm, original, speaker_nxp_profile_zero,
+-				  sizeof(speaker_nxp_profile_zero), 0x40cc);
+-}
+-
+-#if OPD_ALSA_HAS_TX
+-static int opd_alsa_open_tx(struct q6apm *apm, const struct gpr_pkt *original)
+-{
+-	int ret = opd_alsa_send(apm, original, APM_CMD_GRAPH_OPEN,
+-			      opd_alsa_tx_graft, sizeof(opd_alsa_tx_graft));
+-
+-	pr_info("opd-alsa-nxp TX graph open rc=%d\n", ret);
+-	if (!ret)
+-		ret = opd_alsa_configure(apm, original, speaker_vi_config, sizeof(speaker_vi_config),
+-					 0x40ee);
+-	if (!ret)
+-		ret = opd_alsa_configure(apm, original, speaker_nxp_profile_zero,
+-					 sizeof(speaker_nxp_profile_zero), 0x4032);
+-	return ret;
+-}
+-#endif
++static int opd_alsa_open_rx(struct q6apm *apm, const struct gpr_pkt *original)
++{
++	const struct firmware *nxp = opd_alsa_calibration(apm, OPD_NXP_CALIBRATION,
++							 OPD_NXP_CALIBRATION_SIZE);
++	int ret;
++
++	if (IS_ERR(nxp))
++		return PTR_ERR(nxp);
++
++	ret = opd_alsa_send(apm, original, APM_CMD_GRAPH_OPEN,
++			    opd_alsa_rx_graft, sizeof(opd_alsa_rx_graft));
++	pr_info("opd-alsa-nxp RX graph open rc=%d\n", ret);
++	if (!ret)
++		ret = opd_alsa_configure(apm, original, nxp->data, nxp->size, 0x40cc);
++	release_firmware(nxp);
++	return ret;
++}
++
++#if OPD_ALSA_HAS_TX
++static int opd_alsa_open_tx(struct q6apm *apm, const struct gpr_pkt *original)
++{
++	const struct firmware *nxp, *vi;
++	int ret;
++
++	nxp = opd_alsa_calibration(apm, OPD_NXP_CALIBRATION, OPD_NXP_CALIBRATION_SIZE);
++	if (IS_ERR(nxp))
++		return PTR_ERR(nxp);
++	vi = opd_alsa_calibration(apm, OPD_VI_CALIBRATION, OPD_VI_CALIBRATION_SIZE);
++	if (IS_ERR(vi)) {
++		ret = PTR_ERR(vi);
++		goto release_nxp;
++	}
++
++	ret = opd_alsa_send(apm, original, APM_CMD_GRAPH_OPEN,
++			    opd_alsa_tx_graft, sizeof(opd_alsa_tx_graft));
++	pr_info("opd-alsa-nxp TX graph open rc=%d\n", ret);
++	if (!ret)
++		ret = opd_alsa_configure(apm, original, vi->data, vi->size, 0x40ee);
++	if (!ret)
++		ret = opd_alsa_configure(apm, original, nxp->data, nxp->size, 0x4032);
++	release_firmware(vi);
++release_nxp:
++	release_firmware(nxp);
++	return ret;
++}
++#endif

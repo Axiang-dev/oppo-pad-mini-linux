@@ -34,6 +34,16 @@ function Invoke-OpdTransferCommand([string]$Arguments, [int]$TimeoutSeconds) {
     } finally { $process.Dispose() }
 }
 
+function Get-OpdRemotePartHash([string]$Path) {
+    $command = 'shell -T "if test -f ''{0}''; then sha256sum ''{0}''; fi"' -f $Path
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $result = Invoke-OpdTransferCommand $command 20
+        if ($result.ExitCode -eq 0) { return $result.Output.Split(' ')[0] }
+        if ($attempt -lt 3) { Start-Sleep -Seconds 2 }
+    }
+    throw "ADB could not read the staged part checksum. $($result.ErrorText)"
+}
+
 $adbState = (adb get-state | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $adbState -ne 'device') { throw 'Boot ColorOS and authorize USB debugging first' }
 $expectedAddress = (Get-Content -LiteralPath $BluetoothAddressFile -Raw).Trim()
@@ -67,6 +77,10 @@ if (Test-Path -LiteralPath $partUuidPath -PathType Leaf) {
 $remoteDirectory = '/data/local/tmp/opd-armada-' + $compressedHash.Substring(0, 16)
 $targetCheck = @'
 bytes=34359738368
+if ! test -b /dev/block/by-name/armada-root || ! test -b /dev/block/by-name/armada-esp; then
+    echo 'Expected existing armada-root and armada-esp partitions. Check the layout in ColorOS.' >&2
+    exit 1
+fi
 target=$(readlink -f /dev/block/by-name/armada-root)
 esp=$(readlink -f /dev/block/by-name/armada-esp)
 printf '%s\n' "$target" "$esp" | grep -Ec '^/dev/block/sd[a-z]+[0-9]+$' | grep -qx 2
@@ -111,6 +125,14 @@ if ([long]$opdCapacity -lt $opdRequiredKiB) {
 }
 
 if (-not $Write) {
+    # Large images often live on a WSL share. Buffer sequential reads across it.
+    $localImage = [System.IO.FileStream]::new(
+        $archive.FullName, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+        [System.IO.FileShare]::Read, 1MB, [System.IO.FileOptions]::SequentialScan)
+    try {
+        $localHash = (Get-FileHash -InputStream $localImage -Algorithm SHA256).Hash.ToLowerInvariant()
+    } finally { $localImage.Dispose() }
+    if ($localHash -ne $compressedHash) { throw 'The local compressed root image failed its SHA-256 checksum' }
     Write-Output 'ColorOS, ADB root, staging space, and armada-root passed preflight. No partition was written.'
     exit 0
 }
@@ -141,19 +163,27 @@ try {
             } finally { $part.Dispose() }
 
             $partHash = (Get-FileHash -LiteralPath $scratch -Algorithm SHA256).Hash.ToLowerInvariant()
-            $existing = Invoke-OpdTransferCommand ('shell -T "if test -f ''{0}''; then sha256sum ''{0}''; fi"' -f $remotePart) 20
-            if ($existing.ExitCode -ne 0) { throw 'ADB interrupted. Re-run the same command to resume.' }
-            $remoteHash = $existing.Output.Split(' ')[0]
-            if ($remoteHash -eq $partHash) { continue }
-            $pending = Invoke-OpdTransferCommand ('shell -T "if test -f ''{0}.incomplete''; then sha256sum ''{0}.incomplete''; fi"' -f $remotePart) 20
-            if ($pending.ExitCode -ne 0) { throw 'ADB interrupted. Re-run the same command to resume.' }
-            $pendingHash = $pending.Output.Split(' ')[0]
-            if ($pendingHash -ne $partHash) {
-                $transfer = Invoke-OpdTransferCommand ('push -Z "{0}" "{1}.incomplete"' -f $scratch, $remotePart) 60
-                if ($transfer.ExitCode -ne 0) { Write-Output 'ADB upload client interrupted. Checking the device copy.' }
+            if ((Get-OpdRemotePartHash $remotePart) -eq $partHash) { continue }
+            $confirmCommand = 'shell -T "if printf ''%s  %s\n'' ''{0}'' ''{1}'' | sha256sum -c - >/dev/null 2>&1; then exit 0; fi; printf ''%s  %s\n'' ''{0}'' ''{1}.incomplete'' | sha256sum -c - && mv -f ''{1}.incomplete'' ''{1}''"' -f $partHash, $remotePart
+            for ($attempt = 1; $attempt -le 3; $attempt++) {
+                if ($attempt -gt 1 -and (Get-OpdRemotePartHash $remotePart) -eq $partHash) {
+                    $confirm = @{ ExitCode = 0 }
+                    break
+                }
+                if ((Get-OpdRemotePartHash "$remotePart.incomplete") -ne $partHash) {
+                    $transfer = Invoke-OpdTransferCommand ('push -Z "{0}" "{1}.incomplete"' -f $scratch, $remotePart) 60
+                    if ($transfer.ExitCode -ne 0) { Write-Output 'ADB upload interrupted. Checking the device copy.' }
+                }
+                $confirm = Invoke-OpdTransferCommand $confirmCommand 25
+                if ($confirm.ExitCode -eq 0) { break }
+                if ($attempt -lt 3) {
+                    Write-Output "Retrying verification of $partName. $($confirm.ErrorText)"
+                    Start-Sleep -Seconds 2
+                }
             }
-            $confirm = Invoke-OpdTransferCommand ('shell -T "printf ''%s  %s\n'' ''{0}'' ''{1}.incomplete'' | sha256sum -c - && mv -f ''{1}.incomplete'' ''{1}''"' -f $partHash, $remotePart) 20
-            if ($confirm.ExitCode -ne 0) { throw 'A transferred part did not verify. Re-run with -Write to resume.' }
+            if ($confirm.ExitCode -ne 0) {
+                throw "A transferred part did not verify. $($confirm.ErrorText)"
+            }
             Write-Output ('Verified part {0}/{1}' -f ($index + 1), $chunkCount)
         }
     } finally { $source.Dispose() }
@@ -183,6 +213,7 @@ test "${actual%% *}" = __OPD_RAW_SHA__
 echo 'Full image readback SHA-256 matches'
 e2fsck -fn "$target"
 echo ARMADA_ROOT_INSTALL_VERIFIED
+for part in "$@"; do rm -f -- "$part.incomplete"; done
 rm -- "$@"
 rmdir -- "$staging"
 '@

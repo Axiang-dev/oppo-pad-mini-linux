@@ -4,43 +4,17 @@
 
 import argparse
 import hashlib
-import io
 import json
 import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
 import subprocess
-import tarfile
 import tempfile
 
+from initramfs_stock import STOCK_KINDS, firmware_data, read_input, stock_entries
 
 HERE = Path(__file__).resolve().parent
-NXP = ("libtfadsp_sb7_0_rx.so", "libtfadsp_sb7_0_tx.so")
-
-
-def read_input(root, name):
-    candidate = (root / name).resolve(strict=True)
-    if not candidate.is_relative_to(root) or not candidate.is_file():
-        raise ValueError(f"Invalid input {name} under {root}")
-    data = candidate.read_bytes()
-    if not data:
-        raise ValueError(f"Empty input: {name}")
-    return data
-
-
-def nxp_archive(stock):
-    output = io.BytesIO()
-    with tarfile.open(fileobj=output, mode="w:xz", format=tarfile.USTAR_FORMAT) as bundle:
-        for name in NXP:
-            data = read_input(stock, f"speaker/{name}")
-            if not data.startswith(b"\x7fELF"):
-                raise ValueError(f"Invalid DSP binary: {name}")
-            entry = tarfile.TarInfo(name)
-            entry.mode = 0o644
-            entry.size = len(data)
-            bundle.addfile(entry, io.BytesIO(data))
-    return output.getvalue()
 
 
 def locate_modules(root, required):
@@ -90,8 +64,10 @@ def assemble(args, root):
         if kind == "speaker-sums":
             speaker_manifest = (target, mode)
             continue
-        if kind == "nxp":
-            data = nxp_archive(args.stock)
+        if kind in STOCK_KINDS:
+            if args.external_firmware:
+                continue
+            data = firmware_data(args.stock, entry)
         elif kind == "source":
             data = read_input(source, name)
             for marker, value in replacements.get(name, {}).items():
@@ -99,7 +75,7 @@ def assemble(args, root):
                     raise ValueError(f"{name} must contain exactly one {marker.decode()} marker")
                 data = data.replace(marker, value)
         else:
-            roots = {"module": args.modules, "override": args.overrides, "runtime": args.runtime, "stock": args.stock}
+            roots = {"module": args.modules, "override": args.overrides, "runtime": args.runtime}
             item = entry["input"]
             if kind == "module":
                 if item not in modules:
@@ -111,6 +87,19 @@ def assemble(args, root):
         target.write_bytes(data)
         target.chmod(mode)
         staged[name] = hashlib.sha256(data).hexdigest()
+
+    helpers = []
+    if args.efi_root_config:
+        helpers.append(PurePosixPath("bin/read-armada-root-config"))
+    if args.external_firmware:
+        helpers.append(PurePosixPath("bin/load-armada-early-firmware"))
+        paths = "".join(f"{entry['path']}\n" for entry in stock_entries(recipe))
+        (root / "bin/early-firmware.paths").write_text(paths, encoding="ascii")
+    if args.external_speaker_calibration:
+        (root / "speaker-root/usr/lib/opd2515/speaker-assets/require-local-calibration").touch()
+    for name in helpers:
+        (root / name).write_bytes(read_input(source, name))
+        (root / name).chmod(0o755)
 
     manifest, mode = speaker_manifest
     relative = PurePosixPath(manifest.relative_to(root))
@@ -135,21 +124,34 @@ def assemble(args, root):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for flag in ("modules", "overrides", "runtime", "stock", "output"):
+    for flag in ("modules", "overrides", "runtime", "output"):
         parser.add_argument(f"--{flag}", required=True, type=lambda text: Path(text).resolve())
-    parser.add_argument("--root-uuid", required=True)
+    binding = parser.add_mutually_exclusive_group(required=True)
+    binding.add_argument("--root-uuid")
+    binding.add_argument("--efi-root-config", action="store_true", help="Read root UUIDs from the existing Armada EFI partition at boot")
+    parser.add_argument("--stock", type=lambda text: Path(text).resolve())
+    parser.add_argument("--external-firmware", action="store_true", help="Read locally collected early firmware from the verified Armada root")
+    parser.add_argument("--external-speaker-calibration", action="store_true",
+                        help="Require local calibration before the speaker service starts")
     parser.add_argument("--diagnostic-console", action="store_true", help="Enable USB root shell on a local diagnostic image")
     args = parser.parse_args()
-    if not re.fullmatch(r"[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}", args.root_uuid):
+    if args.external_firmware and not args.efi_root_config:
+        parser.error("--external-firmware requires --efi-root-config")
+    if not args.external_firmware and args.stock is None:
+        parser.error("--stock is required when firmware is embedded")
+    if args.root_uuid and not re.fullmatch(r"[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}", args.root_uuid):
         parser.error("expected a lowercase root filesystem UUID")
     if os.geteuid() != 0:
         parser.error("run as root to create the initramfs console devices")
     if args.output.exists() or not args.output.parent.is_dir():
         parser.error("output must be a new file with an existing parent directory")
     try:
-        args.root_partuuid = read_input(args.stock, "armada-root-partuuid").decode("ascii").strip()
-        if not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", args.root_partuuid):
-            raise ValueError("Invalid locally collected Armada root partition UUID")
+        if args.efi_root_config:
+            args.root_uuid = args.root_partuuid = ""
+        else:
+            args.root_partuuid = read_input(args.stock, "armada-root-partuuid").decode("ascii").strip()
+            if not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", args.root_partuuid):
+                raise ValueError("Invalid locally collected Armada root partition UUID")
         with tempfile.TemporaryDirectory(prefix="opd2515-early-boot-") as work:
             assemble(args, Path(work))
     except (OSError, ValueError, subprocess.SubprocessError) as error:

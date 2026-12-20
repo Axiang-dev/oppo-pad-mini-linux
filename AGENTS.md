@@ -18,13 +18,38 @@ claim.
 
 ## Device safety
 
-Partition writes require explicit authorization from the device owner for each
-operation. The tested local device uses boot_b for reversible experiments, but
-that choice does not make boot_b safe on other units.
+Partition writes require explicit authorization from the device owner for each operation.
+Never modify the partition table, active slot, AVB trust configuration, or boot-chain
+partitions. Never change thermal, charging, or power-protection limits without
+measurement and a documented rollback path.
 
-Never modify the partition table, active slot, AVB trust configuration, or
-boot-chain partitions. Never change thermal, charging, or power-protection
-limits without measurement and a documented rollback path.
+### AI-assisted ArmadaOS installation
+
+For an owner request to install or reinstall ArmadaOS, follow
+[the Agent installation guide](docs/agent-install.zh-CN.md). Start with
+`scripts/armada-agent.ps1 -Action Inspect`. This workflow uses an existing
+OPD2515 ColorOS and BDS layout with `armada-esp` on sda16 and `armada-root`
+on sda17. Stop at the prerequisite report if a different layout is present.
+
+- Run `Prepare` on the host to obtain the pinned upstream inputs, collect local
+  firmware and build the package. Reuse an existing verified package when
+  available. Keep all device inputs and logs private.
+- Run `Plan` for the selected device and package. Show the owner the model,
+  partition paths, image SHA-256, what will be overwritten and the ColorOS
+  recovery route. Establish the owner's backup or explicit decision to
+  discard the existing Armada data. Obtain confirmation for this plan before
+  calling `Install` with its `PlanId`.
+- Preserve other partitions and EFI entries. A partition layout mismatch or
+  conflicting EFI content requires a supported recovery or migration plan.
+  A reported transfer failure does not authorize different write commands.
+- Record installation, filesystem readback and boot evidence separately.
+  Ask the owner to select the new EFI entry in BDS and confirm the desktop
+  when physical interaction is required.
+
+### Development experiments
+
+The tested local device uses boot_b for reversible experiments, but that
+choice does not make boot_b safe on other units.
 
 A visible image, repeated cold boot, and recovery return are separate acceptance
 criteria. A DRM card, a framebuffer node, a module load, or an increasing frame

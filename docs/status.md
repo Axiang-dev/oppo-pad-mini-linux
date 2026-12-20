@@ -5,6 +5,45 @@ For the ArmadaOS #184 source preview and its device tests, see the
 [deployment checklist](armada-deployment-checklist.zh-CN.md). The status below
 records the earlier RAM-only diagnostic baseline.
 
+The local installer build can fetch pinned Fedora RPMs and compile the Adreno
+monitor plugin against the pinned Armada userspace. A freshly assembled local
+installation package passed filesystem and archive checks and Windows
+preflight with simulated ADB. The installer still needs a full hardware run
+on its final image.
+
+The Windows installer preview can start local package preparation in Ubuntu
+24.04 WSL and pass the result to the installer after preflight. A complete
+run starting with a fresh WSL environment and ending with a tablet installation
+remains pending.
+
+The prebuilt boot candidate reads the root binding from the existing Armada
+EFI partition. Its initramfs loads 21 locally staged Wi-Fi, Adreno and NXP
+files from the verified root filesystem. Read-only loading and retries
+passed on a host fixture. The newer `NativeArmadaRadio` candidate also
+builds without five previously kernel-linked QUP and Bluetooth files.
+The loader assembles an early firmware archive from the installation's
+local files. The `NativeArmadaLocal` candidate also builds the two speaker
+modules without local ACDB headers. Device staging puts the calibration
+files in the root filesystem and the speaker driver loads them at runtime.
+Host tests covered equivalence of RX and TX configuration commands. The
+complete image passed a Windows installation on one tablet, including
+32 GiB readback and EFI file verification. The device owner confirmed
+desktop startup, touch input and internal speaker playback with
+`NativeArmadaLocal`. The owner then reported that unplugged cold boot,
+Bluetooth pairing and returning to ColorOS passed.
+
+The README provides a repository-based AI installation workflow.
+Its Windows entry checks the existing ColorOS layout, prepares
+`NativeArmadaLocal` through the pinned WSL source build when needed, and
+reports a package- and device-specific write plan. On the test tablet,
+`Inspect` and `Plan` passed from ColorOS 16.0.10.500 using the previously
+installed package. Live firmware collection also passed. Simulated ADB and
+WSL covered preparation, the approved write path and rejection of missing
+or mismatched approval. An Agent-driven flash still needs device validation.
+
+An in-place Adreno plugin update and rollback passed host tests on the pinned
+userspace. A hardware update test of the Plasma session is pending.
+
 Last evidence review: 2026-11-26.
 
 ## Summary

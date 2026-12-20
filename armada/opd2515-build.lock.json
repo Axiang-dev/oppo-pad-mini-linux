@@ -1,5 +1,9 @@
 {
   "device": "OPD2515",
+  "boot": {
+    "edk2_commit": "46548b1adac82211d8d11da12dd914f41e7aa775",
+    "native_multi_dtb_sha256": "3cf1c3c07b663f66a08e5596bbc9c82224fa55bca9e0b051cb70507d4090b037"
+  },
   "rootfs": {
     "image": "ghcr.io/armada-os/armada@sha256:0f0c990818303ae621c7bcbd10979409aa1143a12e2457f3c0c0452652d35d73",
     "platform": "linux/arm64",

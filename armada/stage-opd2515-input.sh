@@ -8,7 +8,14 @@ fi
 dir=$(cd -- "$(dirname -- "$0")" && pwd)
 assets="$dir/device-config/input"
 root=$(realpath -e -- "$1")
-cache=$(realpath -e -- "$2")
+if [[ "$2" == - ]]; then
+    work=$(mktemp -d)
+    trap 'rm -rf -- "$work"' EXIT
+    cache="$work/rpms"
+    python3 "$dir/fetch-fedora-rpms.py" "$assets/fcitx-rpms.SHA256SUMS" "$cache"
+else
+    cache=$(realpath -e -- "$2")
+fi
 test "$root" != /
 grep -qx 'ID=armada' "$root/usr/lib/os-release"
 test "$(realpath -e "$root/var/home/armada")" = "$root/var/home/armada"

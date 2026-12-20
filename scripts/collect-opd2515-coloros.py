@@ -4,6 +4,7 @@
 
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 import shlex
@@ -91,6 +92,8 @@ def root_partition_uuid(device):
         'set -eu; root=$(readlink -f /dev/block/by-name/armada-root); '
         'test "$root" = /dev/block/sda17; test -b "$root"; '
         'grep -x PARTNAME=armada-root /sys/class/block/sda17/uevent; '
+        'capacity=$(blockdev --getsize64 "$root"); '
+        'printf "%s\\n" "$capacity" | awk \'/^[0-9]+$/ && $1 + 0 >= 34359738368 { ok=1 } END { exit !ok }\'; '
         'sed -n "s/^PARTUUID=//p" /sys/class/block/sda17/uevent'
     ).splitlines()
     if len(values) != 2 or values[0] != "PARTNAME=armada-root":
@@ -101,18 +104,106 @@ def root_partition_uuid(device):
     return uuid
 
 
-def collect(device, directory, speaker_calibration=False, root_partition=False):
+def verify_efi_template(data):
+    lock_path = Path(__file__).resolve().parents[1] / "armada/opd2515-build.lock.json"
+    expected = json.loads(lock_path.read_bytes())["boot"]["native_multi_dtb_sha256"]
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise ValueError("NativeMulti.dtb does not match the verified OPD2515 EFI layout")
+
+
+def read_efi_template(device, require_legacy=False):
+    try:
+        script = r"""
+set -eu
+esp=$(readlink -f /dev/block/by-name/armada-esp)
+test "$esp" = /dev/block/sda16
+test -b "$esp"
+grep -qx PARTNAME=armada-esp /sys/class/block/sda16/uevent
+id=$(cat /sys/class/block/sda16/dev)
+if awk -v device="$id" '$3 == device {found=1} END {exit !found}' /proc/1/mountinfo /proc/self/mountinfo; then
+    exit 1
+fi
+point=$(mktemp -d /data/local/tmp/opd2515-efi-XXXXXXXX)
+mounted=0
+cleanup() {
+    if [ "$mounted" = 1 ]; then umount "$point" || return; fi
+    rmdir "$point"
+}
+trap cleanup EXIT
+mount -t vfat -o ro,nosuid,nodev,noexec "$esp" "$point"
+mounted=1
+file="$point/EFI/Armada/NativeMulti.dtb"
+__LEGACY_CHECK__
+test -f "$file"
+test "$(wc -c < "$file")" -eq 110048
+cat "$file"
+umount "$point"
+mounted=0
+"""
+        legacy = 'test -s "$point/EFI/Armada/NativeGh184.efi"\ntest -s "$point/EFI/Armada/NativeGh184.img"'
+        data = device.run(script.replace("__LEGACY_CHECK__", legacy if require_legacy else ""))
+    except subprocess.SubprocessError as error:
+        raise ValueError("Could not read NativeMulti.dtb from the existing Armada EFI partition") from error
+    verify_efi_template(data)
+    return data
+
+
+def require_coloros(device):
     identity = device.text(
         'id -u; getprop ro.product.model; getprop sys.boot_completed; getprop ro.boot.slot_suffix'
     ).splitlines()
     if len(identity) != 4 or identity[:3] != ["0", "OPD2515", "1"] or identity[3] not in {"_a", "_b"}:
         raise ValueError("A rooted OPD2515 running ColorOS is required")
+    return identity[3]
 
+
+def inspect_install(device, template):
+    require_coloros(device)
+    partuuid = root_partition_uuid(device)
+    probe = device.text(r"""
+set -eu
+test "$(readlink -f /dev/block/by-name/armada-esp)" = /dev/block/sda16
+test -b /dev/block/sda16
+grep -qx PARTNAME=armada-esp /sys/class/block/sda16/uevent
+test "$(blockdev --getsize64 /dev/block/sda16)" -eq 536870912
+for name in sda16 sda17; do
+    number=$(cat "/sys/class/block/$name/dev")
+    if awk -v dev="$number" '$3==dev { found=1 } END { exit !found }' /proc/1/mountinfo /proc/self/mountinfo; then
+        exit 1
+    fi
+    test -z "$(ls -A "/sys/class/block/$name/holders")"
+done
+getprop ro.build.display.id
+blockdev --getsize64 /dev/block/sda17
+cat /sys/class/power_supply/battery/capacity
+""").splitlines()
+    if len(probe) != 3 or not all(value.isdecimal() for value in probe[1:]):
+        raise ValueError("Could not verify Armada storage and battery status")
+    if template is None:
+        read_efi_template(device)
+    else:
+        verify_efi_template(template.read_bytes())
+    bluetooth_address(device)
+    return {
+        "model": "OPD2515",
+        "coloros_build": probe[0],
+        "root_partition": "/dev/block/sda17",
+        "root_partuuid": partuuid,
+        "root_capacity_bytes": int(probe[1]),
+        "efi_partition": "/dev/block/sda16",
+        "battery_percent": int(probe[2]),
+    }
+
+
+def collect(device, directory, speaker_calibration=False, root_partition=False, efi_template=False):
+    slot = require_coloros(device)
     address = bluetooth_address(device)
     if root_partition:
         descriptor = directory / "armada-root-partuuid"
         descriptor.write_text(root_partition_uuid(device) + "\n", encoding="ascii", newline="\n")
         descriptor.chmod(0o600)
+    if efi_template:
+        (directory / "NativeMulti.dtb").write_bytes(read_efi_template(device))
     for subdirectory in ("vendor", "odm/tp/ivy", "qca", "qcom/opd2515", "adsp", "speaker"):
         (directory / subdirectory).mkdir(parents=True)
     for name in GPU:
@@ -129,7 +220,7 @@ def collect(device, directory, speaker_calibration=False, root_partition=False):
         data = device.read("/odm/etc/acdbdata/acdb_cal.acdb")
         (directory / "speaker/acdb_cal.acdb").write_bytes(data)
 
-    qup = device.read(f"/dev/block/by-name/qupfw{identity[3]}", block=True)
+    qup = device.read(f"/dev/block/by-name/qupfw{slot}", block=True)
     if len(qup) != 81920 or not qup.startswith(b"\x7fELF"):
         raise ValueError("Unexpected OPD2515 QUP firmware partition layout")
     (directory / "qcom/opd2515/qupv3fw.elf").write_bytes(qup[:65536])
@@ -171,15 +262,48 @@ def main():
     parser.add_argument("--boot-ramdisk", type=Path, help="Verify Wi-Fi firmware against the #184 initramfs")
     parser.add_argument("--speaker-calibration", action="store_true", help="Read the stock ACDB for local kernel builds")
     parser.add_argument("--root-partition", action="store_true", help="Read the local Armada root partition UUID")
-    parser.add_argument("output", type=Path, help="New directory for private device inputs")
+    parser.add_argument("--efi-template", action="store_true", help="Read NativeMulti.dtb from the existing Armada EFI partition")
+    parser.add_argument("--check-layout", action="store_true", help="Check ColorOS and the existing Armada layout without collecting files")
+    parser.add_argument("--inspect-install", action="store_true", help="Print the checked portable install layout as JSON")
+    parser.add_argument("--local-template", type=Path, help="Check a local NativeMulti.dtb against the build lock")
+    parser.add_argument("output", nargs="?", type=Path, help="New directory for private device inputs")
     args = parser.parse_args()
+    if args.local_template is not None and not args.inspect_install:
+        parser.error("--local-template requires --inspect-install")
+    if args.inspect_install:
+        if args.output or args.check_layout:
+            parser.error("--inspect-install does not collect files or require a legacy EFI entry")
+        try:
+            print(json.dumps(inspect_install(Device(args.adb, args.serial), args.local_template)))
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            parser.exit(1, f"Could not verify the ColorOS installation layout: {error}\n")
+        return 0
+    if args.check_layout:
+        if args.output:
+            parser.error("--check-layout does not use an output directory")
+        try:
+            device = Device(args.adb, args.serial)
+            require_coloros(device)
+            root_partition_uuid(device)
+            read_efi_template(device, require_legacy=True)
+            bluetooth_address(device)
+        except subprocess.SubprocessError:
+            print("ColorOS could not confirm a supported Armada layout. Check root access and the existing Armada partitions.", file=sys.stderr)
+            return 1
+        except (OSError, ValueError) as error:
+            print(f"ColorOS or the existing Armada layout failed preflight: {error}", file=sys.stderr)
+            return 1
+        print("The existing Armada layout passed the read-only check.")
+        return 0
+    if args.output is None:
+        parser.error("output is required for collection")
     output = args.output.resolve()
     if output.exists() or args.output.is_symlink():
         parser.error("output must be a new directory")
     try:
         with tempfile.TemporaryDirectory(dir=output.parent, prefix=".opd2515-", ignore_cleanup_errors=True) as work:
             collected = Path(work)
-            collect(Device(args.adb, args.serial), collected, args.speaker_calibration, args.root_partition)
+            collect(Device(args.adb, args.serial), collected, args.speaker_calibration, args.root_partition, args.efi_template)
             if args.boot_ramdisk:
                 verify_wifi(collected, args.boot_ramdisk)
             if output.exists() or output.is_symlink():

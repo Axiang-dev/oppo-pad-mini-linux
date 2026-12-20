@@ -20,6 +20,92 @@ Every statement must identify one of these classes:
 
 See [evidence.md](evidence.md) for the current classification.
 
+## ArmadaOS installer build verification
+
+- Host test: the ARM64 Adreno plugin was rebuilt with the pinned Fedora SDK.
+  The pinned Armada Qt runtime loaded its KDE plugin factory under QEMU.
+- Host test: input and monitor staging populated a fresh rootfs fixture.
+  All 12 Fcitx RPMs downloaded from Fedora matched their pinned hashes.
+  Three large RPMs were fetched in ranges after a direct download timed out.
+  The input units were enabled, and the copied monitor plugin matched the
+  rebuilt artifact. This test did not boot the fixture or access a tablet partition.
+- Host test: a fresh unpack of the 128 pinned OCI layers, the verified #184
+  boot bundle, and the staged desktop components produced a full local
+  installation package. The 32 GiB ext4 image passed e2fsck and matched the
+  decompressed archive hash. A read-only image audit verified the desktop
+  files and first-boot units. The Windows installer passed against simulated
+  ADB and rejected both the simulated unixnu layout and a corrupted archive.
+- Host test: the Windows launcher passed a prepared package to the installer
+  and handled cancellation without requesting a write. The real WSL wrapper
+  accepted a verified layout fixture and rejected an incompatible partition
+  before package installation or downloads.
+- Host test: the Armada KSystemStats daemon read simulated Adreno load and
+  clock values through D-Bus before a plugin update, after it, and following
+  rollback. This used the pinned userspace under QEMU and a synthetic sysfs.
+- Host test: the prebuilt EFI candidate used a data-only root configuration.
+  One initramfs accepted distinct GPT and ext4 UUIDs from two fixture installs,
+  and rejected invalid configurations. A local package matched the previous
+  verified rootfs archive and passed Windows preflight with simulated ADB.
+  GBL execution and cold boot of this candidate remain unverified.
+- Host test: early Wi-Fi, Adreno and NXP speaker assets were moved out of the
+  initramfs. Loading all 21 staged files from a read-only ext4 fixture restored
+  the previous bytes and speaker checksums. Missing, changed and symlinked
+  assets failed before copying. The new EFI pair was built locally. Device
+  boot remains pending.
+- Host test: `NativeArmadaRadio` was built from the pinned #184 source in a
+  private WSL overlay with `CONFIG_EXTRA_FIRMWARE=""`. Its kernel Image
+  contains none of the five complete stock QUP and Bluetooth files. The EFI
+  archive routine reproduced the five input files byte-for-byte and rejected
+  each missing or oversized file. The transformed device tree adds only the
+  two Linux initrd address properties. No device boot was performed.
+  Windows preflight passed with simulated ADB for this candidate and the
+  existing `NativeArmadaCfg` package. The simulated unixnu layout was rejected.
+  The kernel configuration SHA-256 is
+  `9b54e5809381f7fb7109753a59fcfa2dddfb7ebe2a71a1712ddb9b4b80b6d08c`
+  and the unwrapped Image SHA-256 is
+  `48e3322c8d71237cf740a25b88c7cdc89e2684e77715a0e8ef36e0f4227c8b2e`.
+- Host test: `NativeArmadaLocal` used the pinned #184 tree and rebuilt
+  both speaker modules without ACDB headers. The previous header output
+  stayed byte-identical. Compiled old and new APM grafts sent identical
+  graph-open and configuration commands for RX and TX in a host
+  harness. The new path rejected missing or malformed calibration
+  files before opening a graph. The ext4 package fixture contained
+  the two private calibration files and their checksums. The kernel
+  configuration SHA-256 is
+  `e1ba3c12fcb74b9a3aed4e5fc7c91b3249dd3ba68731d8a51b3a8ac934abd36b`
+  and the unwrapped Image SHA-256 is
+  `4acb9e4c75a13a71bcb40fe97ec14b07c2d5f020dbc22a16314001eb609e0298`.
+- Device test: the complete `NativeArmadaLocal` desktop image was assembled
+  from the pinned Armada OCI layers and the target tablet's ColorOS
+  16.0.10.500 inputs. The Windows installer resumed the ADB transfer,
+  verified both forms of the image before writing and matched the full
+  32 GiB readback. The on-device ext4 check passed. The installer created
+  `EFI/Armada` on the existing ESP and all installed boot files matched
+  their checksums after remounting. ColorOS booted after installation,
+  and the device owner then confirmed desktop startup, touch input and
+  internal speaker playback with `NativeArmadaLocal`. The owner reported
+  successful follow-up tests for unplugged cold boot, Bluetooth pairing
+  and the return to ColorOS.
+- Host test: the repository Agent workflow inspected a simulated OPD2515,
+  invoked the expected WSL preparation profile, generated a write plan and
+  reached the existing verified writer only for the approved plan ID.
+  It stopped before a write for ambiguous devices, a renamed root partition,
+  missing approval and a mismatched plan ID.
+- Device test: the Agent inspected a rooted OPD2515 in ColorOS
+  16.0.10.500 and generated a plan against the existing
+  `NativeArmadaLocal` package. Android's shell integer comparison
+  failed for the 149,464,002,560-byte root partition. Reusing the
+  writer's awk capacity check fixed inspection. Plan verified the
+  package and confirmed the installed EFI files matched. The live
+  read-only collection also verified 87 firmware files. The plan
+  stopped at owner approval.
+- Host test: a plugin-only update used the previously staged and rebuilt Adreno
+  binaries. An interrupted activation left the old plugin in place and allowed
+  retry. Rollback restored the original bytes. An incompatible board, changed
+  runtime or user service, and corrupted bundle were rejected. Qt loaded both
+  versions under QEMU with the pinned runtime. The desktop and the tablet were
+  outside this test.
+
 ## Experiment history
 
 | Range | Main question | Durable result |

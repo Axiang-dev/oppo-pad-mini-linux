@@ -7,6 +7,13 @@
 #define OPD2515_PAYLOAD_PATH L"\\EFI\\Armada\\NativeGh184Runtime.img"
 #endif
 
+#ifndef OPD2515_DTB_PATH
+#define OPD2515_DTB_PATH L"\\EFI\\Armada\\NativeMulti.dtb"
+#define OPD2515_DTB_BYTES 110048
+#define OPD2515_DTB_RAM_OFFSET 0xe20
+#define OPD2515_DTB_CRC 0x821b8e17
+#endif
+
 static EFI_STATUS report(EFI_SYSTEM_TABLE *system, CHAR16 *message, EFI_STATUS status)
 {
     if (system->ConOut)
@@ -59,6 +66,10 @@ static EFI_STATUS read_exact(EFI_FILE_PROTOCOL *file, UINTN size, void *buffer)
     EFI_STATUS status = file->Read(file, &got, buffer);
     return !EFI_ERROR(status) && got != size ? EFI_LOAD_ERROR : status;
 }
+
+#ifdef OPD2515_RADIO_INITRD
+#include "radio-initrd.h"
+#endif
 
 static void store_be64(UINT8 *dst, UINT64 value)
 {
@@ -165,7 +176,7 @@ static EFI_STATUS fill_final_ram(UINT8 *fdt, EFI_MEMORY_DESCRIPTOR *map,
                                  UINTN len, UINTN stride, UINT64 entry,
                                  UINT64 loaded_bytes)
 {
-    UINT8 *reg = fdt + 0xe20;
+    UINT8 *reg = fdt + OPD2515_DTB_RAM_OFFSET;
     UINTN count = 1;
     BOOLEAN allocation_found = FALSE;
 
@@ -293,11 +304,11 @@ static EFI_STATUS fill_ram_with_staging(UINT8 *fdt, EFI_MEMORY_DESCRIPTOR *map,
     if (EFI_ERROR(status))
         return status;
     if (!released)
-        return add_ram_spans(fdt + 0xe20, map, len, stride);
+        return add_ram_spans(fdt + OPD2515_DTB_RAM_OFFSET, map, len, stride);
     if (!kernel_staging_type(map, len, stride, EfiConventionalMemory))
         return EFI_NOT_READY;
 
-    UINT8 *reg = fdt + 0xe20;
+    UINT8 *reg = fdt + OPD2515_DTB_RAM_OFFSET;
     for (UINTN i = 1; i < 32; i++) {
         if (be32(reg + i * 16 + 8) || be32(reg + i * 16 + 12))
             continue;
@@ -368,7 +379,7 @@ static EFI_STATUS boot_native(EFI_SYSTEM_TABLE *system, EFI_HANDLE image,
     if (EFI_ERROR(status))
         return status;
     for (UINTN off = 0; off < 32 * 16; off += 16)
-        __asm__ volatile("dc cvac, %0" :: "r"(fdt + 0xe20 + off) : "memory");
+        __asm__ volatile("dc cvac, %0" :: "r"(fdt + OPD2515_DTB_RAM_OFFSET + off) : "memory");
     __asm__ volatile("dsb sy" ::: "memory");
     status = boot->ExitBootServices(image, key);
     if (status == EFI_INVALID_PARAMETER) {
@@ -379,7 +390,7 @@ static EFI_STATUS boot_native(EFI_SYSTEM_TABLE *system, EFI_HANDLE image,
                                            loaded_bytes, released);
         if (!EFI_ERROR(status)) {
             for (UINTN off = 0; off < 32 * 16; off += 16)
-                __asm__ volatile("dc cvac, %0" :: "r"(fdt + 0xe20 + off) : "memory");
+                __asm__ volatile("dc cvac, %0" :: "r"(fdt + OPD2515_DTB_RAM_OFFSET + off) : "memory");
             __asm__ volatile("dsb sy" ::: "memory");
             status = boot->ExitBootServices(image, key);
         }
@@ -392,7 +403,7 @@ static EFI_STATUS boot_native(EFI_SYSTEM_TABLE *system, EFI_HANDLE image,
 }
 
 static EFI_STATUS try_kernel_window(EFI_SYSTEM_TABLE *system, EFI_HANDLE image,
-                                    EFI_FILE_PROTOCOL *kernel,
+                                    EFI_FILE_PROTOCOL *root, EFI_FILE_PROTOCOL *kernel,
                                     UINTN payload_size, UINT64 image_size, UINT8 *dtb)
 {
     EFI_BOOT_SERVICES *boot = system->BootServices;
@@ -400,7 +411,18 @@ static EFI_STATUS try_kernel_window(EFI_SYSTEM_TABLE *system, EFI_HANDLE image,
     UINTN size = 0, key, stride;
     UINT32 version;
     UINTN kernel_pages = EFI_SIZE_TO_PAGES(image_size);
-    UINTN pages = kernel_pages + EFI_SIZE_TO_PAGES(110048);
+    UINTN dtb_pages = EFI_SIZE_TO_PAGES(OPD2515_DTB_BYTES);
+    UINTN pages = kernel_pages + dtb_pages;
+#ifdef OPD2515_RADIO_INITRD
+    UINTN radio_capacity;
+    EFI_STATUS radio_status = radio_archive_capacity(root, &radio_capacity);
+    show_hex(system, L"Radio firmware preflight status: ", radio_status);
+    if (EFI_ERROR(radio_status))
+        return radio_status;
+    pages += EFI_SIZE_TO_PAGES(radio_capacity);
+#else
+    (void)root;
+#endif
     UINT64 needed = (UINT64)pages * EFI_PAGE_SIZE;
     const UINT64 alignment = 2ULL * 1024 * 1024;
     EFI_STATUS status = boot->GetMemoryMap(&size, NULL, &key, &stride, &version);
@@ -447,16 +469,29 @@ static EFI_STATUS try_kernel_window(EFI_SYSTEM_TABLE *system, EFI_HANDLE image,
             show_hex(system, L"Kernel copy and CRC status: ", status);
             if (!EFI_ERROR(status)) {
                 /* Offset is valid only for the full-DTB CRC checked below. */
-                store_be64(dtb + 0xe20, lo);
-                store_be64(dtb + 0xe28, hi - lo);
+                store_be64(dtb + OPD2515_DTB_RAM_OFFSET, lo);
+                store_be64(dtb + OPD2515_DTB_RAM_OFFSET + 8, hi - lo);
                 show_hex(system, L"Draft DTB RAM start: ", lo);
                 show_hex(system, L"Draft DTB RAM bytes: ", hi - lo);
                 EFI_PHYSICAL_ADDRESS fdt = addr + kernel_pages * EFI_PAGE_SIZE;
-                if ((fdt >> 21) != ((fdt + 110047) >> 21)) {
+                if ((fdt >> 21) != ((fdt + OPD2515_DTB_BYTES - 1) >> 21)) {
                     status = EFI_UNSUPPORTED;
                 } else {
-                    boot->CopyMem((void *)(UINTN)fdt, dtb, 110048);
-                    status = boot_native(system, image, addr, fdt, needed, map, capacity);
+#ifdef OPD2515_RADIO_INITRD
+                    EFI_PHYSICAL_ADDRESS initrd = fdt + dtb_pages * EFI_PAGE_SIZE;
+                    UINTN radio_used;
+                    status = build_radio_initrd(root, (UINT8 *)(UINTN)initrd,
+                                                radio_capacity, &radio_used);
+                    show_hex(system, L"Radio firmware archive status: ", status);
+                    if (!EFI_ERROR(status)) {
+                        store_be64(dtb + OPD2515_DTB_INITRD_START, initrd);
+                        store_be64(dtb + OPD2515_DTB_INITRD_END, initrd + radio_used);
+                    }
+#endif
+                    if (!EFI_ERROR(status)) {
+                        boot->CopyMem((void *)(UINTN)fdt, dtb, OPD2515_DTB_BYTES);
+                        status = boot_native(system, image, addr, fdt, needed, map, capacity);
+                    }
                 }
                 show_hex(system, L"Native handoff preparation status: ", status);
             }
@@ -533,7 +568,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system)
     show_hex(system, L"ARM64 payload bytes: ", payload_size);
     show_hex(system, L"ARM64 in-memory bytes: ", image_size);
 
-    status = root->Open(root, &file, L"\\EFI\\Armada\\NativeMulti.dtb", EFI_FILE_MODE_READ, 0);
+    status = root->Open(root, &file, OPD2515_DTB_PATH, EFI_FILE_MODE_READ, 0);
     if (EFI_ERROR(status))
         goto done;
     status = read_exact(file, 40, header);
@@ -550,7 +585,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system)
     if (EFI_ERROR(status))
         goto done;
     show_hex(system, L"Base DTB header bytes: ", dtb_size);
-    if (dtb_size != 110048) {
+    if (dtb_size != OPD2515_DTB_BYTES) {
         status = EFI_COMPROMISED_DATA;
         goto done;
     }
@@ -566,11 +601,11 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *system)
     status = boot->CalculateCrc32(dtb, dtb_size, &dtb_crc);
     if (EFI_ERROR(status))
         goto done;
-    if (dtb_crc != 0x821b8e17) {
+    if (dtb_crc != OPD2515_DTB_CRC) {
         status = EFI_CRC_ERROR;
         goto done;
     }
-    status = try_kernel_window(system, image, kernel, payload_size, image_size, dtb);
+    status = try_kernel_window(system, image, root, kernel, payload_size, image_size, dtb);
 done:
     if (dtb)
         boot->FreePool(dtb);
