@@ -104,10 +104,13 @@ def root_partition_uuid(device):
     return uuid
 
 
-def verify_efi_template(data):
+def efi_template_sha256():
     lock_path = Path(__file__).resolve().parents[1] / "armada/opd2515-build.lock.json"
-    expected = json.loads(lock_path.read_bytes())["boot"]["native_multi_dtb_sha256"]
-    if hashlib.sha256(data).hexdigest() != expected:
+    return json.loads(lock_path.read_bytes())["boot"]["native_multi_dtb_sha256"]
+
+
+def verify_efi_template(data):
+    if hashlib.sha256(data).hexdigest() != efi_template_sha256():
         raise ValueError("NativeMulti.dtb does not match the verified OPD2515 EFI layout")
 
 
@@ -157,7 +160,7 @@ def require_coloros(device):
     return identity[3]
 
 
-def inspect_install(device, template):
+def inspect_install(device, template, release_template=False):
     require_coloros(device)
     partuuid = root_partition_uuid(device)
     probe = device.text(r"""
@@ -179,10 +182,15 @@ cat /sys/class/power_supply/battery/capacity
 """).splitlines()
     if len(probe) != 3 or not all(value.isdecimal() for value in probe[1:]):
         raise ValueError("Could not verify Armada storage and battery status")
-    if template is None:
-        read_efi_template(device)
-    else:
+    if template is not None:
         verify_efi_template(template.read_bytes())
+    elif release_template:
+        release_lock = Path(__file__).resolve().parents[1] / "armada/opd2515-release-assets.json"
+        release_digest = json.loads(release_lock.read_bytes())["files"]["NativeMulti.dtb"]
+        if release_digest != efi_template_sha256():
+            raise ValueError("Release template is inconsistent with the OPD2515 build lock")
+    else:
+        read_efi_template(device)
     bluetooth_address(device)
     return {
         "model": "OPD2515",
@@ -191,6 +199,7 @@ cat /sys/class/power_supply/battery/capacity
         "root_partuuid": partuuid,
         "root_capacity_bytes": int(probe[1]),
         "efi_partition": "/dev/block/sda16",
+        "boot_template": "verify-release-asset-during-preparation" if release_template else "verified",
         "battery_percent": int(probe[2]),
     }
 
@@ -265,17 +274,20 @@ def main():
     parser.add_argument("--efi-template", action="store_true", help="Read NativeMulti.dtb from the existing Armada EFI partition")
     parser.add_argument("--check-layout", action="store_true", help="Check ColorOS and the existing Armada layout without collecting files")
     parser.add_argument("--inspect-install", action="store_true", help="Print the checked portable install layout as JSON")
-    parser.add_argument("--local-template", type=Path, help="Check a local NativeMulti.dtb against the build lock")
+    template = parser.add_mutually_exclusive_group()
+    template.add_argument("--local-template", type=Path, help="Check a local NativeMulti.dtb against the build lock")
+    template.add_argument("--release-template", action="store_true",
+                          help="Use the pinned Release DTB instead of reading an installed copy")
     parser.add_argument("output", nargs="?", type=Path, help="New directory for private device inputs")
     args = parser.parse_args()
-    if args.local_template is not None and not args.inspect_install:
-        parser.error("--local-template requires --inspect-install")
+    if (args.local_template is not None or args.release_template) and not args.inspect_install:
+        parser.error("template selection requires --inspect-install")
     if args.inspect_install:
         if args.output or args.check_layout:
             parser.error("--inspect-install does not collect files or require a legacy EFI entry")
         try:
-            print(json.dumps(inspect_install(Device(args.adb, args.serial), args.local_template)))
-        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            print(json.dumps(inspect_install(Device(args.adb, args.serial), args.local_template, args.release_template)))
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
             parser.exit(1, f"Could not verify the ColorOS installation layout: {error}\n")
         return 0
     if args.check_layout:

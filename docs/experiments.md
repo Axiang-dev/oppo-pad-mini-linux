@@ -99,6 +99,13 @@ See [evidence.md](evidence.md) for the current classification.
   package and confirmed the installed EFI files matched. The live
   read-only collection also verified 87 firmware files. The plan
   stopped at owner approval.
+- Host and device test: the prebuilt Agent route accepted all five pinned
+  local Release files, collected the target tablet's firmware and prepared
+  the local device bundle before a simulated WSL handoff. A modified EFI
+  was rejected. The pinned OCI cache passed all 128 layer checks. The
+  repeated image build ended during unpacking at the owner's direction.
+  The full disk and boot results above apply to the earlier verified
+  package. The GitHub download path awaits the published assets.
 - Host test: a plugin-only update used the previously staged and rebuilt Adreno
   binaries. An interrupted activation left the old plugin in place and allowed
   retry. Rollback restored the original bytes. An incompatible board, changed

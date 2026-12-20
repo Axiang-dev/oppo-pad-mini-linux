@@ -4,6 +4,8 @@ param(
     [ValidatePattern('^[A-Za-z0-9._:-]+$')][string]$Serial,
     [string]$PackageDirectory,
     [string]$LocalTemplate,
+    [string]$AssetsDirectory,
+    [switch]$BuildFromSource,
     [ValidatePattern('^[0-9a-f]{64}$')][string]$ApprovedPlan
 )
 
@@ -16,6 +18,12 @@ if ($Action -eq 'Install' -and -not $ApprovedPlan) {
 }
 if ($LocalTemplate -and $Action -in @('Plan', 'Install')) {
     throw 'Plan and Install use the NativeMulti.dtb inside the selected package.'
+}
+if (($AssetsDirectory -or $BuildFromSource) -and $Action -ne 'Prepare') {
+    throw 'Only Prepare accepts -AssetsDirectory or -BuildFromSource.'
+}
+if ($AssetsDirectory -and ($BuildFromSource -or $LocalTemplate)) {
+    throw 'The prebuilt assets supply their own boot template.'
 }
 
 $adb = (Get-Command adb.exe -ErrorAction Stop).Source
@@ -39,6 +47,10 @@ if ($selected.Count -ne 1 -or $selected[0].State -cne 'device') {
 }
 
 $template = '-'
+if ($AssetsDirectory) {
+    $AssetsDirectory = (Resolve-Path -LiteralPath $AssetsDirectory).ProviderPath
+    $LocalTemplate = Join-Path $AssetsDirectory 'NativeMulti.dtb'
+}
 if ($Action -in @('Plan', 'Install')) {
     if (-not $PackageDirectory) { throw 'Pass -PackageDirectory from Prepare.' }
     $package = (Resolve-Path -LiteralPath $PackageDirectory).ProviderPath
@@ -48,6 +60,8 @@ $probe = @((Join-Path $PSScriptRoot 'collect-opd2515-coloros.py'), '--adb', $adb
 if ($LocalTemplate) {
     $template = (Resolve-Path -LiteralPath $LocalTemplate).ProviderPath
     $probe += @('--local-template', $template)
+} elseif (-not $BuildFromSource) {
+    $probe += '--release-template'
 }
 $probeJson = & $python @probe
 if ($LASTEXITCODE -ne 0) { throw 'The read-only ColorOS check failed. Review the reported prerequisite.' }
@@ -77,7 +91,25 @@ if ($Action -eq 'Prepare') {
     $uid = (& $wsl -d $distro -- id -u | Out-String).Trim()
     if ($LASTEXITCODE -ne 0 -or $uid -notmatch '^\d+$') { throw 'Could not identify the WSL user.' }
     $repo = Split-Path -Parent $PSScriptRoot
-    & $wsl -d $distro -u root --cd $repo -- bash scripts/prepare-opd2515-wsl.sh $Serial $adb $uid agent $template
+    if ($BuildFromSource) {
+        & $wsl -d $distro -u root --cd $repo -- bash scripts/prepare-opd2515-wsl.sh $Serial $adb $uid agent $template
+        exit $LASTEXITCODE
+    }
+    $local = Join-Path $env:LOCALAPPDATA 'OPD2515-Armada'
+    $null = New-Item -ItemType Directory -Path $local -Force
+    $assetArgs = @()
+    if ($AssetsDirectory) {
+        $assetArgs += '--verify-only'
+    } else {
+        $releaseLock = Get-Content -LiteralPath (Join-Path $repo 'armada/opd2515-release-assets.json') -Raw | ConvertFrom-Json
+        $AssetsDirectory = Join-Path $local $releaseLock.tag
+    }
+    & $python (Join-Path $PSScriptRoot 'fetch-opd2515-release-assets.py') $AssetsDirectory @assetArgs
+    if ($LASTEXITCODE -ne 0) { throw 'Could not verify the prebuilt release assets.' }
+    $deviceInputs = Join-Path $local ('device-' + [guid]::NewGuid().ToString('N'))
+    & $python (Join-Path $PSScriptRoot 'stage-opd2515-installer-inputs.py') $deviceInputs --adb $adb --serial $Serial
+    if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the selected tablet firmware.' }
+    & $wsl -d $distro -u root --cd $repo -- bash scripts/prepare-opd2515-prebuilt-wsl.sh $AssetsDirectory $deviceInputs $uid
     exit $LASTEXITCODE
 }
 

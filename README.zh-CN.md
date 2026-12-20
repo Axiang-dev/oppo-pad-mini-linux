@@ -1,49 +1,37 @@
-# OPPO Pad Mini 原生 ArmadaOS
+# OPPO Pad Mini · ArmadaOS
 
-[English](README.md) · [版本发布](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases) · [内核源码](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)
+[English](README.md) · [发布版本](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases) · [内核源码](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)
 
-在 OPPO Pad Mini **OPD2515 / 骁龙 8s Gen 4（SM8845）** 上原生运行 ARM64 ArmadaOS 和 KDE Plasma，通过 BDS 保留 ColorOS 双启动。一台运行 ColorOS 16.0.10.500、已配置 Armada 分区的平板完成了实机验证。
+在 OPPO Pad Mini **OPD2515** 上原生运行 ARM64 ArmadaOS 和 KDE Plasma。设备搭载**骁龙 8 Gen 5（SM8845）**和 Adreno 829，通过 BDS 在 ArmadaOS 与 ColorOS 之间切换。[OPPO 官方规格](https://store.oppo.com/cn/app/product/index?skuId=39996)
 
-## AI Agent 一句话引导安装
+## 用 AI Agent 安装
 
-用 Codex、Claude Code 或 Cursor 打开这个仓库，把下面一句发给 AI。
+在 Windows 上用 Codex、Claude Code 或 Cursor 打开本仓库，发送这句话。
 
-> 请按本仓库的 AGENTS.md 和 docs/agent-install.zh-CN.md 帮我安装 OPD2515 的 ArmadaOS。先只读检查平板，再自动准备和校验安装文件。列出写入计划，等我确认后再刷写，并带我完成 BDS 首次启动验证。
+> 请按 AGENTS.md 和 docs/agent-install.zh-CN.md 帮我安装 ArmadaOS。先只读检查 OPD2515 和分区，下载同一版本的预编译文件，从我的 ColorOS 采集固件。列出写入计划，等我确认后安装，再带我完成 BDS 首次启动。
 
-AI 可以从仓库准备镜像、提取你的平板固件、检查分区并执行已授权的安装。你只需处理
-平板上的 USB 调试授权、写入确认和 BDS 启动项选择。现阶段适用于 ColorOS 已 root、
-已有 BDS 与 Armada 分区的 OPD2515。首次准备安装包由 AI 在 Windows 的 Ubuntu 24.04
-WSL 环境完成。[AI 安装指南](docs/agent-install.zh-CN.md)
+适用于已 root、开启 USB 调试并有现成 BDS、`armada-esp` 和 `armada-root` 分区的设备。已验证 ColorOS 16.0.10.500。准备系统需要 Windows 上的 ADB、Python 3.11 以上及 Ubuntu 24.04 WSL。Agent 使用预编译文件和官方 ArmadaOS 底包组装系统，无需现场编译内核。[AI 安装指南](docs/agent-install.zh-CN.md)
 
-## 手动安装
+## 固件与硬件验证
 
-[Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-preview2) 提供源码和校验文件。当前 Windows 安装入口接受预构建的配套安装包。现阶段适用条件是 ColorOS 已 root、电脑已获得 USB 调试授权，以及设备已有 BDS 和 `armada-esp`、`armada-root` 分区。
-
-项目已在真机刷入并验证 32 GiB 根镜像和 `NativeArmadaLocal.efi`。构建流程使用目标机
-自己的固件、扬声器校准和出厂蓝牙地址，在电脑上生成配套镜像。原厂状态设备还需要准备
-BDS 与 Armada 分区，此流程另行验证。
-
-- [已有 Armada 布局的平板怎么安装](docs/opd2515-user-install.zh-CN.md)
-- [源码构建与刷入说明](docs/opd2515-install-preparation.md)
-- [恢复和历史诊断说明](docs/recovery.md)
-
-## 实机已验证
-
-| 功能 | 结果 |
+| 项目 | 状态 |
 | --- | --- |
-| 双系统启动 | 32 GiB 根镜像整分区读回 SHA-256 一致，ext4 检查通过。`NativeArmadaLocal.efi` 已验证拔线冷启动和返回 ColorOS。 |
-| 显示与按键 | KDE Plasma、触控、屏幕亮度、音量键、短按电源键锁屏均可用。 |
-| 声音与无线 | 内置扬声器能播放，Wi-Fi 和蓝牙可用。固件、校准和蓝牙地址从目标机读取。 |
-| USB 与手柄 | 集线器、实体键盘、鼠标和 2.4 GHz 接收器可用。早期版本还验证了蓝牙手柄键位和部分睡眠唤醒后的 USB 恢复。 |
-| GPU 与系统监视器 | Adreno 829 已工作。KDE 可显示 CPU、GPU、内存和交换空间，拖动窗口时 GPU 占用会变化。 |
-| 内存与交换 | Linux 识别约 10.38 GiB 物理内存，8 GiB 交换空间已生效。 |
-| 中英文输入 | Plasma 触屏键盘和实体键盘的英文、拼音切换均已实测。 |
-| USB 串口 | Public 入口默认屏蔽 root 调试 shell 和串口登录。真机两项服务均显示 `masked-runtime`。 |
+| 双系统 | 32 GiB 根镜像整段写入及读回校验通过。新版 `NativeArmadaLocal.efi` 已实测拔线冷启动和返回 ColorOS。 |
+| Wi‑Fi | 原生 Linux 已实测联网。安装器从目标平板采集 WCN7750 固件与板级数据，放进本机根镜像供启动时加载。 |
+| 蓝牙 | 新版已实测配对。安装器从目标平板取得蓝牙固件和出厂地址，开机自动加载。 |
+| 扬声器 | 新版已实测内置扬声器播放。安装器从目标平板取得音频固件与校准，开机自动加载。 |
+| 显示和按键 | Plasma 桌面、触控、亮度、音量键和短按电源键锁屏已有实机记录。 |
+| USB 与手柄 | 集线器、键鼠和 2.4 GHz 手柄已有实机记录。部分睡眠场景已测。 |
+| 图形与内存 | Adreno 829 已工作。KDE 显示 CPU、GPU、内存和交换空间。实测约 10.38 GiB 可用物理内存和 8 GiB Swap。 |
+| 中英文输入 | 已实测 Plasma 触屏键盘，以及实体键盘在英文和拼音之间切换。 |
 
-[部署与验收清单](docs/armada-deployment-checklist.zh-CN.md)记录了测试范围。首次安装 BDS 和创建分区、SUPERVOOC 快充，以及发布版的休眠、Vulkan 和 Steam 兼容性仍需进一步验证。
+验证来自一台 OPD2515。完整状态和版本范围见[真机验证清单](docs/armada-deployment-checklist.zh-CN.md)。原厂设备首次配置 BDS、创建分区、SUPERVOOC 和更广泛的休眠与游戏兼容性仍待验证。
 
-## 两个仓库
+## 构建与恢复
 
-本仓库提供 ArmadaOS 构建、固件采集、EFI、根文件系统组装与安装工具。[内核仓库](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)保存完整 Linux 源码和 CI。[构建锁定文件](armada/opd2515-build.lock.json)固定已验证的 #184 内核提交和 ArmadaOS 底包。
+- [源码构建和按版本打包](docs/opd2515-install-preparation.md)
+- [使用已有安装包手动安装](docs/opd2515-user-install.zh-CN.md)
+- [恢复和历史诊断](docs/recovery.md)
+- [固件处理说明](firmware/README.md)与[许可和署名](NOTICE)
 
-这是非官方社区移植项目。见[许可与署名](NOTICE)和[固件处理说明](firmware/README.md)。
+这是 OPPO Pad Mini 的非官方适配。独立内核仓库保存完整 Linux 源码，主仓库维护 EFI、固件提取、系统组装和安装流程。

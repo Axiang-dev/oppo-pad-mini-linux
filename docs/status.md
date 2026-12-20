@@ -1,9 +1,10 @@
 # Current status
 
-For the ArmadaOS #184 source preview and its device tests, see the
+For ArmadaOS #184 and its device tests, see the
 [build baseline](../armada/OPD2515-BASELINE.md) and
-[deployment checklist](armada-deployment-checklist.zh-CN.md). The status below
-records the earlier RAM-only diagnostic baseline.
+[deployment checklist](armada-deployment-checklist.zh-CN.md).
+
+## ArmadaOS installation
 
 The local installer build can fetch pinned Fedora RPMs and compile the Adreno
 monitor plugin against the pinned Armada userspace. A freshly assembled local
@@ -33,28 +34,32 @@ desktop startup, touch input and internal speaker playback with
 Bluetooth pairing and returning to ColorOS passed.
 
 The README provides a repository-based AI installation workflow.
-Its Windows entry checks the existing ColorOS layout, prepares
-`NativeArmadaLocal` through the pinned WSL source build when needed, and
-reports a package- and device-specific write plan. On the test tablet,
+Its Windows entry checks the existing ColorOS layout and reports a
+package- and device-specific write plan. The prebuilt preparation path
+verified five local Release files and prepared the target tablet's local
+firmware bundle. The source build remains available for maintainers. On the test tablet,
 `Inspect` and `Plan` passed from ColorOS 16.0.10.500 using the previously
 installed package. Live firmware collection also passed. Simulated ADB and
 WSL covered preparation, the approved write path and rejection of missing
-or mismatched approval. An Agent-driven flash still needs device validation.
+or mismatched approval. Preparing directly from published Release files
+and completing a flash through the Agent remain pending.
 
 An in-place Adreno plugin update and rollback passed host tests on the pinned
 userspace. A hardware update test of the Plasma session is pending.
 
-Last evidence review: 2026-11-26.
+## Historical RAM-only diagnostic baseline
 
-## Summary
+The following sections describe the device as of 2026-11-26.
+
+### Summary
 
 The mainline diagnostic kernel reaches a RAM-only initramfs on OPD2515 and exposes a USB ACM console. The DRM/MSM stack binds to the display controller, and DPU LM and INTF signatures distinguish test frames. The internal XN254 panel remains dark after the bootloader handoff.
 
 The current failure boundary spans the path from the DPU interface through the DSI command engine and DSC stream, lane PHY transmission, panel reception, and the panel illumination path. EXP-057 was built to inspect the DSI command MDP0 signature. It has not run on hardware.
 
-This project has no supported end-user image. The tested device was recovered to its original software after experiments.
+At this stage, the project only had a RAM-based diagnostic image. The tested device was recovered to its original software after experiments.
 
-## Support matrix
+### Support matrix
 
 | Function | Status | Evidence and limitation |
 |---|---|---|
@@ -85,7 +90,7 @@ This project has no supported end-user image. The tested device was recovered to
 | FEX | Not Tested | No usable Armada userspace has been validated. |
 | Proton | Not Tested | No usable Armada userspace has been validated. |
 
-## Current display boundary
+### Display boundary at this stage
 
 The strongest positive data point is the DPU INTF CRC. It proves that distinguishable native test frames reach the DPU interface sampling point. It does not prove that DSI packets reach the panel, that the panel decodes the stream, or that the illumination path is active.
 
@@ -99,7 +104,7 @@ DPU INTF
   -> panel illumination
 ```
 
-## Immediate next step
+### Next step at this stage
 
 Run EXP-057 from a non-flashing boot path and verify that DSI command MISR is enabled and readable. The result will determine whether the working search moves below DPU INTF or returns to the controller enable and capture path.
 

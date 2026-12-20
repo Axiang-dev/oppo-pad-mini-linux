@@ -11,7 +11,7 @@
 使用已 root 的 OPPO Pad Mini OPD2515，进入 ColorOS，开启 USB 调试并在平板上授权。
 已验证的 ColorOS 版本是 16.0.10.500。平板需已具备 BDS，且 `armada-esp` 和
 `armada-root` 分别位于 `sda16` 和 `sda17`。电脑需要能运行 `adb.exe` 和 Python 3.11
-或更新版本。从源码准备系统盘时，Agent 使用 x86-64 上的 Ubuntu 24.04 WSL。
+或更新版本。Agent 在 Ubuntu 24.04 WSL 中组装系统镜像。
 已有匹配安装包时，Agent 直接进入检查和安装计划。
 
 全原厂设备、分区缺失或根分区被改作其他系统时，本流程停在检查结果。需要单独确认建立
@@ -20,11 +20,12 @@ BDS 或恢复 Armada 分区的方案。
 ## Agent 执行顺序
 
 1. **只读检查。** 运行 `Inspect`。检查设备型号、ADB 授权、root 权限、现有分区、
-   容量、挂载状态、出厂蓝牙地址和启动模板摘要。存在多个设备时，请设备所有者选定序列号。
-   如果分区已具备但缺少启动模板，可以提供与构建锁相符的本地 `NativeMulti.dtb`。
-2. **准备文件。** 有现成的 `NativeArmadaLocal` 安装包就复用。否则运行 `Prepare`，
-   在 WSL 获取固定版本的内核和 ArmadaOS 底包，从本机 ColorOS 采集固件、扬声器校准及
-   蓝牙地址，然后构建系统镜像。保留日志中的 `OPD2515_PACKAGE_READY` 路径。
+   容量、挂载状态和出厂蓝牙地址。存在多个设备时，请设备所有者选定序列号。
+   预编译流程使用同版 Release 的 `NativeMulti.dtb`，下载后核对摘要。
+2. **准备文件。** 有现成的 `NativeArmadaLocal` 安装包就复用。否则运行 `Prepare`。
+   它从 GitHub Release 下载同版的 EFI、内核和设备适配文件，按仓库的锁定清单校验。
+   从目标平板采集 Wi‑Fi 和蓝牙固件、出厂蓝牙地址与扬声器校准，再用官方 ArmadaOS 底包
+   在本机组装系统。保留日志中的 `OPD2515_PACKAGE_READY` 路径。
 3. **列出计划并等确认。** 运行 `Plan`。展示编好的镜像 SHA-256、目标分区和 EFI
    入口，并向设备所有者确认已有备份或明确同意丢弃旧 Armada 数据。若要保留原系统，
    先保存匹配的根镜像、EFI 及所需数据。BDS 的 Normal Boot 可回到 ColorOS，
@@ -47,7 +48,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.p
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Plan -PackageDirectory $package
 ```
 
-需要使用本地启动模板时，在前两条命令里加上 `-LocalTemplate $template`。
+已有配套 Release 文件时，可给 `Prepare` 传入 `-AssetsDirectory $assets`。
+该目录里放 Release 的五个独立附件。维护者可用 `Prepare -BuildFromSource` 在 x86-64 WSL
+重新编译，并用 `-LocalTemplate $template` 提供经过核验的 DTB。
+`Inspect` 也接受该 DTB，适合 EFI 中暂时缺少模板的设备。
 `$package` 是已准备的安装包目录，`$approvedPlan` 是设备所有者刚确认的计划 ID。
 
 ```powershell

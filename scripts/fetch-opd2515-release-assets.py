@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Download and verify the individual OPD2515 GitHub Release assets."""
+
+import argparse
+import hashlib
+from http.client import HTTPException
+import json
+from pathlib import Path
+import re
+import shutil
+import tempfile
+from urllib.request import Request, urlopen
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DOWNLOAD = "https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download"
+
+
+def matches(path, expected):
+    if not path.is_file() or path.is_symlink():
+        return False
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest() == expected
+
+
+def fetch(directory, verify_only):
+    lock = json.loads((ROOT / "armada/opd2515-release-assets.json").read_bytes())
+    tag = lock["tag"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", tag):
+        raise ValueError("Invalid release tag")
+    if not verify_only:
+        directory.mkdir(parents=True, exist_ok=True)
+    for name, expected in lock["files"].items():
+        if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", name)
+                or not re.fullmatch(r"[a-f0-9]{64}", expected)):
+            raise ValueError("Invalid release asset lock")
+        path = directory / name
+        if matches(path, expected):
+            print(f"Verified {name}", flush=True)
+            continue
+        if verify_only or path.exists() or path.is_symlink():
+            raise ValueError(f"Release asset is missing or has the wrong SHA-256: {name}")
+        print(f"Downloading {name} from {tag}", flush=True)
+        request = Request(f"{DOWNLOAD}/{tag}/{name}", headers={"User-Agent": "OPD2515-Armada-Installer"})
+        with tempfile.TemporaryDirectory(prefix=".opd2515-release-", dir=directory) as scratch:
+            partial = Path(scratch) / name
+            with urlopen(request, timeout=90) as response, partial.open("xb") as stream:
+                shutil.copyfileobj(response, stream)
+            if not matches(partial, expected):
+                raise ValueError(f"Downloaded file has the wrong SHA-256: {name}")
+            if not path.exists():
+                partial.rename(path)
+            elif not matches(path, expected):
+                raise ValueError(f"Release asset changed during the download: {name}")
+        print(f"Verified {name}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--verify-only", action="store_true")
+    args = parser.parse_args()
+    try:
+        fetch(args.directory, args.verify_only)
+    except (OSError, HTTPException, ValueError, KeyError) as error:
+        parser.exit(1, f"{error}\n")
+
+
+if __name__ == "__main__":
+    main()

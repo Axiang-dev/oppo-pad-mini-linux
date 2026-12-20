@@ -31,9 +31,11 @@ For an owner request to install or reinstall ArmadaOS, follow
 OPD2515 ColorOS and BDS layout with `armada-esp` on sda16 and `armada-root`
 on sda17. Stop at the prerequisite report if a different layout is present.
 
-- Run `Prepare` on the host to obtain the pinned upstream inputs, collect local
-  firmware and build the package. Reuse an existing verified package when
-  available. Keep all device inputs and logs private.
+- Run `Prepare` on the host to verify the prebuilt Release files, collect
+  local firmware and assemble the installation image using the pinned upstream
+  base. Reuse an existing verified installation package when available. A
+  maintainer can explicitly select `-BuildFromSource`. Keep device inputs and
+  logs private.
 - Run `Plan` for the selected device and package. Show the owner the model,
   partition paths, image SHA-256, what will be overwritten and the ColorOS
   recovery route. Establish the owner's backup or explicit decision to
