@@ -19,15 +19,16 @@ EFI 分区创建 `EFI/Armada` 目录。恢复旧系统还需要配套的根分�
 
 ## 2. 准备发布版启动文件和系统盘
 
-[下载 Windows 工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/heads/main.zip)并解压。当前公开的 [Agent 预览版](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1)只有启动和适配附件。四卷系统镜像仍在发行草稿中。没有分卷或本机安装包时，先按[公开预览版说明](agent-install.zh-CN.md#agent-命令)运行 `Inspect` 和 `Prepare`，需要 x86-64 Ubuntu 24.04 WSL。看到 `OPD2515_PACKAGE_READY=` 后，复制等号右侧的目录，直接进入第 3 节。若已用 Agent 完成安装，不要再次刷写。
+[下载 Windows 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview1.zip)并解压。再把 [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) 的以下 **9 个文件** 下载到同一个新目录，保留原文件名。分卷共约 6.71 GiB，另留约 8 GiB 供合并和本机文件使用。
 
-已有分卷的用户请把同一次构建的 9 个文件放进一个目录。Windows 工具自动合并镜像，另需约 8 GiB 空闲空间存放合并结果和本机文件。请保留网络连接，工具会自动获取配套启动文件。
+| 文件 | 下载链接 |
+| --- | --- |
+| 系统镜像前两卷 | [armada-root.ext4.gz.part-00](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.part-00) · [armada-root.ext4.gz.part-01](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.part-01) |
+| 系统镜像后两卷 | [armada-root.ext4.gz.part-02](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.part-02) · [armada-root.ext4.gz.part-03](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.part-03) |
+| 校验文件 | [SHA256SUMS](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/SHA256SUMS) · [armada-root.ext4.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.sha256) · [armada-root.ext4.gz.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.sha256) |
+| 版本清单 | [opd2515-build.lock.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/opd2515-build.lock.json) · [opd2515-release-assets.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/opd2515-release-assets.json) |
 
-| 文件 | 数量 |
-| --- | ---: |
-| `armada-root.ext4.gz.part-00`、`part-01`、`part-02`、`part-03`，保留完整文件名 | 4 |
-| `SHA256SUMS`、`armada-root.ext4.sha256`、`armada-root.ext4.gz.sha256` | 3 |
-| `opd2515-build.lock.json`、`opd2515-release-assets.json` | 2 |
+不要手动解压分卷。保持电脑联网，工具会自动下载五个配套的启动和适配附件。已由 Agent 完成安装的用户请跳过手动写入步骤。
 
 本机安装包包含 `armada-root.ext4.gz`、镜像校验文件、`SHA256SUMS`、配套 EFI 和
 启动镜像、`NativeMulti.dtb`、`armada-root-partuuid` 以及本机的 `bluetooth-address`。

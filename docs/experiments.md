@@ -25,7 +25,7 @@ See [evidence.md](evidence.md) for the current classification.
 - CI host test: [run 50667014877](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
   built commit `1905297a7d304ad6b18e9f4ba8df0c92b3015cc6` on Ubuntu 24.04 ARM64
   using `bash armada/build-opd2515-ci-rootfs.sh` and the
-  [build lock](../armada/opd2515-build.lock.json). The draft contains 15 assets
+  [build lock](../armada/opd2515-build.lock.json). The release contains 15 assets
   with matching GitHub digests. The 32 GiB raw image SHA-256 is
   `5af5c9425af2eea19db443fbe8bc656f506392d8a21b4e94e3e0edd44c21ccd4`.
   The joined gzip SHA-256 is

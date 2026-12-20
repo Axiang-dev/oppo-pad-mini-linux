@@ -4,7 +4,7 @@
 
 ## Distribution and installation
 
-- Resolve redistribution of the upstream Steam client and bundled firmware before opening rootfs downloads.
+- Check third-party terms again when changing the base image or bundled software.
 - Record a complete installation from the downloadable split image separately from the tested local build.
 - Exercise filesystem expansion on a prepared tablet, including capacity reporting after reboot.
 - Document creation and recovery of a stock layout after device-specific testing. A Linux-only route also needs a way to provision firmware and recover without ColorOS.

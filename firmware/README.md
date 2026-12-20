@@ -26,8 +26,8 @@ identifies client build `1788652215`.
 
 The [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/?l=english)
 and [Valve's Steam Client terms](https://store.steampowered.com/steamos/download/?l=english&ver=steamdeck)
-restrict redistribution. The project has no separate permission on record.
-Keep this draft unpublished. For a public image, obtain permission or omit the
-client and let users retrieve it directly from Valve. Review the remaining
-bundled firmware licenses and source obligations before distribution.
-Collecting OPD2515 files from ColorOS only handles the target tablet's own inputs.
+restrict redistribution. Rootfs Preview 1 includes the ARM64 Steam client.
+The project maintainer has confirmed permission for this image. Check
+the applicable terms before mirroring the image or distributing modified
+versions. Other components retain their respective licenses. Firmware,
+calibration and device identifiers collected from ColorOS stay local.

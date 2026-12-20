@@ -21,10 +21,10 @@ BDS 或恢复 Armada 分区的方案。
 1. **只读检查。** 运行 `Inspect`。检查设备型号、ADB 授权、root 权限、现有分区、
    容量、挂载状态和出厂蓝牙地址。存在多个设备时，请设备所有者选定序列号。
    预编译流程使用同版 Release 的 `NativeMulti.dtb`，下载后核对摘要。
-2. **准备文件。** 有现成的 `NativeArmadaLocal` 安装包就复用。有预制分卷时运行
+2. **准备文件。** 有现成的 `NativeArmadaLocal` 安装包就复用。否则先从 [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) 准备分卷和校验清单，再运行
    `Prepare -RootfsDirectory`，自动核对、合并分卷，下载配套启动文件，再从目标 ColorOS
    采集 Wi-Fi、蓝牙和音频所需文件。保留日志中的 `OPD2515_PACKAGE_READY` 路径。
-   公开预览版仍可走 WSL 底包组装流程，维护者也可用 `Prepare -BuildFromSource`。
+   需要本地组装时可使用 WSL，维护者也可用 `Prepare -BuildFromSource`。
 3. **列出计划并等确认。** 运行 `Plan`。展示编好的镜像 SHA-256、目标分区和 EFI
    入口，并向设备所有者确认已有备份或明确同意丢弃旧 Armada 数据。若要保留原系统，
    先保存匹配的根镜像、EFI 及所需数据。BDS 的 Normal Boot 可回到 ColorOS，
@@ -48,14 +48,14 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.p
 
 **选择一种准备方式。** 已有本机安装包可直接跳到下方的 `Plan`。
 
-- **Windows 分卷安装。** 已有同版 [9 个下载文件](opd2515-user-install.zh-CN.md)时，选择它们的目录。目前云端分卷仍在草稿中。
+- **Windows 分卷安装。** 已有同版 [9 个下载文件](opd2515-user-install.zh-CN.md)时，选择它们的目录。首次安装请从 [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) 下载这 9 个文件。
 
 ```powershell
 $rootfs = Read-Host '分卷所在目录'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Prepare -RootfsDirectory $rootfs
 ```
 
-- **当前公开预览版。** 没有分卷时，以下命令使用 x86-64 Ubuntu 24.04 WSL 在本机组装系统。它会自动下载公开的 5 个启动及适配附件。已下载全部附件时，可加 `-AssetsDirectory $assets` 指定本地目录。维护者可用 `-BuildFromSource` 重新编译，并用 `-LocalTemplate $template` 提供已核验的 DTB。
+- **可选的本地组装。** 没有分卷时，以下命令使用 x86-64 Ubuntu 24.04 WSL 在本机组装系统。它会自动下载公开的 5 个启动及适配附件。已下载全部附件时，可加 `-AssetsDirectory $assets` 指定本地目录。维护者可用 `-BuildFromSource` 重新编译，并用 `-LocalTemplate $template` 提供已核验的 DTB。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Prepare

@@ -1,8 +1,8 @@
 # Changelog
 
-## Main branch
+## [ArmadaOS Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1)
 
-- GitHub Actions builds a 32 GiB ext4 rootfs and stages four compressed parts in a Release draft. See [availability and testing](docs/status.md).
+- GitHub Actions builds a 32 GiB ext4 rootfs and packages four compressed parts for download. See [availability and testing](docs/status.md).
 - Windows and Agent installers support matching split images, local assembly and device-specific firmware collection.
 - The [installation guide](docs/installation.md) explains dual boot, the limits of single-system installation and optional growth of the installed ext4 filesystem.
 

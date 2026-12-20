@@ -21,12 +21,11 @@ Armada partition or the layout differs, stop at inspection.
    depends on actual firmware and layout. The tested ColorOS build is an example.
 2. On Windows install Python 3.11 or later and Android Platform-Tools. Start ColorOS,
    connect one tablet, enable USB debugging and authorize the computer.
-3. Follow the [Agent preparation commands](agent-install.zh-CN.md#agent-命令).
-   Local assembly uses Ubuntu 24.04 under WSL, five public boot and support assets
-   and the pinned upstream ArmadaOS image. The four prebuilt rootfs parts remain in
-   a draft. The installer collects firmware, calibration and Bluetooth identity
-   from this tablet. Keep the resulting package private.
-4. Open `Install-Armada.cmd` and select your prepared package. Typing `INSTALL`
+3. Download the [Windows installer](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview1.zip) and extract it. Put the four
+   [rootfs parts](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1), `SHA256SUMS`, both `.sha256` files and both JSON manifests
+   together in a separate folder. See the [file list](opd2515-user-install.zh-CN.md).
+4. Open `Install-Armada.cmd` and select the folder of parts. The installer collects
+   firmware, calibration and Bluetooth identity from this tablet. Keep the resulting package private. Typing `INSTALL`
    overwrites the Armada filesystem and adds matching EFI files. Keep power and USB
    connected until root readback and EFI verification finish.
 5. Reboot into ArmadaOS using BDS. Check the display, audio, networking and input.

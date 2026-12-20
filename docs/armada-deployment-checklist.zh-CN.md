@@ -45,13 +45,13 @@ Runtime EFI 与内核镜像在卸载、重挂后读回一致。
 2. **安装前检查与本机数据迁移**。已有布局的安装工具检查型号、分区、出厂蓝牙地址、容量和回退文件。首次迁移原厂用户数据、建分区与安装 BDS 的流程仍需验证。
 3. **可续传、可读回的安装工具**。最新版 Windows 安装器从 ColorOS 完成了中断续传、32 GiB 根镜像写入和完整读回校验，并在已有 ESP 上创建了 `EFI/Armada`。安装后 ColorOS 正常启动。[安装指南](opd2515-user-install.zh-CN.md)
 4. **从全新安装开始回归**。用户确认 `NativeArmadaLocal` 能进入桌面，触控和内置扬声器正常。后续复测中，拔线冷启动、蓝牙配对和返回 ColorOS 均通过。最终下载包仍需按公开教程核对安装路径，并复核 Wi-Fi、USB、输入法、GPU 监视器、Swap、电源键、睡眠唤醒、关机和 Steam。
-5. **预构建根文件系统**。GitHub Actions 已产出并核验 32 GiB 的通用镜像和四个分卷。Windows 安装工具已用测试分卷完成合并和校验。仍需核对底包软件的再分发条件，并用最终下载的镜像完成一次真机安装。
+5. **预构建根文件系统**。GitHub Actions 已产出并核验 32 GiB 的通用镜像和四个分卷。Windows 安装工具已用测试分卷完成合并和校验。本次分卷尚未在平板上单独安装。
 
-## 发布前审查
+## 发行记录
 
 - 真机验证使用的根镜像和启动负载含从目标机取得的固件或设备数据。公开构建材料应由使用者在本机生成这些文件。
-- [Armada 上游](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/build_files/30-install-steam-session.sh)已预装 ARM64 Steam 客户端。项目暂无 Valve 单独授权记录。公开版应取得相应授权或移除客户端，改由用户从 Valve 下载。其他设备的固件许可和源码提供义务需分别核对。[许可依据](../firmware/README.md)
-- [云端发行构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)已在草稿中保存四卷镜像、五个启动及适配文件和六个校验与构建文件，15 个附件摘要均已核对。该分卷组合未单独刷机。
+- [Armada 上游](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/build_files/30-install-steam-session.sh)已预装 ARM64 Steam 客户端。Rootfs Preview 1 保留客户端。各组件适用各自的许可条款。[许可依据](../firmware/README.md)
+- [云端发行构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)为 [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) 生成四卷镜像、五个启动及适配文件和六个校验与构建文件，15 个附件摘要均已核对。该分卷组合未单独刷机。
 - 新候选从安装目标取得 Armada 根分区 GPT 标识，启动时核对分区名、GPT 标识和根文件系统 UUID。安装脚本在写入前也核对目标标识。
 - 新候选默认禁用 USB 串口的 root 调试 shell，包括启动失败路径。独立入口 `NativeGh184Public.efi` 已通过 EFI 读回校验和拔线冷启动。接回电脑后 COM20 已枚举，写入超时且未收到提示符。用户在桌面实测 `opd2515-armada-console.service` 与 `serial-getty@ttyGS0.service` 均显示 `masked-runtime`，确认这次启动已屏蔽两个服务。
 

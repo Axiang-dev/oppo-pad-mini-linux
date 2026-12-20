@@ -4,12 +4,11 @@
 
 ## Download availability
 
-The [Agent preview](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1)
-provides five boot and support assets. Local assembly combines them with the pinned
-ArmadaOS base and the user's ColorOS files. [Actions run 50667014877](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
-uploaded four compressed rootfs parts and eleven accompanying files to a draft.
-All 15 digests matched. [Third-party redistribution](../firmware/README.md) remains open.
-The split-image route has host test coverage only.
+[Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) includes four compressed rootfs parts, five boot and
+support assets, and six checksum, version and build files.
+[Actions run 50667014877](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
+verified all 15 digests. The Windows installer uses the [pinned assets](../armada/opd2515-release-assets.json)
+from the Agent preview. The split-image installation has host test coverage only.
 
 ## Physical tablet results
 

@@ -14,9 +14,19 @@ Back up your Armada data before installation. The installer overwrites the Armad
 - [Choose a filesystem size](docs/storage.zh-CN.md) within the existing Armada partition. The initial image is 32 GiB.
 - Use BDS to start ArmadaOS daily. Keep ColorOS for firmware collection and recovery. Linux-only installation is unsupported.
 
-The [public preview](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1) supplies five boot and support files. Local preparation downloads the pinned upstream base and collects the tablet's firmware, speaker calibration and Bluetooth address. ColorOS `16.0.10.500` was tested. Other versions depend on the files and layout detected.
+### Download ArmadaOS Rootfs Preview 1
 
-[Actions](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877) also built four compressed rootfs parts totaling about 6.71 GiB. These remain in a draft pending [redistribution clearance](firmware/README.md).
+[System image](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) · [Windows installer](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview1.zip) · [Nine direct download links](docs/opd2515-user-install.zh-CN.md)
+
+Place the four parts (about 6.71 GiB), three checksum files and two manifests in one folder.
+Extract the Windows installer separately. Start ColorOS, connect the tablet and open
+`Install-Armada.cmd`. Choose the folder of parts. The installer verifies the image and
+collects the tablet's firmware, speaker calibration and Bluetooth address. Review the
+plan before typing `INSTALL`. Then boot `EFI/Armada/NativeArmadaLocal.efi` in BDS.
+
+Steam is included. ColorOS `16.0.10.500` was tested. Other versions depend on the files
+and layout detected. [Actions](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
+verified all 15 asset digests.
 
 ### Install with an AI agent
 

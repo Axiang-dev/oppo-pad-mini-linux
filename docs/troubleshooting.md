@@ -1,6 +1,6 @@
 # Troubleshooting ArmadaOS
 
-- **No downloadable system disk** — The public Agent preview contains five boot and support files. See [local preparation](agent-install.zh-CN.md).
+- **Only five files appear** — Switch from the Agent preview to [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) for the four image parts and matching manifests.
 - **Preflight stopped** — Check USB debugging, root, partition names and the package's tablet identity. Conflicting EFI files require review.
 - **Only 32 GiB available** — Check the [filesystem and partition sizes](storage.zh-CN.md).
 - **Black screen or EFI CRC error** — Keep matching boot files together and follow [recovery](recovery.md).
