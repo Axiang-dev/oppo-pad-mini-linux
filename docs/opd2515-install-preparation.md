@@ -18,6 +18,10 @@ ArmadaOS 底包、预编译设备适配和输入法 RPM 组装成 32 GiB 的 `ar
 [Actions 构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50661835795)
 耗时约 9 分钟，得到四卷共约 6.71 GiB 的候选附件。此次运行保留校验记录。
 
+正式准备版本时，由维护者从 `main` 手动运行[发行草稿工作流](../.github/workflows/armada-release-draft.yml)。
+工作流一次生成 rootfs 分卷，将同版启动文件、分卷与校验文件一起上传到 Release 草稿，再核对 GitHub
+给出的附件摘要。公开前处理上游镜像中各组件的再分发条件。
+
 持有同一次构建的分卷、`SHA256SUMS`、`armada-root.ext4.sha256`、
 `armada-root.ext4.gz.sha256`、`opd2515-build.lock.json` 和 `opd2515-release-assets.json` 时，
 可通过 [Agent 安装入口](agent-install.zh-CN.md)的 `Prepare -RootfsDirectory` 在 Windows 上准备。
