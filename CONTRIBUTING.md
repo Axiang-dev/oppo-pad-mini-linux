@@ -10,7 +10,7 @@ per experiment.
 
 ## Patch requirements
 
-- Base kernel work on the commit recorded in docs/sources.md.
+- Use the [ArmadaOS kernel lock](armada/opd2515-build.lock.json) for desktop changes. See [diagnostic sources](docs/sources.md) for the earlier experiments.
 - Keep diagnostic instrumentation separate from the upstream-ready driver path.
 - Preserve SPDX identifiers, copyright notices, and authorship.
 - Include the device model, firmware build, source commit, configuration hash,
@@ -36,10 +36,14 @@ and accept that attestation. Do not sign for another person.
 
 ## Verification
 
-Run the repository checks before requesting review:
+Set `OPD2515_PRIVATE_SERIAL` in your local process if you want the privacy check
+to scan for your own tablet identifier. Never put its value in project files.
+Run the repository checks before requesting review.
 
 ```sh
 ./tests/check-scripts.sh
+python3 tests/check-markdown.py
+python3 tests/test-grow-armada.py
 python3 tests/check-repository.py
 ```
 

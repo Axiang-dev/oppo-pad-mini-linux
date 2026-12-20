@@ -4,25 +4,24 @@ The tested tablet reports Armada 44, build `20261109.dfed5d6`. Its OS build ID m
 
 | Component | Current source of behavior |
 | --- | --- |
-| Base userspace | Armada OCI image from the lock file. The original project assembles it with `work/stage5/assemble-rootfs.sh` and prepares device files with `work/stage5/prepare-rootfs-v2.sh`. |
-| Early boot | The verified EFI entry starts the #184 kernel and initramfs, then mounts the existing ext4 `armada-root`. The existing BDS and Android boot path are part of the tested setup. |
-| Touch and Wi-Fi | The initramfs stages helpers and generates `opd2515-armada-touch.service` and `opd2515-armada-wifi.service` under `/run/systemd/system`. Sources in the original project include `work/stage5/boot-armada.sh` and `work/stage5/load-armada-wifi.sh`. |
+| Base userspace | Pinned Armada OCI base with the [device staging script](stage-opd2515-prebuilt-rootfs.sh). |
+| Early boot | BDS starts `EFI/Armada/NativeArmadaLocal.efi` with kernel #184. The initramfs checks the partition and filesystem UUIDs before mounting `armada-root`. |
+| Touch and Wi-Fi | [boot-armada](early-boot/sources/bin/boot-armada) stages the runtime services from the initramfs. |
 | Speaker | The boot-time `/usr` overlay supplies the speaker service and its assets. The service is active on the tablet even though its unit file is listed as disabled. Preserve how it is started when reconstructing the image. |
-| Persistent device services | Power telemetry, USB OTG sleep inhibition, Bluetooth address setup, Turnip, xpad and PlayStation helpers have units under `/etc/systemd/system`. Their published configuration must be reconstructed from project sources and safe defaults. |
+| Persistent device services | [Module staging](stage-opd2515-modules.sh) sets up power telemetry, OTG and controller helpers. Bluetooth uses the tablet's own address. See [graphics status](../docs/gpu.md) for the limits of the Vulkan evidence. |
 | System features | The tablet has an 8 GiB swap file and installed Fcitx packages. Locale, input methods and swap initialization belong to system staging. |
 
-On the current test boot, `armada-guestos.service` and `steamos-manager.service` report failed status. Game behavior and the cause of these failures require separate verification. The desktop, touch, sound, Wi-Fi and Adreno 829 passed the GitHub-source kernel boot test.
+On an earlier test boot, `armada-guestos.service` and `steamos-manager.service` reported failed status. Game behavior and the cause of these failures require separate verification. The desktop, touch, sound, Wi-Fi and Adreno 829 passed the GitHub-source kernel boot test.
 
 In a follow-up test on the existing root filesystem, a USB hub keyboard and a
 2.4 GHz controller worked after reconnecting the hub. Physical-keyboard
 English/Pinyin switching worked. The Bluetooth controller's browser mapping
 also matched the buttons. One earlier hub insertion failed for an undetermined
-reason. The existing OTG module was active during the successful test, so the
-module staged from the rebuilt kernel still needs a fresh-image test.
+reason. That test used the previously installed OTG module.
 
 The first clean installation passed the external USB checks and exposed a
 missing ADSP firmware stage. After integrating the required ADSP files,
-a subsequent independent build passed the full partition SHA-256 readback,
+a subsequent independent build passed the full 32 GiB image SHA-256 readback,
 ext4 checks and a desktop boot. The same tablet returned to ColorOS and
 then re-entered Armada through BDS. The active swap file was confirmed at
 8 GiB in both the kernel and the KDE sensor service.
@@ -30,8 +29,8 @@ then re-entered Armada through BDS. The active swap file was confirmed at
 The [local installation build](../docs/opd2515-install-preparation.md) collects
 stock firmware and the factory Bluetooth address from the target tablet.
 It can also generate the EFI pair and early userspace from pinned sources.
-That path uses `NativeMulti.dtb` from the verified BDS layout and derives the
-speaker headers from the target's ColorOS calibration file.
+The public boot template is pinned in [the asset lock](opd2515-release-assets.json).
+The `NativeArmadaLocal` variant reads calibration at runtime from locally collected files.
 
 ## Unpack the pinned OCI base
 
@@ -51,7 +50,7 @@ Provide a separate copy of the unpacked filesystem and the artifact directory fr
 sudo bash armada/stage-opd2515-modules.sh ROOTFS_COPY KERNEL_ARTIFACT_DIR
 ```
 
-The script installs the distribution-layout module tree, regenerates its dependency metadata and enables the OPD2515 power telemetry, OTG sleep inhibitor and controller services. The OTG loader checks the connector description and probes the temperature provider before enabling the tested UCSI mode. This staging step selects the newly built modules through modprobe. The previous device installation used some separately staged module copies, so the assembled system requires a fresh hardware regression test after the remaining boot and userspace assets are included.
+The script installs the distribution-layout module tree, regenerates its dependency metadata and enables the OPD2515 power telemetry, OTG sleep inhibitor and controller services. The OTG loader checks the connector description and probes the temperature provider before enabling the tested UCSI mode. This staging step selects the newly built modules through modprobe. The [deployment record](../docs/armada-deployment-checklist.zh-CN.md) distinguishes earlier tests from the cloud image.
 
 The module stage also skips boot-time controller-type selection on OPD2515.
 The tablet has no integrated gamepad, and the upstream service otherwise waits
@@ -101,7 +100,9 @@ first boot and checks existing files before reusing them. Leave enough free
 space in the target root filesystem. The installation image carries the units
 and helper script. The swap file is allocated on the device.
 
-## Build the OPD2515 installation package
+## Historical NativeGh184 developer package
+
+Use [the current installer](../docs/installation.md) for NativeArmadaLocal. The following low-level recipe reproduces an older boot pair.
 
 Run on Linux with Python 3.11+, umoci, cpio, Git, the kmod utilities, systemd,
 binutils and e2fsprogs. Provide fresh work and output directories on filesystems

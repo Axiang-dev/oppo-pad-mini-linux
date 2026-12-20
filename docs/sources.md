@@ -1,8 +1,11 @@
 # Sources and provenance
 
-All source revisions below are pinned. The main build uses the Linux revision and
-the project patch. OPPO revisions are used for reading vendor device trees,
-display-driver behavior, board resources, and power sequencing.
+ArmadaOS uses the [pinned kernel #184 source](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/970684e50fa7b50a3f801163c8a18fb595e85c54).
+The [build lock](../armada/opd2515-build.lock.json) pins the ARM64 base, EFI headers and kernel.
+The [boot asset manifest](../armada/opd2515-release-assets.json) pins the five public assets.
+
+The following sources reproduce the earlier RAM-only diagnostic kernel.
+OPPO sources inform device-tree, panel and power research.
 
 ## Linux
 

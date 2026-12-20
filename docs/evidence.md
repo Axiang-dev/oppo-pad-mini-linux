@@ -2,7 +2,11 @@
 
 The project uses four evidence classes and a separate list of corrected history. A statement is promoted only when the class is explicit.
 
-## Direct device evidence
+## Evidence from the earlier RAM-only display experiments
+
+For the ArmadaOS desktop and split-image build, see [current results](status.md) and [installation evidence](experiments.md).
+
+### Direct device evidence
 
 - The device reaches a RAM initramfs from the patched mainline kernel.
 - The diagnostic initramfs creates a USB ACM console.
@@ -10,11 +14,11 @@ The project uses four evidence classes and a separate list of corrected history.
 - XN254 DCS status reads `0x0a=0x9c` and `0x0e=0x80` in the sampled state.
 - DPU LM CRCs distinguish blue, red, and repeated blue frames.
 - DPU INTF CRCs distinguish the same A/B/A sequence.
-- Firmware splash pixels remain visible before native takeover and the internal panel becomes black after takeover.
+- Firmware splash pixels remain visible before native takeover and the internal panel became black in this test after takeover.
 - PP_DONE, CTL_START, and TE read pointers increase while no visible native frame appears.
 - The tested closure writes `boot_b`, returns to Fastboot through the diagnostic initramfs, restores the original image, and verifies the partition hash.
 
-## Controlled exclusions
+### Controlled exclusions
 
 | Assumption | Experiment | Result |
 |---|---|---|

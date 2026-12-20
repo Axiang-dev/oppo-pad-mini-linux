@@ -2,7 +2,7 @@
 
 适用设备是 **OPD2515**。本流程适合已经能从 BDS 进入 ColorOS、已有 `armada-esp`
 和 `armada-root` 分区的平板。`NativeArmadaLocal.efi` 安装可在现有
-EFI 分区创建 `EFI/Armada` 目录。旧启动组合继续使用各自的回退入口。
+EFI 分区创建 `EFI/Armada` 目录。恢复旧系统还需要配套的根分区备份。
 第一次安装先走[引导与分区检查](first-install.zh-CN.md)。
 当前安装器要求 EFI 和根分区分别位于 `sda16` 和 `sda17`。如果原 Armada
 分区已经用于 macOS，安装预检会停止。保留 macOS 的布局需要另外适配和验证。
@@ -11,7 +11,7 @@ EFI 分区创建 `EFI/Armada` 目录。旧启动组合继续使用各自的回�
 
 ## 1. 准备电脑和平板
 
-在 Windows 上准备 ADB，确保打开 PowerShell 后可以运行 `adb devices`。
+在 Windows 上安装 Python 3.11 或更新版本并添加到 PATH。准备 ADB，确保打开 PowerShell 后可以运行 `adb devices`。
 [下载 Google Platform-Tools](https://developer.android.com/tools/releases/platform-tools)。
 
 让平板进入已 root 的 ColorOS，开启 USB 调试，用数据线直连电脑，并在平板上授权。
@@ -19,7 +19,7 @@ EFI 分区创建 `EFI/Armada` 目录。旧启动组合继续使用各自的回�
 
 ## 2. 准备发布版启动文件和系统盘
 
-[下载 Windows 工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/heads/main.zip)并解压。当前公开的 [Agent 预览版](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1)只有启动和适配附件。四卷系统镜像仍在发行草稿中。没有分卷或本机安装包时，可先按[公开预览版说明](agent-install.zh-CN.md#agent-命令)在 WSL 中准备。
+[下载 Windows 工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/heads/main.zip)并解压。当前公开的 [Agent 预览版](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1)只有启动和适配附件。四卷系统镜像仍在发行草稿中。没有分卷或本机安装包时，先按[公开预览版说明](agent-install.zh-CN.md#agent-命令)运行 `Inspect` 和 `Prepare`，需要 x86-64 Ubuntu 24.04 WSL。看到 `OPD2515_PACKAGE_READY=` 后，复制等号右侧的目录，直接进入第 3 节。若已用 Agent 完成安装，不要再次刷写。
 
 已有分卷的用户请把同一次构建的 9 个文件放进一个目录。Windows 工具自动合并镜像，另需约 8 GiB 空闲空间存放合并结果和本机文件。请保留网络连接，工具会自动获取配套启动文件。
 
@@ -36,11 +36,15 @@ EFI 分区创建 `EFI/Armada` 目录。旧启动组合继续使用各自的回�
 ## 3. 双击安装入口
 
 打开仓库，双击 `Install-Armada.cmd`，按提示选择下载的分卷目录或已准备的本机安装包目录。
-分卷流程需要 Windows Python 3.11 或更新版本。工具会检查包和目标设备是否匹配。
+工具会检查包和目标设备是否匹配。
 
 检查通过后，窗口会提示输入 `INSTALL`。确认可以覆盖本机 Armada 根分区时才输入。
 随后安装器会校验、写入根镜像并完整读回。分卷流程还会写入并核对本机固件，再部署配套 EFI。
-也可以用下面的 PowerShell 命令分开执行检查和写入。
+采用双击入口时无需再执行第 4 节的手动写入。
+
+验证通过后正常重启，在 BDS 选择 `EFI/Armada/NativeArmadaLocal.efi`。需要更多游戏空间时，进入 ArmadaOS 桌面后可[自选系统容量](storage.zh-CN.md)。要回到 ColorOS，正常重启并选 **Normal Boot**。
+
+## 4. 手动安装（已用双击入口完成的用户跳过本节）
 
 ### PowerShell 检查
 

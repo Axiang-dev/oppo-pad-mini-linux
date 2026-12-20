@@ -9,13 +9,13 @@ This page records target hardware known from the device and vendor device tree. 
 | Retail model | OPPO Pad Mini OPD2515 |
 | Product code | OP6548L1 |
 | Tested firmware family | ColorOS 16, OPD2515 16.0.10.500 CN01 |
-| SoC | Qualcomm SM8845P |
+| SoC | Snapdragon 8 Gen 5 (SM8845 family, vendor SM8845P) |
 | Vendor platform name | canoe |
 | Board family names | alor and alorp |
 | Upstream SoC family | Molokai, SoC ID 685 |
 | Architecture | arm64 |
 
-The selected mainline baseline is Linux commit `6a876df4686788cd39128b62d7fcbff62f39278f`, corresponding to the local v7.4-rc1 source used for the diagnostic patch.
+The [ArmadaOS build](status.md) uses the [locked kernel](../armada/opd2515-build.lock.json). The early diagnostic baseline is Linux commit `6a876df4686788cd39128b62d7fcbff62f39278f`, corresponding to the local v7.4-rc1 source used for the diagnostic patch.
 
 ## Display
 

@@ -73,7 +73,7 @@ See [evidence.md](evidence.md) for the current classification.
 - Host test: the Armada KSystemStats daemon read simulated Adreno load and
   clock values through D-Bus before a plugin update, after it, and following
   rollback. This used the pinned userspace under QEMU and a synthetic sysfs.
-- Host test: the prebuilt EFI candidate used a data-only root configuration.
+- Host test: the early `NativeArmadaCfg` candidate used a data-only root configuration.
   One initramfs accepted distinct GPT and ext4 UUIDs from two fixture installs,
   and rejected invalid configurations. A local package matched the previous
   verified rootfs archive and passed Windows preflight with simulated ADB.
@@ -81,8 +81,7 @@ See [evidence.md](evidence.md) for the current classification.
 - Host test: early Wi-Fi, Adreno and NXP speaker assets were moved out of the
   initramfs. Loading all 21 staged files from a read-only ext4 fixture restored
   the previous bytes and speaker checksums. Missing, changed and symlinked
-  assets failed before copying. The new EFI pair was built locally. Device
-  boot remains pending.
+  assets failed before copying. The `NativeArmadaFw` pair was built locally. This experiment did not include a device boot.
 - Host test: `NativeArmadaRadio` was built from the pinned #184 source in a
   private WSL overlay with `CONFIG_EXTRA_FIRMWARE=""`. Its kernel Image
   contains none of the five complete stock QUP and Bluetooth files. The EFI
@@ -136,13 +135,23 @@ See [evidence.md](evidence.md) for the current classification.
   was rejected. The pinned OCI cache passed all 128 layer checks. The
   repeated image build ended during unpacking at the owner's direction.
   The full disk and boot results above apply to the earlier verified
-  package. The GitHub download path awaits the published assets.
+  package. The five boot and support assets were published later in the Agent preview.
 - Host test: a plugin-only update used the previously staged and rebuilt Adreno
   binaries. An interrupted activation left the old plugin in place and allowed
   retry. Rollback restored the original bytes. An incompatible board, changed
   runtime or user service, and corrupted bundle were rejected. Qt loaded both
   versions under QEMU with the pinned runtime. The desktop and the tablet were
   outside this test.
+
+## Filesystem size selection
+
+- Host tests for `scripts/grow-armada.py` covered valid size limits, cancellation,
+  a changed partition identity, an out-of-range request and a readback mismatch.
+  Run `python3 tests/test-grow-armada.py` to repeat the mocked checks.
+- A separate Linux test used an anonymous 96 GiB sparse file, a 32 GiB ext4
+  filesystem with 4096-byte blocks and e2fsprogs 1.47.0. Resizing to 25,165,824
+  blocks preserved the UUID and passed `e2fsck -fn`. Mounted growth on OPD2515
+  remains untested.
 
 ## Experiment history
 
@@ -176,9 +185,9 @@ EXP-053 and subsequent no-flash reruns established a closure:
 The closure does not imply that the boot partition is safe to write on another
 unit or without a new owner authorization.
 
-## Current next experiment
+## Historical EXP-057 plan
 
-EXP-057 is the only current display next step:
+The original plan for the RAM-only display experiment was to:
 
 - enable DSI0 command MISR while command mode is active
 - sample the control/enable state

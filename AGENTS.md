@@ -6,9 +6,9 @@ claim.
 
 ## Technical workflow
 
-1. Reproduce the fixed upstream baseline in docs/sources.md.
-2. Apply only patches tracked in kernel/patches.
-3. Build the kernel, the OPD2515 DTB, and initramfs.
+1. Use the locked ArmadaOS inputs in armada/opd2515-build.lock.json for the desktop.
+2. The diagnostic patches in kernel/patches apply only to the historical baseline in docs/sources.md.
+3. Rebuild the kernel, DTB and initramfs when their inputs change.
 4. Record the exact source commit, configuration hash, commands, output hashes,
    and test environment.
 5. Separate direct device evidence, controlled exclusions, source analysis,
@@ -48,10 +48,15 @@ Stop at the prerequisite report if a different layout is present.
   Ask the owner to select the new EFI entry in BDS and confirm the desktop
   when physical interaction is required.
 
+### Optional storage growth
+
+After booting ArmadaOS, follow [the storage guide](docs/storage.zh-CN.md).
+Report the current filesystem size and existing partition limit before asking for
+a target. Require separate owner approval before growth. Never repartition.
+
 ### Development experiments
 
-The tested local device uses boot_b for reversible experiments, but that
-choice does not make boot_b safe on other units.
+Early RAM-only tests used boot_b on one unit. Never use that historical path for ArmadaOS installation or recovery.
 
 A visible image, repeated cold boot, and recovery return are separate acceptance
 criteria. A DRM card, a framebuffer node, a module load, or an increasing frame

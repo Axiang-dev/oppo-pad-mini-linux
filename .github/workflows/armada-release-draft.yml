@@ -69,7 +69,7 @@ jobs:
              - `SHA256SUMS`、`armada-root.ext4.sha256`、`armada-root.ext4.gz.sha256`
              - `opd2515-build.lock.json`、`opd2515-release-assets.json`
           2. 在 ColorOS 下连接平板并允许 USB 调试。双击工具中的 `Install-Armada.cmd`，选择分卷目录。
-             工具会合并镜像，获取配套启动文件，从本机提取固件、校准文件和蓝牙地址。无需 WSL。
+             工具会合并镜像，获取配套启动文件，从本机提取固件、校准文件和蓝牙地址。
           3. 请先备份。输入 `INSTALL` 将覆盖 `armada-root` 并部署 EFI 文件。分区不符时请停止。
              安装完成后从 BDS 选择 `EFI/Armada/NativeArmadaLocal.efi`。
 

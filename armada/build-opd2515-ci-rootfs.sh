@@ -66,7 +66,7 @@ test "$bytes" = 34359738368
 sha256sum "$image" | sed 's/  .*$/  armada-root.ext4/' > "$stage/armada-root.ext4.sha256"
 
 # Keep each file below GitHub's Release asset limit. The joined gzip stream
-# is compatible with the ColorOS installer and can be restored without WSL.
+# is compatible with the ColorOS installer.
 time pigz -1 -n -c -- "$image" | split -b 1900M -d -a 2 - "$stage/armada-root.ext4.gz.part-"
 (
     cd "$stage"

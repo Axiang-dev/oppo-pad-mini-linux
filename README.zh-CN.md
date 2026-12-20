@@ -4,23 +4,25 @@
 
 在 OPPO Pad Mini **OPD2515** 上原生运行 ARM64 ArmadaOS 和 KDE Plasma。平板搭载**骁龙 8 Gen 5（SM8845）**和 Adreno 829。已验证通过 BDS 在 ColorOS 与 ArmadaOS 之间切换。 [OPPO 官方规格](https://store.oppo.com/cn/app/product/index?skuId=39996)
 
-## 下载安装
+## 安装 ArmadaOS
 
-**目前公开的 [Agent 预览版](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1)提供启动文件和适配包。** [云端构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)已把 32 GiB 的根镜像分成四卷，合计约 6.71 GiB。镜像保存在发行草稿中，因涉及 [Steam 等组件的再分发条件](firmware/README.md)暂未开放下载。仅下载公开预览版的五个附件无法安装完整系统。
+**先看你的平板是否符合条件。** 目前支持在已经准备好分区的 OPD2515 上安装 ColorOS 与 ArmadaOS 双系统。需要已解锁的 Bootloader、能启动 EFI 的 GBL/BDS、已 root 的 ColorOS，以及 `armada-esp` 和 `armada-root`。安装会覆盖原有 Armada 系统和数据，请先备份。
 
-1. **检查平板。** 需要已解锁的 Bootloader、可启动 EFI 的 GBL/BDS、已 root 的 ColorOS 和已有 Armada 双系统分区。先备份数据。[首次安装检查](docs/first-install.zh-CN.md)
-2. **选择安装方式。** 已有匹配分卷或本机安装包时，使用 [Windows 安装指南](docs/opd2515-user-install.zh-CN.md)，无需 WSL。只有公开预览版附件时，可按[公开预览版说明](docs/agent-install.zh-CN.md#agent-命令)在 WSL 中组装系统。
-3. **安装双系统。** 双击 `Install-Armada.cmd`。使用分卷时，工具会从本机 ColorOS 采集固件、音频校准和蓝牙地址。核对写入计划后，输入 `INSTALL` 会覆盖 `armada-root`，并部署 EFI 文件。安装成功后从 BDS 选择 `EFI/Armada/NativeArmadaLocal.efi`。
+| 你想做什么 | 从这里开始 |
+| --- | --- |
+| 第一次安装或重装双系统 | [检查引导与分区](docs/first-install.zh-CN.md) → [准备安装包](docs/agent-install.zh-CN.md#agent-命令) → [安装、启动与恢复](docs/opd2515-user-install.zh-CN.md) |
+| 给游戏留更多空间 | [自选系统容量](docs/storage.zh-CN.md)。初始文件系统为 32 GiB，可在已有根分区内扩展。 |
+| 日常只进 ArmadaOS | [启动方式](docs/first-install.zh-CN.md#3-选择安装路线)。保留 ColorOS 作为恢复入口。当前安装器不提供移除 ColorOS 的单系统安装。 |
 
-双系统已在准备好分区的 OPD2515 上通过真机测试。单系统安装和原厂分区调整尚未验证。ColorOS `16.0.10.500` 是实测版本，安装器根据本机布局和固件可用性判断能否继续。
+[公开预览版](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1)提供五个启动及适配文件。安装工具会下载配套文件和上游系统，在电脑上组装镜像，从本机 ColorOS 采集固件、蓝牙地址和扬声器校准。实测系统为 ColorOS `16.0.10.500`，其他版本按实际文件和布局检查。
 
-### 用 AI Agent 安装
+[云端构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)已生成四卷镜像，共约 6.71 GiB。因[第三方组件的分发条件](firmware/README.md)，这四卷仍在发行草稿中。
 
-用 Codex、Claude Code 或 Cursor 打开仓库，发送这句话。
+### 让 AI Agent 帮你安装
 
-> 请按 AGENTS.md 和 AI 安装指南检查我的 OPD2515。先核对 GBL/BDS 和现有双系统分区。使用同版 rootfs 分卷，从这台平板的 ColorOS 提取固件和蓝牙地址。展示写入计划，等我同意后安装，并带我完成首次启动。
+用 Codex、Claude Code 或 Cursor 打开本仓库，发送下面这句话。
 
-[AI 安装指南](docs/agent-install.zh-CN.md)
+> 请按 AGENTS.md 和[安装指南](docs/agent-install.zh-CN.md)检查我的 OPD2515。先只读核对机型、GBL/BDS 和已有分区。有本机安装包就复用，否则按公开版流程准备。展示写入计划和恢复办法，等我明确同意后再安装。开机后帮我查看可用容量，扩容前单独问我。
 
 ## 已完成的适配
 

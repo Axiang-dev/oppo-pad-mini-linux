@@ -55,7 +55,7 @@ def main() -> int:
     private_unix_roots = ("/" + "srv/", "/" + "mnt/")
     github_token = re.compile(r"(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})")
     private_key = "BEGIN " + "PRIVATE KEY"
-    device_id = "42d7" + "2758"
+    device_id = os.environ.get("OPD2515_PRIVATE_SERIAL", "").strip()
     placeholder_author = "maintainers" + "@invalid"
 
     for path in files:
@@ -103,7 +103,7 @@ def main() -> int:
             errors.append(f"possible GitHub token found: {relative}")
         if private_key in text:
             errors.append(f"private key material found: {relative}")
-        if device_id in text:
+        if device_id and device_id.casefold() in text.casefold():
             errors.append(f"known local device identifier found: {relative}")
         if placeholder_author in text:
             errors.append(f"placeholder author remains: {relative}")

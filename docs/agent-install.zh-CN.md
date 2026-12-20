@@ -33,6 +33,7 @@ BDS 或恢复 Armada 分区的方案。
    分区和包的绑定，然后调用已在真机验证的 ADB 写入流程。等到根镜像和 EFI 的读回校验
    都通过，再请用户进入 BDS 选 `EFI/Armada/NativeArmadaLocal.efi`。确认能进桌面，
    然后检查触控、内置扬声器和联网。
+5. **按需扩容。** 进入 ArmadaOS 后按[容量指南](storage.zh-CN.md)查看上限。安装授权只覆盖安装计划，扩容需要用户单独确认。
 
 ADB 传输中断时，继续使用同一安装包。安装器会复用校验一致的分片。写入或读回失败时，
 保留现场和日志，再定位失败阶段。EFI 存在不同内容时，先核对已有启动文件和恢复路径。
@@ -47,7 +48,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.p
 
 **选择一种准备方式。** 已有本机安装包可直接跳到下方的 `Plan`。
 
-- **Windows 分卷安装。** 已有同版 [9 个下载文件](opd2515-user-install.zh-CN.md)时，选择它们的目录。这条路径无需 WSL。目前云端分卷仍在草稿中。
+- **Windows 分卷安装。** 已有同版 [9 个下载文件](opd2515-user-install.zh-CN.md)时，选择它们的目录。目前云端分卷仍在草稿中。
 
 ```powershell
 $rootfs = Read-Host '分卷所在目录'
@@ -67,9 +68,10 @@ $package = Read-Host '本机安装包目录'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Plan -PackageDirectory $package
 ```
 
-`$package` 是已准备的安装包目录，`$approvedPlan` 是设备所有者刚确认的计划 ID。
+**正式写入。** `$package` 是已准备的安装包目录，`$approvedPlan` 是设备所有者刚确认的计划 ID。
 
 ```powershell
+$approvedPlan = Read-Host '已确认的 PlanId'
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Install -PackageDirectory $package -ApprovedPlan $approvedPlan
 ```
 

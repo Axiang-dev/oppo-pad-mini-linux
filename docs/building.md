@@ -1,4 +1,7 @@
-# Building
+# Historical diagnostic build
+
+For the ArmadaOS desktop use the [system build guide](opd2515-install-preparation.md)
+and the [kernel #184 lock](../armada/opd2515-build.lock.json).
 
 This page describes the public diagnostic build. It reproduces a kernel that is
 known to reach a RAM initramfs when packaging inputs match the tested OPD2515
@@ -169,9 +172,9 @@ partition write.
 
 - The vendor device tree and OPPO source remain separate pinned research inputs.
 - Proprietary runtime firmware and vendor modules are not redistributed.
-- The current tested hardware is one OPD2515 configuration running the documented
+- The original diagnostic tests used one OPD2515 configuration running the documented
   ColorOS firmware family.
-- Full Armada OS userspace construction is not implemented.
+- [ArmadaOS assembly](opd2515-install-preparation.md) uses a separate build path.
 - The diagnostic baseline is not an upstream patch series.
 - Builds can vary in toolchain-generated metadata unless the toolchain version and
   build environment are recorded.
@@ -182,7 +185,7 @@ partition write.
 ./tests/check-scripts.sh
 python3 tests/check-repository.py
 ./tests/check-patches.sh
-./tests/check-markdown.sh
+python3 tests/check-markdown.py
 ```
 
 CI patch and kernel builds verify source compatibility only. A successful CI run

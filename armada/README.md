@@ -2,7 +2,7 @@
 
 A package assembled from the locked Armada OCI base and kernel #184 was
 installed and verified on one OPD2515. The filesystem passed ext4 checks
-and the full partition readback matched the package. The test tablet booted
+and the full 32 GiB image readback matched the package. The test tablet booted
 into Plasma, returned to ColorOS, and booted into Armada again.
 
 See the [build baseline](OPD2515-BASELINE.md) for assembly and the

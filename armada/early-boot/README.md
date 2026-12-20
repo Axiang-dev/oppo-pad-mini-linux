@@ -69,8 +69,7 @@ staged in the root filesystem.
 
 Set `OPD2515_EXTERNAL_SPEAKER=1` to build the `NativeArmadaLocal`
 candidate with the same early firmware layout. Device staging derives
-two speaker calibration files from the target tablet's supported
-ColorOS 16.0.10.500 ACDB. The speaker service checks the files and
+two speaker calibration files from the target tablet's ACDB data. ColorOS 16.0.10.500 supplied the tested files. The speaker service checks the files and
 copies them to its runtime firmware directory. The APM module loads
 them before opening the speaker graphs. The AMDB module retains the
 registration used during normal playback and omits the optional silent
@@ -82,7 +81,9 @@ module in a host fixture. The device owner confirmed desktop startup,
 touch input and internal speaker playback after installing
 `NativeArmadaLocal` on the test tablet.
 
-## Package the kernel and EFI entry
+## Earlier Runtime and Public boot pairs
+
+The Windows installer uses `NativeArmadaLocal.efi`. The commands below reproduce earlier variants.
 
 Recompile the locked #184 kernel with the new initramfs and the locally
 collected early firmware. Provide the uncompressed AArch64 `Image` and the

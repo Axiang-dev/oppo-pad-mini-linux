@@ -1,23 +1,18 @@
 # Changelog
 
-All notable changes are documented here. This project does not yet have a
-supported end-user release.
+## Main branch
 
-## Unreleased
+- GitHub Actions builds a 32 GiB ext4 rootfs and stages four compressed parts in a Release draft. See [availability and testing](docs/status.md).
+- Windows and Agent installers support matching split images, local assembly and device-specific firmware collection.
+- The [installation guide](docs/installation.md) explains dual boot, the limits of single-system installation and optional growth of the installed ext4 filesystem.
 
-### Added
+## [Agent preview](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1)
 
-- Public source patch for the OPD2515 diagnostic Linux baseline.
-- Reproducible source fetch, kernel build, initramfs build, and image packaging
-  entry points.
-- Hardware support matrix and evidence classification.
-- Display bring-up record through EXP-057.
-- Repository hygiene, script, Markdown, and patch validation.
+- Five assets supply the EFI loader, kernel payload, device trees and system add-on.
+- The local package uses the tablet's own firmware, Bluetooth address and speaker calibration.
+- A prepared OPD2515 booted Plasma from persistent storage and returned to ColorOS.
 
-### Current limitations
+## Earlier source previews and diagnostics
 
-- Native XN254 display output remains black after the firmware splash handoff.
-- Adreno GPU acceleration, touchscreen, wireless, audio, charging control, and
-  suspend are not implemented.
-- Armada OS, desktop, Steam, Gamescope, FEX, Proton, DXVK, and VKD3D-Proton
-  integration has not reached a usable-device milestone.
+The source previews documented local builds. The earliest RAM-only display
+experiments are retained in the [experiment record](docs/experiments.md).

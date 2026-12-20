@@ -4,30 +4,17 @@ The target GPU is Adreno 829 with vendor generation 8.9.0 and GPU identifier
 `0x44030a00`. The vendor tree also identifies GMU generation 8 and chip identifier
 `0x8090000`.
 
-The selected mainline baseline does not contain a complete reviewed path for this
-exact target. GPU status is **Blocked**. There is no claim of native OpenGL or
-Vulkan acceleration.
+## ArmadaOS results
 
-## What is already known
+Kernel #184 detected Adreno 829. Dragging a window increased reported GPU
+load. Earlier installations ran WRC 9 and Euro Truck Simulator 2. On a clean
+build the default Vulkan stack failed to identify the GPU in one test.
+Monitor readings alone cannot confirm Vulkan acceleration or game compatibility.
 
-- The SoC and GPU identifiers are visible in vendor source and device data.
-- The display diagnostic path uses the single DRM/MSM module built from the
-  patched mainline source.
-- A framebuffer being present does not imply that the GPU has powered up.
-- A software renderer or CPU framebuffer copy is not hardware acceleration.
-
-## Missing work
-
-- Confirm the upstream Adreno device ID mapping and register/catalog parameters.
-- Establish the correct CX, GX, and MX power-domain sequencing.
-- Load the correct GMU firmware for the target design.
-- Validate GMU boot, RPC, interrupts, and SMMU behavior.
-- Validate GPU fault recovery and timeout handling.
-- Validate Freedreno DRM rendering.
-- Validate Mesa Freedreno OpenGL.
-- Validate Vulkan through the current supported Mesa path.
-- Measure memory bandwidth, thermal behavior, and frequency scaling.
-- Test a long-running desktop or game workload through the normal entry point.
+See [device results](armada-deployment-checklist.zh-CN.md) and the
+[monitor build](../armada/OPD2515-BASELINE.md) for the tested scope.
+OpenGL, Vulkan, sustained performance and fault recovery need separate measurements.
+The earlier RAM-only display experiments used a different kernel path.
 
 ## Research entry points
 

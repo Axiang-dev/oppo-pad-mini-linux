@@ -5,7 +5,7 @@ repository.
 
 A local developer may extract files from a legally obtained device image for
 personal testing. `scripts/fetch-sources.sh` does not download vendor firmware.
-`scripts/build-image.sh` requires a user-provided stock `boot_b` image solely
+The historical diagnostic tool `scripts/build-image.sh` requires a user-provided stock `boot_b` image solely
 as the packaging shell for the verified image format.
 
 Keep extracted firmware, stock or device-bound boot images, modem and DSP

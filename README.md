@@ -4,23 +4,25 @@
 
 Native ARM64 ArmadaOS and KDE Plasma for the OPPO Pad Mini **OPD2515**, with **Snapdragon 8 Gen 5 (SM8845)** and Adreno 829. BDS can select ColorOS or ArmadaOS on a prepared tablet. [OPPO specifications](https://store.oppo.com/cn/app/product/index?skuId=39996)
 
-## Install
+## Install ArmadaOS
 
-**The [public Agent preview](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1) contains five boot and support assets.** A complete installation also needs a root filesystem. [GitHub Actions](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877) built a 32 GiB image and uploaded four parts totaling about 6.71 GiB to an unpublished draft. Public downloads are on hold pending [redistribution clearance for Steam and other components](firmware/README.md).
+The tested setup keeps ColorOS and ArmadaOS on an unlocked OPD2515 with
+GBL/BDS, rooted ColorOS and existing `armada-esp` and `armada-root` partitions.
+Back up your Armada data before installation. The installer overwrites the Armada filesystem.
 
-1. **Check the tablet.** Back up your data. You need an unlocked bootloader, an EFI-capable GBL/BDS, rooted ColorOS with USB debugging, and existing Armada partitions. [First-install checks](docs/first-install.zh-CN.md)
-2. **Choose your installation path.** With matching rootfs parts or a prepared local package, use the [Windows installer](docs/opd2515-user-install.zh-CN.md) without WSL. If you only have the public preview assets, follow the [WSL preparation guide](docs/agent-install.zh-CN.md#agent-命令).
-3. **Install for dual boot.** Open `Install-Armada.cmd`. For a split image the tool collects firmware, calibration and the Bluetooth address from your own ColorOS. Review the plan. Typing `INSTALL` approves overwriting `armada-root` and deploying EFI files. After installation, select `EFI/Armada/NativeArmadaLocal.efi` in BDS.
+- [Dual boot and recovery](docs/installation.md) · [Windows guide](docs/opd2515-user-install.zh-CN.md) · [Agent commands](docs/agent-install.zh-CN.md)
+- [Choose a filesystem size](docs/storage.zh-CN.md) within the existing Armada partition. The initial image is 32 GiB.
+- Use BDS to start ArmadaOS daily. Keep ColorOS for firmware collection and recovery. Linux-only installation is unsupported.
 
-Dual boot passed device testing on the prepared layout. Linux-only installation and stock repartitioning remain untested. ColorOS `16.0.10.500` was tested. The installer checks the device layout and available firmware.
+The [public preview](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-agent-preview1) supplies five boot and support files. Local preparation downloads the pinned upstream base and collects the tablet's firmware, speaker calibration and Bluetooth address. ColorOS `16.0.10.500` was tested. Other versions depend on the files and layout detected.
+
+[Actions](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877) also built four compressed rootfs parts totaling about 6.71 GiB. These remain in a draft pending [redistribution clearance](firmware/README.md).
 
 ### Install with an AI agent
 
-Open the repository in Codex, Claude Code, or Cursor and send this prompt.
+Open the repository in Codex, Claude Code or Cursor and send this prompt.
 
-> Follow AGENTS.md and the Agent installation guide. Check GBL/BDS and my OPD2515 partitions first. Use matching prebuilt rootfs parts and collect firmware and Bluetooth identity from this tablet's ColorOS. Show the write plan and wait for my approval, then install and guide the first BDS boot.
-
-[Agent installation guide](docs/agent-install.zh-CN.md)
+> Follow AGENTS.md and the Agent guide. Inspect the OPD2515 and its existing BDS and partition layout first. Reuse my prepared package or follow the public preparation route. Show the write plan and recovery steps, wait for my approval, then install and guide the first boot. Ask separately before filesystem growth.
 
 ## Tested hardware and features
 

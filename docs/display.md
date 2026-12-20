@@ -1,8 +1,8 @@
-# XN254 display bring-up
+# Historical XN254 display experiments
 
-The internal XN254 display path is the current project boundary. The hardware
-stack is present in the selected source, but no native frame has been confirmed
-on the physical panel after handoff.
+The [ArmadaOS desktop](status.md) reached a visible, touch-enabled Plasma session.
+The earlier RAM-only test kernel described below showed a black screen after
+handoff. Its diagnostic results apply to that experiment series.
 
 ## Verified on hardware
 
@@ -27,7 +27,7 @@ does not prove DSI transport, XN254 reception, DSC decode, or illumination.
 
 ## Excluded by controlled experiments
 
-| Hypothesis | Experiments | Current conclusion |
+| Hypothesis | Experiments | Conclusion at the time |
 |---|---|---|
 | Restoring the MDSS core reset by itself produces visible output | EXP-037, EXP-041, EXP-053 | No. The reset path changed error behavior but did not bring the panel up. |
 | The basic DSC packet-width calculation is the only fault | EXP-023, EXP-056 | No for the tested configuration. The rejected width variant is retained as a historical negative result. |
@@ -36,7 +36,7 @@ does not prove DSI transport, XN254 reception, DSC decode, or illumination.
 | A generic Host1x or display-controller reset explains the entire failure | Multiple reset experiments | The generic explanation is too broad. Reset timing is one variable in a longer transport and panel-power path. |
 | Command MISR was disabled when `0x130=0xffffffff` | Historical review | The earlier “no pixels reached DSI” conclusion is invalid because the MISR path was disabled. |
 
-## Remaining boundary
+## Boundary at the end of the diagnostic series
 
 ```text
 DPU INTF

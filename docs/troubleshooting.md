@@ -1,8 +1,19 @@
-# Troubleshooting
+# Troubleshooting ArmadaOS
+
+- **No downloadable system disk** — The public Agent preview contains five boot and support files. See [local preparation](agent-install.zh-CN.md).
+- **Preflight stopped** — Check USB debugging, root, partition names and the package's tablet identity. Conflicting EFI files require review.
+- **Only 32 GiB available** — Check the [filesystem and partition sizes](storage.zh-CN.md).
+- **Black screen or EFI CRC error** — Keep matching boot files together and follow [recovery](recovery.md).
+- **No USB root console** — Normal desktop builds intentionally mask the diagnostic root shell.
+- **Missing Bluetooth or audio** — Check this tablet supplied the firmware, factory Bluetooth address and calibration. See the [deployment checklist](armada-deployment-checklist.zh-CN.md).
+
+## Historical RAM-only diagnostics
+
+The remaining sections describe the earlier diagnostic initramfs and display tests.
 
 ## The firmware splash becomes black after takeover
 
-Current evidence places native test frames at or before DPU INTF. The remaining
+In the RAM-only experiment, evidence placed native test frames at or before DPU INTF. The remaining
 boundary is DSI command, DSC packetization, lane/PHY output, XN254 reception, and
 panel illumination.
 
@@ -13,7 +24,7 @@ PHY, and DSC changes.
 
 ## Native frames produce DPU CRCs but the panel remains black
 
-A DPU CRC proves sampled SoC-side output. Run EXP-057 to inspect DSI command
+A DPU CRC proves sampled SoC-side output. EXP-057 was designed to inspect DSI command
 MDP0. If the command MISR is disabled or unreadable, fix enable timing and the
 sampling path before treating the value as a transport failure.
 

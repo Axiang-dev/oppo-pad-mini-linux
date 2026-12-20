@@ -1,7 +1,25 @@
-# Recovery
+# Recovering from an ArmadaOS installation problem
 
-The tested OPD2515 experiments use a reversible stock-image restoration path.
-Recovery capability must be established before a candidate is written.
+1. If the installer reports a transfer interruption, stay in ColorOS. Resume with
+   the same package only if the error identifies a resumable transfer. After a
+   write, filesystem or readback failure, keep the logs and stop.
+2. If the desktop fails to start, return to BDS and select **Normal Boot** for
+   ColorOS. An EFI CRC failure calls for checking the matching EFI and payload.
+   Preserve unrelated entries and stop if the target partition is unclear.
+3. Normal Boot leaves the Armada filesystem as it is. Recovering the previous
+   installation requires matching root data and an EFI backup. An old EFI entry
+   alone cannot undo an overwritten root filesystem.
+4. If the partition layout or Normal Boot differs from expectations, stop.
+   The installer cannot reconstruct GPT or restore ColorOS.
+
+See [installation requirements](installation.md). Keep device backups private.
+
+<details>
+<summary>Historical boot-slot experiments (developer archive only)</summary>
+
+
+The remaining notes apply only to early diagnostic tests. The current
+ArmadaOS installer leaves Android boot slots untouched.
 
 ## Required backups
 
@@ -77,3 +95,5 @@ Recovery is complete only when all of these are true:
 
 The test also preserves the history of any failed path rather than deleting its
 logs or photographs.
+
+</details>
