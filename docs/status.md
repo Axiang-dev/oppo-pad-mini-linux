@@ -12,6 +12,9 @@ Four gzip parts passed the ext4 check and decompressed SHA-256 verification.
 The image remains a build candidate. The Windows prebuilt preparation path
 joins those parts and prepares the locally collected firmware for installation
 in ColorOS after the root image readback. Hardware validation of that path is pending.
+The revised installation guides describe the existing dual-boot layout and
+the read-only GBL/BDS checks. First-time GPT changes and a Linux-only layout
+remain outside the tested installer.
 
 The local installer build can fetch pinned Fedora RPMs and compile the Adreno
 monitor plugin against the pinned Armada userspace. A freshly assembled local

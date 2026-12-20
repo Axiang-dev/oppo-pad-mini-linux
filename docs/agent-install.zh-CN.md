@@ -8,10 +8,9 @@
 
 ## 适用条件
 
-使用已 root 的 OPPO Pad Mini OPD2515，进入 ColorOS，开启 USB 调试并在平板上授权。
-已验证的 ColorOS 版本是 16.0.10.500。平板需已具备 BDS，且 `armada-esp` 和
-`armada-root` 分别位于 `sda16` 和 `sda17`。电脑需要能运行 `adb.exe` 和 Python 3.11
-或更新版本。Agent 在 Ubuntu 24.04 WSL 中组装系统镜像。
+先完成[首次安装前检查](first-install.zh-CN.md)。平板需已解锁，具备 GBL/BDS，且 `armada-esp` 和
+`armada-root` 分别位于 `sda16` 和 `sda17`。在已 root 的 ColorOS 开启 USB 调试并授权。
+`16.0.10.500` 是实测版本。预制分卷安装使用 Windows、`adb.exe` 和 Python 3.11 或更新版本。
 已有匹配安装包时，Agent 直接进入检查和安装计划。
 
 全原厂设备、分区缺失或根分区被改作其他系统时，本流程停在检查结果。需要单独确认建立
@@ -22,10 +21,10 @@ BDS 或恢复 Armada 分区的方案。
 1. **只读检查。** 运行 `Inspect`。检查设备型号、ADB 授权、root 权限、现有分区、
    容量、挂载状态和出厂蓝牙地址。存在多个设备时，请设备所有者选定序列号。
    预编译流程使用同版 Release 的 `NativeMulti.dtb`，下载后核对摘要。
-2. **准备文件。** 有现成的 `NativeArmadaLocal` 安装包就复用。否则运行 `Prepare`。
-   它从 GitHub Release 下载同版的 EFI、内核和设备适配文件，按仓库的锁定清单校验。
-   从目标平板采集 Wi‑Fi 和蓝牙固件、出厂蓝牙地址与扬声器校准，再用官方 ArmadaOS 底包
-   在本机组装系统。保留日志中的 `OPD2515_PACKAGE_READY` 路径。
+2. **准备文件。** 有现成的 `NativeArmadaLocal` 安装包就复用。有预制分卷时运行
+   `Prepare -RootfsDirectory`，自动核对、合并分卷，下载配套启动文件，再从目标 ColorOS
+   采集 Wi-Fi、蓝牙和音频所需文件。保留日志中的 `OPD2515_PACKAGE_READY` 路径。
+   公开预览版仍可走 WSL 底包组装流程，维护者也可用 `Prepare -BuildFromSource`。
 3. **列出计划并等确认。** 运行 `Plan`。展示编好的镜像 SHA-256、目标分区和 EFI
    入口，并向设备所有者确认已有备份或明确同意丢弃旧 Armada 数据。若要保留原系统，
    先保存匹配的根镜像、EFI 及所需数据。BDS 的 Normal Boot 可回到 ColorOS，

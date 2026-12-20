@@ -2,36 +2,42 @@
 
 [简体中文](README.zh-CN.md) · [Releases](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases) · [Kernel sources](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)
 
-This community port runs native ARM64 ArmadaOS with KDE Plasma on the OPPO Pad Mini **OPD2515**. The tablet uses **Snapdragon 8 Gen 5 (SM8845)** with Adreno 829. BDS can boot either ArmadaOS or ColorOS. [OPPO specifications](https://store.oppo.com/cn/app/product/index?skuId=39996)
+Native ARM64 ArmadaOS and KDE Plasma for the OPPO Pad Mini **OPD2515**, with **Snapdragon 8 Gen 5 (SM8845)** and Adreno 829. BDS can select ColorOS or ArmadaOS on a prepared tablet. [OPPO specifications](https://store.oppo.com/cn/app/product/index?skuId=39996)
 
-## Install with an AI agent
+## Install
 
-Open this repository in Codex, Claude Code, or Cursor on Windows, then send this prompt.
+1. **Check the tablet.** Back up important data. The installer requires an unlocked bootloader, an existing EFI-capable GBL/BDS, rooted ColorOS with USB debugging, and existing Armada partitions. [First-install checks](docs/first-install.zh-CN.md)
+2. **Get the images.** GitHub Actions builds and verifies the generic rootfs. The Windows installer combines matching downloadable parts without WSL. The current public preview contains the boot and device files. Publication of the cloud-built rootfs parts is pending. [Build instructions](docs/opd2515-install-preparation.md)
+3. **Install for dual boot.** Launch `Install-Armada.cmd` on Windows and select the folder of rootfs files. It collects this tablet's firmware and Bluetooth address from ColorOS and shows the write plan for approval. After verification, use BDS to start ArmadaOS. [Windows installation guide](docs/opd2515-user-install.zh-CN.md)
 
-> Follow AGENTS.md and docs/agent-install.zh-CN.md to install ArmadaOS. Inspect my OPD2515 and its partitions, download the matching prebuilt files, and collect firmware from my ColorOS. Show me the write plan and wait for approval, then install and guide me through the first BDS boot.
+Dual boot passed device testing on the prepared layout. A Linux-only installation still needs validation. ColorOS `16.0.10.500` is the tested build. The actual device checks determine installation eligibility.
 
-The workflow requires rooted ColorOS, authorized USB debugging, and existing BDS, `armada-esp` and `armada-root`. Testing used ColorOS 16.0.10.500. Preparation uses ADB, Python 3.11 or newer, and Ubuntu 24.04 WSL. The agent assembles the image from prebuilt files and the pinned upstream Armada base without compiling the kernel. [Agent guide](docs/agent-install.zh-CN.md)
+### Install with an AI agent
 
-## Hardware and firmware
+Open the repository in Codex, Claude Code, or Cursor and send this prompt.
+
+> Follow AGENTS.md and the Agent installation guide. Check GBL/BDS and my OPD2515 partitions first. Use matching prebuilt rootfs parts and collect firmware and Bluetooth identity from this tablet's ColorOS. Show the write plan and wait for my approval, then install and guide the first BDS boot.
+
+[Agent installation guide](docs/agent-install.zh-CN.md)
+
+## Tested hardware and features
 
 | Area | Device evidence |
 | --- | --- |
-| Dual boot | The 32 GiB root image matched its full readback. The owner confirmed unplugged cold boot and return to ColorOS with `NativeArmadaLocal.efi`. |
-| Wi-Fi | Native Linux Wi-Fi connected on the test tablet. Installation stages that tablet's WCN7750 firmware and board data for early boot. |
-| Bluetooth | Pairing passed on the newer EFI entry. Installation stages the tablet's radio firmware and factory Bluetooth address. |
-| Speakers | Internal speaker playback passed. Audio firmware and calibration are collected from the tablet during local preparation. |
-| Display and controls | The device tests covered Plasma, touch, brightness, volume buttons and short-press locking. |
-| USB and controllers | USB hub, keyboard, mouse and 2.4 GHz controller worked. Some suspend scenarios were tested. |
-| Graphics and memory | Adreno 829, KDE monitoring, approximately 10.38 GiB of usable RAM and 8 GiB of swap were verified. |
-| Input | Plasma touch keyboard and physical keyboard Pinyin and English switching were tested. |
+| Dual boot and storage | Full root image readback, unplugged cold boot, and booting both ColorOS and ArmadaOS passed. |
+| Display and controls | Plasma, touch, brightness, volume buttons, and short-press locking worked. |
+| Wi-Fi, Bluetooth, and audio | WCN7750 Wi-Fi, Bluetooth pairing, and internal speaker playback worked. Firmware, Bluetooth identity, and audio calibration come from the user's own tablet. |
+| USB and controllers | USB hub, keyboard, mouse, 2.4 GHz XInput and Bluetooth PlayStation modes have passed device tests. |
+| Input | Plasma touch keyboard and physical keyboard English and Pinyin switching worked. |
+| Memory and monitoring | About 10.38 GiB usable RAM and 8 GiB swap were measured. The Plasma monitor showed CPU, GPU, RAM, and swap. |
+| Charging and sleep | Basic USB charging and selected suspend and wake scenarios worked. SUPERVOOC, longer battery sleep, and wider game compatibility remain open. |
+| Steam | WRC 9 and Euro Truck Simulator 2 ran on an earlier desktop build. Vulkan and gaming on the cloud-built candidate need retesting. |
 
-Validation covered one OPD2515. First-time BDS and partition setup, SUPERVOOC, and wider suspend and game compatibility remain open. [Device validation checklist](docs/armada-deployment-checklist.zh-CN.md)
+The table records device results from previously installed builds. The cloud-built image still needs a full install and first-boot test. [Device validation checklist](docs/armada-deployment-checklist.zh-CN.md)
 
 ## Build and recovery
 
-- [Build and package for this device](docs/opd2515-install-preparation.md)
-- [Install an existing local package](docs/opd2515-user-install.zh-CN.md)
-- [Recovery and historical diagnostics](docs/recovery.md)
-- [Firmware policy](firmware/README.md) and [licensing](NOTICE)
+- [Build and package](docs/opd2515-install-preparation.md) · [Installation and recovery](docs/opd2515-user-install.zh-CN.md) · [Firmware and licensing](firmware/README.md)
+- [Caihong Linux](https://github.com/Osilvfe/caihong-linux-rootfs) informed the CI packaging and dual-boot documentation.
 
-The kernel repository holds the complete Linux source. This repository maintains the EFI loader, stock firmware collection, system assembly and installation.
+This is an unofficial port. The companion kernel repository holds the Linux source, and this repository maintains the EFI loader, system image, and installer.

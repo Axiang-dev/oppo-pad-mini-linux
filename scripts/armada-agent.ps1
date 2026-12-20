@@ -6,6 +6,7 @@ param(
     [string]$LocalTemplate,
     [string]$AssetsDirectory,
     [string]$RootfsDirectory,
+    [string]$OutputDirectory,
     [switch]$BuildFromSource,
     [ValidatePattern('^[0-9a-f]{64}$')][string]$ApprovedPlan
 )
@@ -25,6 +26,9 @@ if (($AssetsDirectory -or $RootfsDirectory -or $BuildFromSource) -and $Action -n
 }
 if (($AssetsDirectory -or $RootfsDirectory) -and ($BuildFromSource -or $LocalTemplate)) {
     throw 'The prebuilt assets supply their own boot template.'
+}
+if ($OutputDirectory -and -not $RootfsDirectory) {
+    throw '-OutputDirectory requires -RootfsDirectory.'
 }
 
 $adb = (Get-Command adb.exe -ErrorAction Stop).Source
@@ -111,7 +115,9 @@ if ($Action -eq 'Prepare') {
     if ($LASTEXITCODE -ne 0) { throw 'Could not verify the prebuilt release assets.' }
     if ($RootfsDirectory) {
         $RootfsDirectory = (Resolve-Path -LiteralPath $RootfsDirectory).ProviderPath
-        $output = Join-Path $local ('install-' + [guid]::NewGuid().ToString('N'))
+        $parent = $local
+        if ($OutputDirectory) { $parent = (Resolve-Path -LiteralPath $OutputDirectory).ProviderPath }
+        $output = Join-Path $parent ('armada-install-' + [guid]::NewGuid().ToString('N'))
         & $python (Join-Path $PSScriptRoot 'prepare-opd2515-cloud-package.py') $RootfsDirectory $AssetsDirectory $output --adb $adb --serial $Serial
         exit $LASTEXITCODE
     }

@@ -36,6 +36,13 @@ See [evidence.md](evidence.md) for the current classification.
   readback, followed by firmware verification and EFI installation. On
   ColorOS, a separate RAM-backed tar test preserved root ownership and the
   required file and directory modes. No tablet partition was written.
+- Windows host test: `Install-Armada.cmd` delegates rootfs preparation and
+  planning to the Agent. A simulated launcher run accepted the displayed
+  PlanId on confirmation and stopped before Install on cancellation.
+- Direct device evidence: a read-only GPT check verified the existing
+  `userdata`, 512 MiB `armada-esp` and `armada-root` layout against its primary
+  GPT CRC. The owner confirmed that ColorOS's locked report was obtained
+  from a BDS boot option that changes the Android-reported state.
 - Host test: the ARM64 Adreno plugin was rebuilt with the pinned Fedora SDK.
   The pinned Armada Qt runtime loaded its KDE plugin factory under QEMU.
 - Host test: input and monitor staging populated a fresh rootfs fixture.

@@ -50,6 +50,9 @@ def join_image(source, target):
     raw_hashes = checksums(source, IMAGE + ".sha256")
     if set(archive_hashes) != {ARCHIVE} or set(raw_hashes) != {IMAGE}:
         raise ValueError("Invalid rootfs checksum names")
+    compressed_size = sum((source / name).stat().st_size for name in names)
+    if shutil.disk_usage(target.parent).free < compressed_size + 512 * 1024**2:
+        raise ValueError("Choose a local disk with room for the combined rootfs and device firmware")
 
     whole = hashlib.sha256()
     with target.open("xb") as joined:
