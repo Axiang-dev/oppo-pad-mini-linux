@@ -70,14 +70,14 @@ time pigz -1 -n -c -- "$image" | split -b 1900M -d -a 2 - "$stage/armada-root.ex
     cat -- "${parts[@]}" | pigz -dc | sha256sum | sed 's/  -$/  armada-root.ext4/' | cmp armada-root.ext4.sha256 -
     {
         printf '# OPD2515 ArmadaOS rootfs build\n\n'
-        printf 'Build commit `%s`\n\n' "${GITHUB_SHA:-local}"
-        printf 'Filesystem `ext4` with label `armada-root`\n\n'
-        printf 'Filesystem UUID `%s` and logical size `%s` bytes\n\n' "$uuid" "$bytes"
-        printf 'Kernel `%s`\n\n' "$release"
+        printf "Build commit \`%s\`\n\n" "${GITHUB_SHA:-local}"
+        printf "Filesystem \`ext4\` with label \`armada-root\`\n\n"
+        printf "Filesystem UUID \`%s\` and logical size \`%s\` bytes\n\n" "$uuid" "$bytes"
+        printf "Kernel \`%s\`\n\n" "$release"
         printf 'The filesystem check and decompressed image checksum passed.\n\n'
         printf '| Attachment | Bytes | SHA-256 |\n| --- | ---: | --- |\n'
         while read -r digest name; do
-            printf '| `%s` | %s | `%s` |\n' "$name" "$(stat -c '%s' "$name")" "$digest"
+            printf "| \`%s\` | %s | \`%s\` |\n" "$name" "$(stat -c '%s' "$name")" "$digest"
         done < SHA256SUMS
         printf '\n```text\n'
         cat armada-root.ext4.sha256 armada-root.ext4.gz.sha256
