@@ -5,6 +5,7 @@ param(
     [string]$PackageDirectory,
     [string]$LocalTemplate,
     [string]$AssetsDirectory,
+    [string]$RootfsDirectory,
     [switch]$BuildFromSource,
     [ValidatePattern('^[0-9a-f]{64}$')][string]$ApprovedPlan
 )
@@ -19,10 +20,10 @@ if ($Action -eq 'Install' -and -not $ApprovedPlan) {
 if ($LocalTemplate -and $Action -in @('Plan', 'Install')) {
     throw 'Plan and Install use the NativeMulti.dtb inside the selected package.'
 }
-if (($AssetsDirectory -or $BuildFromSource) -and $Action -ne 'Prepare') {
-    throw 'Only Prepare accepts -AssetsDirectory or -BuildFromSource.'
+if (($AssetsDirectory -or $RootfsDirectory -or $BuildFromSource) -and $Action -ne 'Prepare') {
+    throw 'Only Prepare accepts -AssetsDirectory, -RootfsDirectory or -BuildFromSource.'
 }
-if ($AssetsDirectory -and ($BuildFromSource -or $LocalTemplate)) {
+if (($AssetsDirectory -or $RootfsDirectory) -and ($BuildFromSource -or $LocalTemplate)) {
     throw 'The prebuilt assets supply their own boot template.'
 }
 
@@ -76,21 +77,23 @@ if ($Action -eq 'Inspect') {
         Stage = 'INSPECTED'
         Serial = $Serial
         Device = $layout
-        Preparation = 'Windows with Ubuntu 24.04 WSL on x86-64, or an existing verified package'
+        Preparation = 'Windows with a prebuilt rootfs, or an existing verified package'
     } | ConvertTo-Json -Depth 4
     exit 0
 }
 
 if ($Action -eq 'Prepare') {
-    $wsl = (Get-Command wsl.exe -ErrorAction Stop).Source
-    $distros = @(& $wsl --list --quiet | ForEach-Object { ($_ -replace "`0", '').Trim() } | Where-Object { $_ })
-    if ($LASTEXITCODE -ne 0) { throw 'Could not list WSL distributions.' }
-    if ($distros -contains 'Ubuntu-24.04') { $distro = 'Ubuntu-24.04' }
-    elseif ($distros -contains 'Ubuntu') { $distro = 'Ubuntu' }
-    else { throw 'Prepare needs Ubuntu 24.04 in WSL. An already prepared package can continue with Plan.' }
-    $uid = (& $wsl -d $distro -- id -u | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or $uid -notmatch '^\d+$') { throw 'Could not identify the WSL user.' }
     $repo = Split-Path -Parent $PSScriptRoot
+    if (-not $RootfsDirectory) {
+        $wsl = (Get-Command wsl.exe -ErrorAction Stop).Source
+        $distros = @(& $wsl --list --quiet | ForEach-Object { ($_ -replace "`0", '').Trim() } | Where-Object { $_ })
+        if ($LASTEXITCODE -ne 0) { throw 'Could not list WSL distributions.' }
+        if ($distros -contains 'Ubuntu-24.04') { $distro = 'Ubuntu-24.04' }
+        elseif ($distros -contains 'Ubuntu') { $distro = 'Ubuntu' }
+        else { throw 'Pass -RootfsDirectory for prebuilt rootfs installation, or configure Ubuntu 24.04 WSL for local builds.' }
+        $uid = (& $wsl -d $distro -- id -u | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or $uid -notmatch '^\d+$') { throw 'Could not identify the WSL user.' }
+    }
     if ($BuildFromSource) {
         & $wsl -d $distro -u root --cd $repo -- bash scripts/prepare-opd2515-wsl.sh $Serial $adb $uid agent $template
         exit $LASTEXITCODE
@@ -106,6 +109,12 @@ if ($Action -eq 'Prepare') {
     }
     & $python (Join-Path $PSScriptRoot 'fetch-opd2515-release-assets.py') $AssetsDirectory @assetArgs
     if ($LASTEXITCODE -ne 0) { throw 'Could not verify the prebuilt release assets.' }
+    if ($RootfsDirectory) {
+        $RootfsDirectory = (Resolve-Path -LiteralPath $RootfsDirectory).ProviderPath
+        $output = Join-Path $local ('install-' + [guid]::NewGuid().ToString('N'))
+        & $python (Join-Path $PSScriptRoot 'prepare-opd2515-cloud-package.py') $RootfsDirectory $AssetsDirectory $output --adb $adb --serial $Serial
+        exit $LASTEXITCODE
+    }
     $deviceInputs = Join-Path $local ('device-' + [guid]::NewGuid().ToString('N'))
     & $python (Join-Path $PSScriptRoot 'stage-opd2515-installer-inputs.py') $deviceInputs --adb $adb --serial $Serial
     if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the selected tablet firmware.' }
@@ -154,7 +163,9 @@ if ($Action -eq 'Plan') {
         RootImageSha256 = $rawHash[0]
         EfiPartition = $layout.efi_partition
         EfiEntry = 'EFI/Armada/NativeArmadaLocal.efi'
-        RootOperation = 'Overwrite the existing armada-root filesystem'
+        RootOperation = if ($manifest -cmatch '  opd2515-device-addon\.tar\.gz$') {
+            'Overwrite the existing armada-root filesystem and install the selected tablet firmware'
+        } else { 'Overwrite the existing armada-root filesystem' }
         EfiOperation = 'Add the verified files in EFI/Armada'
     } | ConvertTo-Json -Depth 4
     exit 0

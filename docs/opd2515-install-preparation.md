@@ -14,8 +14,16 @@ ArmadaOS 底包、预编译设备适配和输入法 RPM 组装成 32 GiB 的 `ar
 构建校验文件系统、分卷、合并后的 gzip 文件及解压镜像。分卷按文件名顺序合并后得到
 `armada-root.ext4.gz`，与现有安装器的传输格式一致。
 
-测试分支的工作流在运行摘要里记录文件大小、SHA-256 和文件系统 UUID。设备固件、校准与蓝牙地址
-继续由 Agent 从目标 ColorOS 提取。针对通用镜像的本机固件部署和真实刷写验证另行进行。
+测试分支的工作流在运行摘要里记录文件大小、SHA-256 和文件系统 UUID。第一个通过的
+[Actions 构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50661835795)
+耗时约 9 分钟，得到四卷共约 6.71 GiB 的候选附件。此次运行保留校验记录。
+
+持有同一次构建的分卷、`SHA256SUMS`、`armada-root.ext4.sha256`、
+`armada-root.ext4.gz.sha256`、`opd2515-build.lock.json` 和 `opd2515-release-assets.json` 时，
+可通过 [Agent 安装入口](agent-install.zh-CN.md)的 `Prepare -RootfsDirectory` 在 Windows 上准备。
+Agent 合并分卷、核验镜像，从该平板的 ColorOS 采集固件、校准与蓝牙地址。获准刷入后，它先读回
+验证通用镜像，再把设备文件写进根分区，卸载重挂核对后部署 EFI。下载端使用 Windows、ADB 和 Python。
+该候选尚未走完真机刷写链路。
 
 ## 从源码生成启动包和根镜像
 

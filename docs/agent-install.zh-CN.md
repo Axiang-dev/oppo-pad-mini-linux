@@ -52,6 +52,15 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.p
 该目录里放 Release 的五个独立附件。维护者可用 `Prepare -BuildFromSource` 在 x86-64 WSL
 重新编译，并用 `-LocalTemplate $template` 提供经过核验的 DTB。
 `Inspect` 也接受该 DTB，适合 EFI 中暂时缺少模板的设备。
+
+有一套 [CI 通用根镜像分卷和校验文件](opd2515-install-preparation.md)时，
+给 `Prepare` 传入 `-RootfsDirectory $rootfs`。这条测试路径在 Windows 校验并合并镜像分卷，
+再提取本机固件并生成安装计划所需的资料。现有 Release 仍使用上方流程。
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\armada-agent.ps1 -Action Prepare -RootfsDirectory $rootfs
+```
+
 `$package` 是已准备的安装包目录，`$approvedPlan` 是设备所有者刚确认的计划 ID。
 
 ```powershell

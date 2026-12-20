@@ -55,8 +55,8 @@ $archive = Get-Item -LiteralPath (Join-Path $PackageDirectory 'armada-root.ext4.
 $checksumLine = Get-Content -LiteralPath (Join-Path $PackageDirectory 'armada-root.ext4.gz.sha256')
 if ($checksumLine -notmatch '^([0-9a-f]{64})  armada-root\.ext4\.gz$') { throw 'Invalid compressed image checksum' }
 $compressedHash = $Matches[1]
-$rawChecksumLine = Get-Content -LiteralPath (Join-Path $PackageDirectory 'SHA256SUMS') |
-    Where-Object { $_ -match '  armada-root\.ext4$' }
+$manifest = Get-Content -LiteralPath (Join-Path $PackageDirectory 'SHA256SUMS')
+$rawChecksumLine = $manifest | Where-Object { $_ -match '  armada-root\.ext4$' }
 if ($rawChecksumLine -notmatch '^([0-9a-f]{64})  armada-root\.ext4$') { throw 'Invalid raw image checksum' }
 $rawHash = $Matches[1]
 $expectedPartUuid = ''
@@ -74,7 +74,27 @@ if (Test-Path -LiteralPath $partUuidPath -PathType Leaf) {
     throw 'The Runtime package requires its Armada root partition UUID file'
 }
 
+$privateNames = @('opd2515-device-addon.tar.gz', 'device-files.sha256')
+$privateHashes = @{}
+$hasPrivateFiles = @($manifest | Where-Object { $_ -cmatch '  (opd2515-device-addon\.tar\.gz|device-files\.sha256)$' }).Count -gt 0
+if ($hasPrivateFiles) {
+    if (-not $expectedPartUuid) { throw 'The private firmware package requires a target partition identifier' }
+    foreach ($name in $privateNames) {
+        $file = Get-Item -LiteralPath (Join-Path $PackageDirectory $name)
+        $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($manifest -cnotcontains "$hash  $name") { throw "$name failed its package checksum" }
+        $privateHashes[$name] = $hash
+    }
+    $addressHash = (Get-FileHash -LiteralPath $BluetoothAddressFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($manifest -cnotcontains "$addressHash  bluetooth-address") { throw 'The Bluetooth address file failed its package checksum' }
+    $privateManifest = Get-Content -LiteralPath (Join-Path $PackageDirectory 'device-files.sha256')
+    if ($privateManifest -cnotcontains "$addressHash  etc/opd2515/bluetooth-address") {
+        throw 'The private overlay does not contain the selected tablet Bluetooth address'
+    }
+}
+
 $remoteDirectory = '/data/local/tmp/opd-armada-' + $compressedHash.Substring(0, 16)
+if ($hasPrivateFiles) { $remoteDirectory += '-' + $privateHashes[$privateNames[0]].Substring(0, 16) }
 $targetCheck = @'
 bytes=34359738368
 if ! test -b /dev/block/by-name/armada-root || ! test -b /dev/block/by-name/armada-esp; then
@@ -120,6 +140,11 @@ if ($LASTEXITCODE -ne 0 -or $opdCapacity -notmatch '^\d+$') {
     throw 'Could not verify root access and disk staging capacity in ColorOS'
 }
 $opdRequiredKiB = [math]::Ceiling($archive.Length / 1KB) + 1GB / 1KB
+if ($hasPrivateFiles) {
+    foreach ($name in $privateNames) {
+        $opdRequiredKiB += [math]::Ceiling((Get-Item -LiteralPath (Join-Path $PackageDirectory $name)).Length / 1KB)
+    }
+}
 if ([long]$opdCapacity -lt $opdRequiredKiB) {
     throw 'Not enough free storage on /data for the image'
 }
@@ -191,11 +216,64 @@ try {
     Remove-Item -LiteralPath $scratch
 }
 
+$privateChecks = ''
+$privateInstall = ''
+$privateCleanup = ''
+if ($hasPrivateFiles) {
+    foreach ($name in $privateNames) {
+        $destination = "$remoteDirectory/$name.incomplete"
+        $transferred = Invoke-OpdTransferCommand ('push -Z "{0}" "{1}"' -f (Join-Path $PackageDirectory $name), $destination) 120
+        if ($transferred.ExitCode -ne 0 -or (Get-OpdRemotePartHash $destination) -cne $privateHashes[$name]) {
+            throw "The staged $name could not be verified"
+        }
+    }
+    $privateChecks = @'
+printf '%s  %s\n' '__OVERLAY_SHA__' "$staging/opd2515-device-addon.tar.gz.incomplete" \
+    '__FILES_SHA__' "$staging/device-files.sha256.incomplete" | sha256sum -c -
+gzip -dc "$staging/opd2515-device-addon.tar.gz.incomplete" | tar -tf - >/dev/null
+'@
+    $privateChecks = $privateChecks.Replace('__OVERLAY_SHA__', $privateHashes[$privateNames[0]]).
+        Replace('__FILES_SHA__', $privateHashes[$privateNames[1]])
+    $privateInstall = @'
+point=$(mktemp -d /data/local/tmp/opd-rootfs-XXXXXXXX)
+mounted=0
+cleanup_root() {
+    if [ "$mounted" = 1 ]; then umount "$point" || return; fi
+    rmdir "$point"
+}
+trap cleanup_root EXIT
+mount -t ext4 -o rw,nosuid,nodev,noexec "$target" "$point"
+mounted=1
+umask 000
+gzip -dc "$staging/opd2515-device-addon.tar.gz.incomplete" | tar -xf - --numeric-owner -C "$point"
+sync
+umount "$point"
+mounted=0
+e2fsck -fn "$target"
+mount -t ext4 -o ro,noload,nosuid,nodev,noexec "$target" "$point"
+mounted=1
+(
+    cd "$point"
+    sha256sum -c "$staging/device-files.sha256.incomplete"
+    test "$(stat -c '%u:%g:%a' etc/opd2515/bluetooth-address)" = 0:0:600
+    test "$(stat -c '%u:%g:%a' var/lib/opd2515/early-firmware)" = 0:0:700
+    test "$(stat -c '%u:%g:%a' var/lib/opd2515/speaker-calibration)" = 0:0:700
+)
+umount "$point"
+mounted=0
+cleanup_root
+trap - EXIT
+echo ARMADA_PRIVATE_FIRMWARE_VERIFIED
+'@
+    $privateCleanup = 'rm -- "$staging/opd2515-device-addon.tar.gz.incomplete" "$staging/device-files.sha256.incomplete"'
+}
+
 $remoteScript = @'
 set -eu
 set -o pipefail
 staging=__OPD_STAGING__
 __OPD_TARGET_CHECK__
+__OPD_PRIVATE_CHECKS__
 set -- "$staging"/part-[0-9][0-9][0-9][0-9]
 test "$#" -eq __OPD_PART_COUNT__
 actual=$(cat "$@" | sha256sum)
@@ -212,11 +290,15 @@ actual=$(dd if="$target" bs=4M count="$bytes" iflag=count_bytes status=none | sh
 test "${actual%% *}" = __OPD_RAW_SHA__
 echo 'Full image readback SHA-256 matches'
 e2fsck -fn "$target"
+__OPD_PRIVATE_INSTALL__
 echo ARMADA_ROOT_INSTALL_VERIFIED
+__OPD_PRIVATE_CLEANUP__
 for part in "$@"; do rm -f -- "$part.incomplete"; done
 rm -- "$@"
 rmdir -- "$staging"
 '@
 $remoteScript = $remoteScript.Replace('__OPD_TARGET_CHECK__', $targetCheck).Replace('__OPD_STAGING__', $remoteDirectory).Replace('__OPD_PART_COUNT__', [string]$chunkCount).Replace('__OPD_COMPRESSED_SHA__', $compressedHash).Replace('__OPD_RAW_SHA__', $rawHash)
+$remoteScript = $remoteScript.Replace('__OPD_PRIVATE_CHECKS__', $privateChecks).Replace('__OPD_PRIVATE_INSTALL__', $privateInstall).
+    Replace('__OPD_PRIVATE_CLEANUP__', $privateCleanup)
 $remoteScript | adb shell -T 'su -c sh'
 if ($LASTEXITCODE -ne 0) { throw 'Armada root installation or readback failed. Keep the device in ColorOS for diagnosis.' }

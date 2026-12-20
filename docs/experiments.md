@@ -22,6 +22,20 @@ See [evidence.md](evidence.md) for the current classification.
 
 ## ArmadaOS installer build verification
 
+- CI host test: [run 50661835795](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50661835795)
+  fetched the 128 pinned OCI layers and the prebuilt device add-on on a
+  GitHub ARM64 runner. The generic ext4 image passed e2fsck. Its four gzip
+  parts reconstructed the expected raw SHA-256. The runner logged the
+  checksums for the 32 GiB image and all four parts and did not publish it.
+  The two earlier runs stopped at a Markdown lint error and a check for a
+  speaker unit supplied at boot by the initramfs.
+- Windows host test: the prebuilt path verified a synthetic 32 GiB image
+  and rejected a damaged part. With a small image fixture, the Agent also
+  collected 87 files from the test tablet's ColorOS and prepared the local
+  bundle. A simulated ADB run confirmed the approval gate, base write and
+  readback, followed by firmware verification and EFI installation. On
+  ColorOS, a separate RAM-backed tar test preserved root ownership and the
+  required file and directory modes. No tablet partition was written.
 - Host test: the ARM64 Adreno plugin was rebuilt with the pinned Fedora SDK.
   The pinned Armada Qt runtime loaded its KDE plugin factory under QEMU.
 - Host test: input and monitor staging populated a fresh rootfs fixture.
