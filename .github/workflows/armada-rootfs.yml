@@ -34,6 +34,7 @@ jobs:
           shellcheck armada/build-opd2515-ci-rootfs.sh armada/stage-opd2515-prebuilt-rootfs.sh
 
       - name: Build and verify the generic rootfs
+        id: rootfs
         run: |
           base="$RUNNER_TEMP"
           if [[ -d /mnt ]] && [[ $(df -B1 --output=avail /mnt | tail -1) -gt $(df -B1 --output=avail "$base" | tail -1) ]]; then
@@ -43,3 +44,37 @@ jobs:
           sudo env GITHUB_SHA="$GITHUB_SHA" bash armada/build-opd2515-ci-rootfs.sh "$session/rootfs"
           sudo cat "$session/rootfs/BUILD-SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
           sudo cat "$session/rootfs/BUILD-SUMMARY.md"
+          printf 'directory=%s\n' "$session/rootfs" >> "$GITHUB_OUTPUT"
+
+      - name: Encrypt the test image for its maintainer
+        if: github.ref == 'refs/heads/ci/armada-rootfs-verify' && vars.OPD2515_ROOTFS_TEST_RECIPIENT != ''
+        env:
+          IMAGE_DIRECTORY: ${{ steps.rootfs.outputs.directory }}
+          TEST_RECIPIENT: ${{ vars.OPD2515_ROOTFS_TEST_RECIPIENT }}
+        run: |
+          [[ "$TEST_RECIPIENT" =~ ^age1[a-z0-9]{20,4096}$ ]]
+          tool_dir=$(mktemp -d "$RUNNER_TEMP/opd2515-age.XXXXXXXX")
+          curl -fsSL --retry 3 -o "$tool_dir/age.tar.gz" \
+            https://github.com/FiloSottile/age/releases/download/v1.4.0/age-v1.4.0-linux-arm64.tar.gz
+          printf '%s  %s\n' 2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436 \
+            "$tool_dir/age.tar.gz" | sha256sum -c -
+          tar -xf "$tool_dir/age.tar.gz" -C "$tool_dir" age/age
+          output="$RUNNER_TEMP/opd2515-encrypted-rootfs"
+          mkdir -m 0700 "$output"
+          while read -r digest name; do
+            [[ "$digest" =~ ^[a-f0-9]{64}$ && "$name" =~ ^armada-root\.ext4\.gz\.part-[0-9]{2}$ ]]
+            sudo cat "$IMAGE_DIRECTORY/$name" | "$tool_dir/age/age" -r "$TEST_RECIPIENT" -o "$output/$name.age"
+          done < <(sudo cat "$IMAGE_DIRECTORY/SHA256SUMS")
+          sudo tar -C "$IMAGE_DIRECTORY" -cf - SHA256SUMS armada-root.ext4.sha256 \
+            armada-root.ext4.gz.sha256 opd2515-build.lock.json opd2515-release-assets.json \
+            BUILD-SUMMARY.md e2fsck.txt | "$tool_dir/age/age" -r "$TEST_RECIPIENT" -o "$output/metadata.tar.age"
+
+      - name: Retain the encrypted test files for one day
+        if: github.ref == 'refs/heads/ci/armada-rootfs-verify' && vars.OPD2515_ROOTFS_TEST_RECIPIENT != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: opd2515-encrypted-rootfs
+          path: ${{ runner.temp }}/opd2515-encrypted-rootfs/*.age
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
