@@ -7,6 +7,16 @@
 已有缓存或已校验的 #184 启动包时，可按下文复用。各输入格式见
 [构建基线](../armada/OPD2515-BASELINE.md)。
 
+## 在 GitHub Actions 构建通用根镜像
+
+[ArmadaOS rootfs 工作流](../.github/workflows/armada-rootfs.yml)在 ARM64 runner 上把锁定的
+ArmadaOS 底包、预编译设备适配和输入法 RPM 组装成 32 GiB 的 `armada-root` ext4 镜像。
+构建校验文件系统、分卷、合并后的 gzip 文件及解压镜像。分卷按文件名顺序合并后得到
+`armada-root.ext4.gz`，与现有安装器的传输格式一致。
+
+测试分支的工作流在运行摘要里记录文件大小、SHA-256 和文件系统 UUID。设备固件、校准与蓝牙地址
+继续由 Agent 从目标 ColorOS 提取。针对通用镜像的本机固件部署和真实刷写验证另行进行。
+
 ## 从源码生成启动包和根镜像
 
 这一节用于维护者构建。需要在 Windows 自动准备本机构建环境时，在项目目录运行
