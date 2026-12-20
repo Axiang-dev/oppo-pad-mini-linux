@@ -38,10 +38,16 @@ done
 
 release=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["kernel"]["release"])' \
     "$repo/armada/opd2515-build.lock.json")
-test -s "$root/usr/lib/modules/$release/modules.dep"
-test -s "$root/etc/systemd/system/var-lib-opd2515-swap-swapfile.swap"
-test -s "$root/usr/lib/systemd/system/opd2515-speaker-hardware.service"
-test -s "$root/etc/systemd/system/opd2515-bluetooth-address.service"
+# The matching NativeArmadaLocal.img supplies the speaker service at boot.
+for path in \
+    "usr/lib/modules/$release/modules.dep" \
+    etc/systemd/system/var-lib-opd2515-swap-swapfile.swap \
+    etc/systemd/system/opd2515-bluetooth-address.service; do
+    if [[ ! -s "$root/$path" ]]; then
+        printf 'Missing rootfs component: %s\n' "$path" >&2
+        exit 1
+    fi
+done
 
 stage="$scratch/output"
 mkdir -m 0700 -- "$stage"
