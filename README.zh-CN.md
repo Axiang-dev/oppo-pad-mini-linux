@@ -45,9 +45,8 @@
 
 表中记录的是此前安装版本的真机结果。本次云端分卷未单独刷机。 [真机验证清单](docs/armada-deployment-checklist.zh-CN.md)
 
-## 构建与参考
+## 构建与恢复
 
 - [构建和打包](docs/opd2515-install-preparation.md) · [安装与恢复](docs/opd2515-user-install.zh-CN.md) · [固件及许可](firmware/README.md)
-- [彩虹 Linux](https://github.com/Osilvfe/caihong-linux-rootfs)提供 CI 镜像分卷、校验和双系统文档的参考。
 
 这是 OPPO Pad Mini 的非官方适配。内核仓库维护完整 Linux 源码，本仓库维护 EFI、系统镜像和安装工具。

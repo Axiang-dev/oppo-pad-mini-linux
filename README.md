@@ -52,6 +52,5 @@ These device results come from previously installed builds. The cloud-built part
 ## Build and recovery
 
 - [Build and package](docs/opd2515-install-preparation.md) · [Installation and recovery](docs/opd2515-user-install.zh-CN.md) · [Firmware and licensing](firmware/README.md)
-- [Caihong Linux](https://github.com/Osilvfe/caihong-linux-rootfs) informed the CI packaging and dual-boot documentation.
 
 This is an unofficial port. The companion kernel repository holds the Linux source, and this repository maintains the EFI loader, system image, and installer.
