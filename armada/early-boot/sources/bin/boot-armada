@@ -120,6 +120,16 @@ if [ "$mode" = --persist-desktop ]; then
 fi
 if [ "$mode" = --stay-desktop ] || [ "$mode" = --persist-desktop ]; then
     $bb cp -a /speaker-root/usr/. "$root/usr/" || fail 'stage desktop speaker services'
+    # Prevent stock ADSP modules from racing the speaker service's takeover.
+    $bb mkdir -p /run/modprobe.d || fail 'create early module configuration'
+    $bb cat >/run/modprobe.d/opd2515-speaker-early.conf <<'BLACKLIST' ||
+blacklist q6apm_lpass_dais
+blacklist q6prm_clocks
+blacklist q6prm
+blacklist q6apm_dai
+blacklist snd_q6apm
+BLACKLIST
+        fail 'stage early speaker module blacklist'
 fi
 $bb grep -Eq '^ID=(armada|"armada")$' "$root/usr/lib/os-release" || fail 'unexpected OS release'
 for tree in proc sys dev run; do

@@ -45,13 +45,13 @@ Runtime EFI 与内核镜像在卸载、重挂后读回一致。
 2. **安装前检查与本机数据迁移**。已有布局的安装工具检查型号、分区、出厂蓝牙地址、容量和回退文件。首次迁移原厂用户数据、建分区与安装 BDS 的流程仍需验证。
 3. **可续传、可读回的安装工具**。最新版 Windows 安装器从 ColorOS 完成了中断续传、32 GiB 根镜像写入和完整读回校验，并在已有 ESP 上创建了 `EFI/Armada`。安装后 ColorOS 正常启动。[安装指南](opd2515-user-install.zh-CN.md)
 4. **从全新安装开始回归**。用户确认 `NativeArmadaLocal` 能进入桌面，触控和内置扬声器正常。后续复测中，拔线冷启动、蓝牙配对和返回 ColorOS 均通过。最终下载包仍需按公开教程核对安装路径，并复核 Wi-Fi、USB、输入法、GPU 监视器、Swap、电源键、睡眠唤醒、关机和 Steam。
-5. **预构建根文件系统**。GitHub Actions 已产出并核验 32 GiB 的通用镜像和四个分卷。Windows 安装工具已用测试分卷完成合并和校验。本次分卷尚未在平板上单独安装。
+5. **预构建根文件系统**。公开的四卷镜像已在一台 OPD2515 上安装。32 GiB 根镜像与 EFI 读回校验通过。用户确认能进桌面，触控和 Wi-Fi 可用。蓝牙及 USB 集线器键鼠未通过。详见[实装记录](experiments.md#armadaos-installer-build-verification)。
 
 ## 发行记录
 
 - 真机验证使用的根镜像和启动负载含从目标机取得的固件或设备数据。公开构建材料应由使用者在本机生成这些文件。
 - [Armada 上游](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/build_files/30-install-steam-session.sh)已预装 ARM64 Steam 客户端。Rootfs Preview 1 保留客户端。各组件适用各自的许可条款。[许可依据](../firmware/README.md)
-- [云端发行构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)为 [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) 生成四卷镜像、五个启动及适配文件和六个校验与构建文件，15 个附件摘要均已核对。该分卷组合未单独刷机。
+- [云端发行构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)为 [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) 生成四卷镜像、五个启动及适配文件和六个校验与构建文件，15 个附件摘要均已核对。
 - 新候选从安装目标取得 Armada 根分区 GPT 标识，启动时核对分区名、GPT 标识和根文件系统 UUID。安装脚本在写入前也核对目标标识。
 - 新候选默认禁用 USB 串口的 root 调试 shell，包括启动失败路径。独立入口 `NativeGh184Public.efi` 已通过 EFI 读回校验和拔线冷启动。接回电脑后 COM20 已枚举，写入超时且未收到提示符。用户在桌面实测 `opd2515-armada-console.service` 与 `serial-getty@ttyGS0.service` 均显示 `masked-runtime`，确认这次启动已屏蔽两个服务。
 
@@ -65,3 +65,11 @@ Runtime EFI 与内核镜像在卸载、重挂后读回一致。
 - 测试机当前可用物理内存约 10.38 GiB。剩余保留区单列研究，235 MiB 基带相关区域暂缓。
 - 更多 Steam 游戏的兼容性、长时间电池睡眠及功耗仍需验证。
 - 干净安装的默认 Freedreno Vulkan 驱动在一次对照中未识别 Adreno 829，需要复核已验证的 Turnip 用户态部署。KDE 监视器读取的是内核 GPU 传感器，两者分别验收。
+
+## USB 集线器间歇故障
+
+- **适用版本** · OPD2515 的 Rootfs Preview 1，#184 基础内核，`NativeArmadaLocal.efi`。故障时集线器键鼠同时失效，同一套外设在 ColorOS 可用。
+- **复现** · 集线器工作时拔下，等约 10 秒，保持同一插头方向接回。失败那次收到了固件事件 `0x53`，没有后续 OTG 请求 `0x50`。Type-C 无对端，OTG 供电指示为 0，xHCI 未枚举外设。
+- **临时恢复** · 拔下集线器，先直连电脑，等到识别或约 10 秒。拔掉电脑线后等约 5 秒，再接集线器。实测恢复时，先后出现 `0x50`、主机角色、固件供电确认和键鼠枚举。用户确认实际输入可用。
+- **诊断和回退** · `ucsi_glink` 记录 Type-C 角色和 OTG 请求，`pmic_glink` 记录固件通知事件值。两者均为临时日志模块。恢复 UCSI 原加载脚本，并移除额外的 GLINK modprobe 覆盖配置，重启后会重新使用发行版自带模块。具体路径和验收条件见[实验记录](experiments.md#armadaos-installer-build-verification)。
+- **后续验证** · 先证实 OPD2515 收到 `0x53` 后固件报告的连接状态，再评估是否需要补上重新检测。修复验收要重复直接重插集线器，并复测电脑直连和睡眠唤醒。

@@ -11,13 +11,23 @@ if [[ ! $address =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ||
     exit 1
 fi
 
+controller_has_address() {
+    local index=$1
+
+    printf '' | timeout 2 /usr/bin/btmgmt -i "$index" info 2>/dev/null |
+        awk -v index_name="$index:" -v expected="$address" '
+            /^hci[0-9]+:/ { selected = ($1 == index_name) }
+            selected && $1 == "addr" && toupper($2) == toupper(expected) { found = 1 }
+            END { exit !found }
+        '
+}
+
 for ((attempt=0; attempt<45; attempt++)); do
     for controller in /sys/class/bluetooth/hci[0-9]*; do
         [[ -e $controller ]] || continue
         [[ $(readlink -f "$controller") == */898000.serial/* ]] || continue
         hci=${controller##*/}
-        if configured=$(printf "" | timeout 2 /usr/bin/btmgmt -i "$hci" info 2>/dev/null) &&
-                [[ $configured == *"$hci:"* ]]; then
+        if controller_has_address "$hci"; then
             exit 0
         fi
 
@@ -38,8 +48,7 @@ for ((attempt=0; attempt<45; attempt++)); do
             exit 1
         fi
         for ((check=0; check<10; check++)); do
-            configured=$(printf "" | timeout 2 /usr/bin/btmgmt -i "$hci" info 2>/dev/null) || configured=
-            if [[ $configured == *"$hci:"* && ${configured^^} == *"${address^^}"* ]]; then
+            if controller_has_address "$hci"; then
                 echo 'Onboard Bluetooth address configured'
                 exit 0
             fi

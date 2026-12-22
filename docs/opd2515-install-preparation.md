@@ -1,5 +1,21 @@
 # OPD2515 安装包构建
 
+## Cloud build of new boot assets
+
+[The boot assets workflow](../.github/workflows/armada-boot.yml) builds
+`NativeArmadaLocal.efi`, its kernel payload and the matching system addon
+from the pinned Linux source. The starter asset lock provides the verified
+EFI device-tree template and existing system overlay. The build replaces
+the overlay's kernel modules and Bluetooth address service with the
+matching versions. ColorOS firmware, calibration and Bluetooth identity
+are collected by the installer on the owner's device.
+
+The workflow produces an Actions artifact with the five boot and
+support files, the build lock and their checksums. A maintainer can pin
+those verified files for the rootfs build and release draft. The workflow
+does not create a release.
+
+
 已有配套系统分卷或本机安装包时，直接按[Windows 安装指南](opd2515-user-install.zh-CN.md)操作。
 
 在本机从源码构建需要 Linux 或 WSL。平板需运行已 root 的 ColorOS，并打开 USB 调试、授权当前电脑。采集步骤只读访问 OPD2515。

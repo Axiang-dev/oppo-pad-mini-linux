@@ -6,6 +6,7 @@ Before=bluetooth.service
 
 [Service]
 Type=oneshot
+ExecStartPre=/usr/sbin/modprobe hci_uart
 ExecStart=/bin/bash /etc/opd2515/bluetooth-address-setup
 RemainAfterExit=yes
 TimeoutStartSec=55

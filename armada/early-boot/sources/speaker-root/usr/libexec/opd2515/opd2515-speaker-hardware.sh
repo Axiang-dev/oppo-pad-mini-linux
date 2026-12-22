@@ -29,7 +29,9 @@ case "$initial_adsp_state" in
     running)
         # Native boot can start the DSP before userspace. Only take over
         # when no sound card has registered and no application can use it.
-        grep -q 'no soundcards' /proc/asound/cards
+        if [[ -e /proc/asound/cards ]]; then
+            grep -q 'no soundcards' /proc/asound/cards
+        fi
         ;;
     *) echo "Cannot take over ADSP in state $initial_adsp_state" >&2; exit 1 ;;
 esac

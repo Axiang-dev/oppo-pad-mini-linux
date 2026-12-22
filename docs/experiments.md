@@ -22,6 +22,276 @@ See [evidence.md](evidence.md) for the current classification.
 
 ## ArmadaOS installer build verification
 
+- Device install test: Rootfs Preview 1 used the four publicly downloaded
+  parts and the Windows installer from release tag `opd2515-rootfs-preview1`.
+  The installer verified the five pinned boot and support assets from a local
+  cache, then collected firmware, speaker calibration and Bluetooth identity
+  from the test OPD2515 running rooted ColorOS 16.0.10.500. The existing
+  `armada-esp` started with an empty `EFI` directory. The published Agent's
+  `Prepare`, `Plan` and `Install` path matched the full 32 GiB readback to
+  the release digest, passed both ext4 checks, verified the device firmware
+  and verified all ten EFI files after remounting.
+- Device owner report for the installed Preview 1 image: the desktop loaded,
+  touch worked and Wi-Fi connected. Bluetooth was unavailable. A keyboard and
+  mouse connected through the USB hub did not respond, and the keyboard light
+  stayed off. The host detected the USB serial device after the data cable was
+  reconnected. The release disables the diagnostic console.
+- Device return and journal check: after the owner selected BDS Normal Boot,
+  ColorOS reported boot completion over ADB. A read-only Armada mount
+  provided the persistent journal. The first QCA UART probe returned
+  `-ENOENT` for `qca/ornbtfw10.tlv` around 0.4 seconds. The address setup
+  service exited around 6.2 seconds. QCA UART setup succeeded around 7.7
+  seconds, then BlueZ reported repeated `Invalid Index (0x11)` errors. USB
+  UCSI reported `OPD2515 OTG trial 2 armed`. DWC3 later reported
+  `port-1 HS-PHY not in L2`. The journal did not show hub enumeration.
+  The causes of the early firmware lookup failure, BlueZ errors and USB
+  host-mode failure remain open.
+- Source follow-up: the published EFI loader writes the radio archive bounds
+  to `/chosen/linux,initrd-start` and `/chosen/linux,initrd-end` in the
+  incoming device tree. The released kernel switches to its built-in tree.
+  Its OPD2515 handoff only imports memory nodes and reservations, so the
+  external archive bounds are lost. The released image config confirms
+  `CONFIG_ARM64_BUILTIN_FDT=y`, built-in QCA UART support and an empty
+  `CONFIG_EXTRA_FIRMWARE`. This explains the first missing-firmware error
+  before the Armada root is available. It does not establish the cause of
+  the later BlueZ errors.
+- Host check: Kconfig accepted modular Bluetooth UART and QCA helper support
+  on the locked #184 source with the existing serial-device support enabled.
+  USB DWC3 and UCSI settings stayed the same. A Bluetooth candidate can defer
+  the controller's first probe until the firmware installed on the Armada
+  root is accessible. The generated config has not been boot-tested.
+- Device test: after a further boot of the unchanged Preview 1 kernel,
+  a local key-authenticated SSH service reached the Armada desktop over
+  Wi-Fi. With the user-confirmed hub attached and keyboard input still
+  failing, Type-C reported the device and sink roles. The OTG output
+  indication was zero, and sysfs listed no USB devices. A DWC3 HS-PHY
+  warning appeared again. This isolates the observed hub failure to a
+  stage before USB device enumeration. BlueZ showed the onboard adapter
+  with `Powered: no` and `PowerState: off-enabling`.
+- USB control on the same tablet: reversing the hub's USB-C plug still
+  left no Type-C partner or enumerated USB devices. Replacing the hub
+  with a direct PC cable on the same Armada boot added a Type-C partner,
+  reported both power supplies online and put the USB gadget in
+  `configured` state. Windows detected COM20. The owner then confirmed
+  that the same hub, keyboard and mouse worked in ColorOS. This
+  narrows the Armada failure to the host connection path.
+- Read-only comparison in ColorOS: the Preview 1 kernel payload matched
+  the prior locally assembled `NativeArmadaLocal` payload byte-for-byte.
+  The installed four OTG-related modules, two OTG loading files, two
+  Bluetooth address setup files and five radio firmware files also
+  matched the prior local rootfs. These checks leave initialization
+  and role-transition timing open.
+- Device owner report: starting the unchanged Preview 1 installation
+  after a normal shutdown from ColorOS with the hub already connected
+  reached the desktop. The same keyboard and mouse still did not respond.
+  SSH confirmed that Type-C stayed in device and sink roles with no
+  partner, no enumerated USB devices, and the OTG output indication at
+  zero. The UCSI module reported trial 2 armed on that boot.
+- Host test: a logging-only `ucsi_glink` module built with warnings as
+  errors against the locked #184 source and its existing ARM64 output.
+  Its module name, dependency list, alias, kernel version magic and
+  undefined symbol list match the original. It logs UCSI notifications,
+  connector status, the firmware OTG request and host-role waits.
+- Device deployment: the owner approved temporary installation in the
+  existing Armada root. Wi-Fi SSH transferred the module. Desktop sudo
+  authentication permitted the atomic replacement. The original module
+  was copied to `/var/lib/opd2515/usb-otg/ucsi_glink.original.ko`. Its
+  checksum and the deployed module checksum both passed after syncing.
+  That first replacement landed in the temporary /usr overlay and vanished
+  on reboot. A temporary loader in the persistent root then selected the
+  diagnostic module, with the original OTG loader preserved for rollback.
+- Instrumented device test: the loaded module build ID matched the diagnostic
+  artifact. The firmware OTG service reported online, and connector status
+  reported disconnected during initial probing. A confirmed hub replug after
+  resume produced no new Type-C, USB role, or USB bus event in the monitored
+  window, and no connector-change or OTG attach request appeared in the
+  diagnostic log. The port stayed in device and sink mode with OTG output
+  reported as zero. This leaves the reason for the missing attach indication
+  open, including whether firmware never sent it or GLINK did not deliver it.
+- GLINK device test: a temporary receive-path logging module loaded with
+  the expected build ID. During the confirmed hub test, the connector
+  remained disconnected and no UCSI connector change appeared. One
+  battery-manager notification appeared earlier in that boot. The probe
+  records only the header, so that event cannot be classified as OTG.
+  Direct PC attachment in the same boot produced GLINK UCSI notifications
+  and a connected sink-side partner. The USB gadget stayed in default
+  state, and Windows reported a device descriptor request failure.
+- Later device test: the owner saw an unknown-device warning in ColorOS
+  too. Reseating the PC cable cleared it. On a fresh Armada boot with
+  the revised GLINK probe, the USB gadget reached configured state.
+  After swapping the PC cable for the hub, GLINK received event 0x50,
+  UCSI reported an attached source-side partner, and firmware confirmed
+  OTG power. xHCI enumerated the hub, keyboard, and mouse receiver.
+  The owner confirmed that both the keyboard and mouse worked on the desktop.
+  Both diagnostic changes add logging only. This run demonstrates that
+  the path can work and leaves the earlier intermittent failure open.
+- Hub-only replug failure: after a confirmed OTG shutdown and a ten-second
+  disconnect, the firmware delivered event 0x53 at replug. No event 0x50
+  or connected Type-C partner followed in that capture. The user confirmed
+  the keyboard and mouse stayed unavailable. An earlier recovery on this
+  boot followed a PC connection and then a return to the hub, with event
+  0x50, a source-side partner, power acknowledgement and USB enumeration.
+  The related Iceland driver calls event 0x53 CID detection and reads CID
+  status before handling a possible retry. The OPD2515 event semantics
+  and firmware retry behavior have not been validated on this tablet.
+- OPD2515 firmware test: the checked GET for CID status returned 1 while
+  UCSI had no partner and the hub was connected but unpowered. The
+  [OPPO Pad Mini charger driver](https://github.com/oppo-source/android_kernel_modules_and_devicetree_oppo_sm8845/blob/oppo/sm8845_b_16.0_pad_mini/vendor/oplus/kernel/charger/v2/charger_ic/oplus_hal_adsp.c)
+  treats CID 1 as detected and uses the AP OTG enable property during
+  initialization. Sending that property once on the still-connected hub
+  succeeded. Firmware delivered event 0x50 about 264 ms after the reply.
+  The existing driver confirmed OTG power and the user confirmed both
+  keyboard and mouse recovered without unplugging the hub. The test
+  module unloaded afterward.
+- Host build: the automatic recovery candidate waits 500 ms after a CID
+  notification while disconnected, reads CID, and asks the firmware to
+  retry once when CID is 1 and the connector state still permits it. The
+  existing role, temperature, and firmware checks still govern VBUS.
+  Built against the locked #184 tree with warnings treated as errors.
+  The patch applies cleanly, and the name, version, alias and dependency
+  set match. The tablet loaded the expected candidate build ID. A cold boot
+  with the hub connected, followed by a hub-only replug, still failed. No
+  CID notification 0x53 or OTG attach request 0x50 was captured in that
+  replug window, so the event-driven recovery did not fire.
+- Follow-up candidate: with up to three CID reads at about 500 ms intervals,
+  the first hub attachment returned CID 0, then 1. The retry was acknowledged,
+  event 0x50 followed, and OTG power was confirmed. The next hub-only replug
+  delivered the same CID event but returned 0 on all three reads and did
+  not enumerate the hub. Automatic recovery is confirmed for one path,
+  with the repeated replug regression and suspend tests still open.
+- Audio regression observed during the USB candidate boot: PipeWire and
+  WirePlumber were running, but the speaker setup exited when the stock
+  snd_q6apm module was still in use. This happened during startup, before
+  the USB hub test. Restarting only the existing speaker hardware service
+  registered the ALSA card and restored the internal stereo output.
+- The early module blacklist prevented the stock audio stack from being
+  loaded in the next boot. The speaker startup guard then exited because
+  /proc/asound/cards did not exist yet. Allowing the absent ALSA card
+  list while retaining the check for an already registered card let the
+  speaker service start from the current desktop and restore the stereo
+  output. On the next normal boot with the temporary early blacklist and
+  the updated service script, the ALSA card registered automatically and
+  the owner confirmed audible playback. USB device mode was configured
+  on the PC cable on that boot. The source initramfs change remains to
+  be packaged and tested without those temporary overrides.
+- On that boot the active USB candidate reported its expected build ID.
+  The PC cable retained configured device mode and COM20 after an
+  approximately 8.6-second s2idle cycle. The owner confirmed touch and
+  audio after wake, then confirmed working input on three host-mode
+  attachments including two direct replugs. The logs showed firmware
+  power approval on all three. This series exercised ordinary attach,
+  with no CID redetect logged. The earlier intermittent fallback cases
+  remain open and the tested installation used temporary overrides.
+- A second normal restart of the same test installation again registered
+  the speaker card automatically. The release candidate was staged from
+  the verified #184 source and the latest OTG recovery patch. Host
+  reconstruction of the release initramfs matched the previous archive's
+  regular file list. Only the two intended audio startup scripts changed.
+- A reboot with the hub left connected, followed by a direct replug,
+  reproduced the missing-notification case. Neither 0x53 nor 0x50 was
+  logged, and no Type-C partner or USB bus was present. The speaker card
+  registered normally. A one-shot live probe read CID 1 and received an
+  acknowledgement for AP OTG enable. Event 0x50 followed about 266 ms
+  later, with confirmed power and user-confirmed keyboard and mouse input.
+  The next candidate also schedules up to three reads from the first
+  disconnected UCSI status at service startup, two seconds apart, to
+  cover a hub already present without a CID event.
+- With that startup candidate active, the owner left the hub connected
+  throughout a normal restart and confirmed keyboard and mouse input
+  without replugging. The kernel read CID 1 at about 7.71 s, received
+  event 0x50 at about 7.98 s, and received power approval at 8.00 s.
+  The tested installation still used the temporary module and audio
+  overrides.
+  After switching to a PC cable, the same kernel completed a 12.2-second
+  s2idle cycle. The owner verified touch and audio, while the USB gadget
+  returned to configured state and Windows enumerated COM20.
+- The isolated release candidate kernel and modules compiled from the
+  verified #184 source with the startup OTG patch. The wrapped ARM64
+  payload matched the rebuilt Image, and the embedded archive matched
+  the reconstructed initramfs. The candidate module matched the file
+  inside the updated module archive, and all five local candidate files
+  passed readback checksums. The separate NativeArmadaFix entry remains
+  to be booted with the release module and without temporary overrides.
+- The owner approved staging the candidate on the dedicated Armada EFI
+  and root partitions. The EFI inventory contained only the prior release
+  files, all retained. The two new EFI files passed readback verification.
+  The root filesystem now contains the candidate UCSI module in the
+  standard module location with the original loader restored. The GLINK
+  and audio test overrides were disabled. A copy of the pre-test module
+  and loader configuration is in the private root rollback directory.
+- Independent candidate device test: NativeArmadaFix loaded the expected
+  regular UCSI module, brought up the preconnected hub through a CID
+  redetect near eight seconds, and registered its speaker card with the
+  embedded startup configuration. The owner confirmed input and audio.
+- Resume regression: with the PC cable attached and KScreen reporting
+  144 Hz, a roughly 25-second s2idle cycle returned to full-screen visual
+  corruption. Wi-Fi SSH, the sound card, and COM20 were available after
+  resume. The hub and its HID devices enumerated when reconnected. A
+  Wayland DPMS off/on cycle restored the picture, confirmed by the owner.
+- Refresh-rate control: on the same boot and PC connection, KScreen was
+  switched from 144 Hz to 120 Hz. After 32.7 seconds in s2idle, the owner
+  confirmed a normal image. The sound card and COM20 were available.
+- Return to 144 Hz: on the same boot with the PC cable attached, the
+  owner confirmed a normal image after another s2idle cycle. KScreen
+  reported 144 Hz after resume, the built-in sound card was still
+  registered, and Windows reported COM20 present. Both a corrupted and
+  a normal wake have now been observed at 144 Hz. One cycle at 120 Hz
+  passed. The display failure remains intermittent and its dependence
+  on refresh rate has not been established. The owner deferred display
+  investigation while integrating the USB and speaker fixes.
+- The two UCSI files from the tested build match the files in
+  [kernel commit 30fc5c7](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/30fc5c7eaa16e29d24a9793c067c177f6d72bb9e).
+  The [Actions build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/51059710376)
+  checks this kernel source. The release package still requires matching
+  kernel modules and an early boot image that includes the speaker fix.
+- Bluetooth check on the USB/audio test installation: the address
+  service succeeded, the three QCA firmware files were present in the
+  mounted root, and rfkill reported no block. The kernel logged an
+  early missing firmware file and then successful QCA UART setup.
+  BlueZ continued to report `Powered: no` and `PowerState: off-enabling`.
+- Live Bluetooth fix: the startup address service exited around 6.39 s,
+  before QCA setup finished around 7.79 s. Afterward, the management
+  interface found an unconfigured UART controller missing its public
+  address. The helper now requires a readback of this tablet's expected
+  address before returning success. On the existing boot, the updated
+  helper set the address and BlueZ reported the controller powered on.
+  The owner paired a Bluetooth gamepad and confirmed working buttons.
+  The new helper is installed on that tablet and staged by both rootfs
+  build paths.
+- Restart with the corrected helper and built-in UART driver: the address
+  service timed out at about 51.53 s, and the first successful UART
+  firmware setup then occurred at about 52.88 s. BlueZ still reported
+  the controller off. Address verification fixes the live path but the
+  boot sequence also needs to change. The next candidate makes the
+  UART driver modular and loads it from the address service after the
+  Armada root and firmware are available. The separate NativeArmadaBt
+  candidate built successfully with the same initramfs and radio DTB.
+  Its EFI pair and module archive passed checksum and module dependency
+  checks. The owner approved deployment. The two new files were added to
+  `armada-esp` and passed readback. The trial service loads its modules
+  from an isolated directory on Armada root when the QCA UART driver
+  is absent. The existing NativeArmadaFix and NativeArmadaLocal loaders
+  and their images passed the original checksums after installation.
+- The owner booted NativeArmadaBt and confirmed that the Bluetooth
+  mouse was usable immediately after startup without manually toggling
+  Bluetooth. The running system loaded hci_uart, btqca and btbcm from the
+  modular build. QCA UART setup succeeded and the installed address was
+  verified at approximately 10.56 s. BlueZ reported the controller
+  powered on. No early missing QCA firmware message or BlueZ Invalid
+  Index error was found in that boot's filtered logs. The speaker card
+  was present and Wi-Fi SSH reconnected.
+- The tested modular UART configuration is in
+  [kernel commit a47efd7](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/a47efd786f2fca32eeb7771b43ba9ebce229bb90).
+  It retains the validated USB commit and checks the three Bluetooth
+  modules during the ARM64 compile. The published Preview 1 assets
+  still point to the previous build.
+- Diagnostic rollback record: restore the saved original loader at
+  `/var/lib/opd2515/usb-otg/opd2515-usb-otg-load.original` to
+  `/etc/modprobe.d/opd2515-usb-otg-load` with its original mode and
+  ownership. Remove the one temporary GLINK configuration at
+  `/etc/modprobe.d/90-opd2515-glink-diagnostic.conf`. Reboot and compare
+  both active module build IDs against the original release modules.
+
 - CI host test: [run 50667014877](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
   built commit `1905297a7d304ad6b18e9f4ba8df0c92b3015cc6` on Ubuntu 24.04 ARM64
   using `bash armada/build-opd2515-ci-rootfs.sh` and the

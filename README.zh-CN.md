@@ -43,7 +43,7 @@
 | 充电与睡眠 | 基础 USB 充电、部分睡眠及唤醒已实测。SUPERVOOC、长时间休眠和更多游戏的兼容性仍在验证。 |
 | Steam | 早期桌面版已在真机运行《WRC 9》和《欧洲卡车模拟 2》。云端候选的 Vulkan 与游戏兼容性还需复测。 |
 
-表中记录的是此前安装版本的真机结果。本次云端分卷未单独刷机。 [真机验证清单](docs/armada-deployment-checklist.zh-CN.md)
+表中包含此前安装版本的真机结果。公开分卷已真机安装并进入桌面，触控和 Wi-Fi 可用。本轮蓝牙不可用，USB 集线器上的键鼠无响应。[实装记录](docs/experiments.md#armadaos-installer-build-verification)
 
 ## 构建与恢复
 

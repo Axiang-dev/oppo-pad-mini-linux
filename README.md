@@ -47,7 +47,7 @@ Open the repository in Codex, Claude Code or Cursor and send this prompt.
 | Charging and sleep | Basic USB charging and selected suspend and wake scenarios worked. SUPERVOOC, longer battery sleep, and wider game compatibility remain open. |
 | Steam | WRC 9 and Euro Truck Simulator 2 ran on an earlier desktop build. Vulkan and gaming on the cloud-built candidate need retesting. |
 
-These device results come from previously installed builds. The cloud-built parts have not been flashed separately. [Device validation checklist](docs/armada-deployment-checklist.zh-CN.md)
+The table includes results from earlier builds. The publicly downloadable image reached the desktop with working touch and Wi-Fi. Bluetooth and USB hub input failed during that installation test. [Device validation checklist](docs/armada-deployment-checklist.zh-CN.md)
 
 ## Build and recovery
 

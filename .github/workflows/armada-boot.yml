@@ -1,0 +1,70 @@
+name: Build OPD2515 ArmadaOS boot assets
+
+on:
+  push:
+    branches: [ci/armada-boot-verify]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opd2515-armada-boot-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  boot-assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install kernel and early boot build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            alsa-utils autoconf automake bc bison build-essential clang cpio \
+            device-tree-compiler flex gcc-aarch64-linux-gnu git kmod libelf-dev \
+            libssl-dev libtool libc6-dev-arm64-cross lld m4 shellcheck skopeo umoci xz-utils
+          bash -n armada/build-opd2515-ci-boot.sh
+          shellcheck armada/build-opd2515-ci-boot.sh armada/early-boot/build-locked-kernel.sh
+
+      - name: Prepare the pinned FastRPC package sources
+        run: |
+          apt_dir="$RUNNER_TEMP/opd2515-apt"
+          mkdir -p "$apt_dir/lists"
+          cat > "$apt_dir/sources.list" <<'SOURCES'
+          deb [arch=amd64] https://archive.ubuntu.com/ubuntu noble main universe
+          deb [arch=arm64] https://ports.ubuntu.com/ubuntu-ports noble main universe
+          deb [arch=arm64] https://ports.ubuntu.com/ubuntu-ports noble-updates main universe
+          deb [arch=arm64] https://ports.ubuntu.com/ubuntu-ports noble-security main universe
+          SOURCES
+          cat > "$apt_dir/apt.conf" <<CONFIG
+          Dir::Etc::sourcelist "$apt_dir/sources.list";
+          Dir::Etc::sourceparts "-";
+          Dir::State::lists "$apt_dir/lists";
+          APT::Architectures { "amd64"; "arm64"; };
+          CONFIG
+          sudo apt-get -c "$apt_dir/apt.conf" update
+          echo "OPD2515_FASTRPC_APT_CONFIG=$apt_dir/apt.conf" >> "$GITHUB_ENV"
+
+      - name: Build and verify the boot assets
+        run: |
+          base="$RUNNER_TEMP"
+          if [[ -d /mnt ]] && [[ $(df -B1 --output=avail /mnt | tail -1) -gt $(df -B1 --output=avail "$base" | tail -1) ]]; then
+            base=/mnt
+          fi
+          session=$(sudo mktemp -d "$base/opd2515-boot.XXXXXXXX")
+          sudo env OPD2515_FASTRPC_APT_CONFIG="$OPD2515_FASTRPC_APT_CONFIG" \
+            bash armada/build-opd2515-ci-boot.sh "$session/assets"
+          sudo mv -T "$session/assets" "$RUNNER_TEMP/opd2515-boot-assets"
+          sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/opd2515-boot-assets"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opd2515-boot-assets
+          path: ${{ runner.temp }}/opd2515-boot-assets/
+          compression-level: 0
+          if-no-files-found: error

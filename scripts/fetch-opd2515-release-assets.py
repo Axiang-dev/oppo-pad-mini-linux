@@ -24,14 +24,19 @@ def matches(path, expected):
         return hashlib.file_digest(stream, "sha256").hexdigest() == expected
 
 
-def fetch(directory, verify_only):
+def fetch(directory, verify_only, assets=None):
     lock = json.loads((ROOT / "armada/opd2515-release-assets.json").read_bytes())
     tag = lock["tag"]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", tag):
         raise ValueError("Invalid release tag")
+    files = lock["files"]
+    if assets is not None:
+        if not set(assets) <= files.keys():
+            raise ValueError("Requested asset is absent from the release lock")
+        files = {name: files[name] for name in assets}
     if not verify_only:
         directory.mkdir(parents=True, exist_ok=True)
-    for name, expected in lock["files"].items():
+    for name, expected in files.items():
         if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", name)
                 or not re.fullmatch(r"[a-f0-9]{64}", expected)):
             raise ValueError("Invalid release asset lock")
@@ -60,9 +65,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--asset", action="append", help="Select a named locked asset; repeat to select more")
     args = parser.parse_args()
     try:
-        fetch(args.directory, args.verify_only)
+        fetch(args.directory, args.verify_only, args.asset)
     except (OSError, HTTPException, ValueError, KeyError) as error:
         parser.exit(1, f"{error}\n")
 

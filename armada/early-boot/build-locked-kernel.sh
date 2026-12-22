@@ -9,7 +9,7 @@ if [[ $# != 7 && $# != 8 ]]; then
 fi
 
 archive=$(realpath -e -- "$1")
-stock=$(realpath -e -- "$2")
+stock=$2
 runtime=$(realpath -e -- "$3")
 edk2=$(realpath -e -- "$4")
 template=$(realpath -e -- "$5")
@@ -18,11 +18,19 @@ boot=$(realpath -m -- "$7")
 entry=${8:-NativeGh184Runtime}
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 test "$(id -u)" -eq 0
-[[ "$uuid" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
 test ! -e "$boot"
 test -f "$edk2/Uefi.h"
-test -s "$stock/armada-root-partuuid"
 [[ "$entry" =~ ^Native[A-Za-z0-9]{1,32}$ && "$entry" != NativeGh184 ]]
+stock_args=()
+if [[ "$stock" == - ]]; then
+    # Installation supplies the firmware and binds the public boot image to the root partition.
+    [[ "$entry" == NativeArmadaLocal && "$uuid" == - ]]
+else
+    stock=$(realpath -e -- "$stock")
+    test -s "$stock/armada-root-partuuid"
+    [[ "$uuid" =~ ^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$ ]]
+    stock_args=(--stock "$stock")
+fi
 external_radio=0
 case "$entry" in
     NativeArmadaRadio|NativeArmadaLocal) external_radio=1 ;;
@@ -54,14 +62,16 @@ git -C "$src" -c core.autocrlf=false -c core.filemode=true add -f -- .
 test "$(git -C "$src" write-tree)" = "${pin[0]}"
 printf 'Verified the pinned Linux source tree\n'
 
-for name in ornbcscal10.b11 ornbcscal10.bin ornbtfw10.tlv ornnv10.bin; do
-    install -m 0644 "$stock/qca/$name" "$firmware/qca/"
-done
-install -m 0644 "$stock/qcom/opd2515/qupv3fw.elf" "$firmware/qcom/opd2515/"
-(
-    cd "$local_inputs"
-    sha256sum firmware/qca/* firmware/qcom/opd2515/qupv3fw.elf > SHA256SUMS
-)
+if [[ "$stock" != - ]]; then
+    for name in ornbcscal10.b11 ornbcscal10.bin ornbtfw10.tlv ornnv10.bin; do
+        install -m 0644 "$stock/qca/$name" "$firmware/qca/"
+    done
+    install -m 0644 "$stock/qcom/opd2515/qupv3fw.elf" "$firmware/qcom/opd2515/"
+    (
+        cd "$local_inputs"
+        sha256sum firmware/qca/* firmware/qcom/opd2515/qupv3fw.elf > SHA256SUMS
+    )
+fi
 
 dtc -q -I dts -O dtb -o "$out/$dtb" "$src/tools/opd2515/verified-board.dts"
 cp "$src/arch/arm64/configs/opd2515_defconfig" "$out/.config"
@@ -107,7 +117,7 @@ case "$entry" in
     NativeArmadaLocal) binding=(--efi-root-config --external-firmware --external-speaker-calibration) ;;
 esac
 python3 "$here/build-initramfs.py" --modules "$modules/lib/modules/${pin[1]}/kernel" \
-    --overrides "$overrides" --runtime "$runtime" --stock "$stock" "${binding[@]}" --output "$ramdisk"
+    --overrides "$overrides" --runtime "$runtime" "${stock_args[@]}" "${binding[@]}" --output "$ramdisk"
 "${config[@]}" --set-str INITRAMFS_SOURCE "$ramdisk"
 "${make_out[@]}" olddefconfig
 "${make_out[@]}" -o "$dtb" -j"$jobs" Image
@@ -122,6 +132,8 @@ install -m 0600 "$template" "$package/NativeMulti.dtb"
 files=("$entry.efi" "$entry.img" NativeMulti.dtb kernel-modules.tar.xz)
 if [[ "$external_radio" == 1 ]]; then
     files+=(NativeRadio.dtb)
+fi
+if [[ "$external_radio" == 1 && "$stock" != - ]]; then
     for src_file in "$firmware/qcom/opd2515/qupv3fw.elf" "$firmware/qca/"*; do
         name="Radio-${src_file##*/}"
         install -m 0600 "$src_file" "$package/$name"
@@ -132,7 +144,7 @@ if [[ "$entry" == NativeArmadaLocal ]]; then
     printf '%s\n' 1 > "$package/speaker-calibration-runtime"
     files+=(speaker-calibration-runtime)
 fi
-if [[ "$entry" == NativeArmadaCfg || "$entry" == NativeArmadaFw || "$external_radio" == 1 ]]; then
+if [[ "$stock" != - && ( "$entry" == NativeArmadaCfg || "$entry" == NativeArmadaFw || "$external_radio" == 1 ) ]]; then
     install -m 0600 "$stock/armada-root-partuuid" "$package/"
     files+=(armada-root-partuuid)
 fi

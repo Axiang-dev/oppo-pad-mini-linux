@@ -8,7 +8,29 @@
 support assets, and six checksum, version and build files.
 [Actions run 50667014877](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
 verified all 15 digests. The Windows installer uses the [pinned assets](../armada/opd2515-release-assets.json)
-from the Agent preview. The split-image installation has host test coverage only.
+from the Agent preview. The public split image passed a 32 GiB readback and EFI
+verification on one OPD2515 with an existing GBL/BDS dual-boot layout. The
+tablet's dedicated ESP started with an empty `EFI` directory. See the
+[installation record](experiments.md#armadaos-installer-build-verification).
+
+On the installed Preview 1 image, the owner reported a working desktop,
+touch and Wi-Fi. Bluetooth and USB hub keyboard and mouse input failed in
+that test. A direct PC cable did enumerate COM20, and the same hub
+and input devices worked when the owner returned to ColorOS. The
+working peripheral results below include earlier builds.
+The separate `NativeArmadaFix.efi` test boot recovered a hub that was
+already connected at startup and played audio through the internal speakers.
+The [USB kernel fix](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/30fc5c7eaa16e29d24a9793c067c177f6d72bb9e)
+is on the companion repository's main branch. Preview 1 still uses the
+original build. On the separate test installation, the corrected
+Bluetooth address helper restored controller power, and the owner paired
+a gamepad and used its buttons. With the built-in UART driver, the
+address service still timed out on reboot. The separate
+`NativeArmadaBt.efi` candidate loads the UART driver after ArmadaOS can
+read the installed firmware. It powered the adapter on at startup, and
+the owner confirmed the Bluetooth mouse was usable immediately after
+startup without manually toggling Bluetooth. An intermittent display issue on wake is
+recorded in the [experiment log](experiments.md) and remains open.
 
 ## Physical tablet results
 
