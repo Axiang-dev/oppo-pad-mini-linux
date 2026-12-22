@@ -35,7 +35,9 @@ lib="$scratch/sysroot/usr/lib/aarch64-linux-gnu"
 export YAML_CFLAGS="-I$include"
 export YAML_LIBS="-L$lib -lyaml"
 export BSD_CFLAGS="-isystem $include/bsd -DLIBBSD_OVERLAY"
-export BSD_LIBS="-L$lib -lbsd -lmd"
+# The libbsd development linker script names an absolute system library path.
+# Link the shared libraries extracted into this build's sysroot.
+export BSD_LIBS="-L$lib -l:libbsd.so.0 -l:libmd.so.0"
 
 cd "$scratch/source"
 autoreconf -fi
