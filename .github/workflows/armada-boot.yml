@@ -21,6 +21,21 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Read the pinned kernel commit
+        id: kernel
+        run: |
+          commit=$(python3 -c 'import json; print(json.load(open("armada/opd2515-build.lock.json"))["kernel"]["commit"])')
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the pinned kernel
+        uses: actions/checkout@v4
+        with:
+          repository: Axiang-dev/oppo-pad-mini-linux-kernel
+          ref: ${{ steps.kernel.outputs.commit }}
+          path: kernel-source
+          persist-credentials: false
+
       - name: Install kernel and early boot build tools
         run: |
           sudo apt-get update
@@ -58,7 +73,7 @@ jobs:
           fi
           session=$(sudo mktemp -d "$base/opd2515-boot.XXXXXXXX")
           sudo env OPD2515_FASTRPC_APT_CONFIG="$OPD2515_FASTRPC_APT_CONFIG" \
-            bash armada/build-opd2515-ci-boot.sh "$session/assets"
+            bash armada/build-opd2515-ci-boot.sh "$GITHUB_WORKSPACE/kernel-source" "$session/assets"
           sudo mv -T "$session/assets" "$RUNNER_TEMP/opd2515-boot-assets"
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/opd2515-boot-assets"
 

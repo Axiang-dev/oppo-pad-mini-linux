@@ -3,32 +3,23 @@
 set -euo pipefail
 umask 077
 
-if [[ $# != 1 ]]; then
-    printf 'Usage: %s NEW_BOOT_ASSETS_DIRECTORY\n' "$0" >&2
+if [[ $# != 2 ]]; then
+    printf 'Usage: %s PINNED_KERNEL_CHECKOUT NEW_BOOT_ASSETS_DIRECTORY\n' "$0" >&2
     exit 2
 fi
 
 here=$(cd -- "$(dirname -- "$0")" && pwd)
-output=$(realpath -m -- "$1")
+kernel_source=$(realpath -e -- "$1")
+output=$(realpath -m -- "$2")
 test "$(id -u)" -eq 0
 [[ ! -e "$output" && ! -L "$output" ]]
 scratch=$(mktemp -d -- "$(dirname -- "$output")/.opd2515-boot.XXXXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
 lock="$here/opd2515-build.lock.json"
-read -r repository commit release < <(python3 - "$lock" <<'PY'
-import json
-import sys
-
-with open(sys.argv[1], encoding="utf-8") as stream:
-    kernel = json.load(stream)["kernel"]
-print(kernel["repository"].removesuffix(".git"), kernel["commit"], kernel["release"])
-PY
-)
+release=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["kernel"]["release"])' "$lock")
 seed="$scratch/seed"
 python3 "$here/../scripts/fetch-opd2515-release-assets.py" "$seed" \
     --asset NativeMulti.dtb --asset opd2515-system-addon.tar.xz
-curl --fail --silent --show-error --location --retry 3 --connect-timeout 15 \
-    --output "$scratch/kernel-source.tar.gz" "$repository/archive/$commit.tar.gz"
 python3 "$here/early-boot/efi/fetch-edk2-headers.py" "$scratch/edk2"
 
 bash "$here/fetch-opd2515-oci.sh" "$scratch/oci"
@@ -38,7 +29,7 @@ bash "$here/early-boot/build-runtime.sh" "$scratch/armada/bundle/rootfs" "$scrat
 rm -rf -- "$scratch/armada"
 
 boot="$scratch/boot"
-bash "$here/early-boot/build-locked-kernel.sh" "$scratch/kernel-source.tar.gz" - \
+bash "$here/early-boot/build-locked-kernel.sh" "$kernel_source" - \
     "$scratch/runtime" "$scratch/edk2" "$seed/NativeMulti.dtb" - "$boot" NativeArmadaLocal
 ramdisk="$boot/inputs/rebuilt-autonomous.cpio"
 cpio -it --quiet -F "$ramdisk" > "$scratch/cpio-files"

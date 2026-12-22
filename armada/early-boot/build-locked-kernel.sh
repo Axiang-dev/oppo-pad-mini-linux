@@ -4,11 +4,11 @@ set -euo pipefail
 umask 077
 
 if [[ $# != 7 && $# != 8 ]]; then
-    printf 'Usage: %s KERNEL_ARCHIVE STOCK_INPUTS RUNTIME EDK2_INCLUDE NATIVE_MULTI_DTB ROOT_UUID NEW_BOOT [EFI_ENTRY]\n' "$0" >&2
+    printf 'Usage: %s KERNEL_SOURCE_OR_ARCHIVE STOCK_INPUTS RUNTIME EDK2_INCLUDE NATIVE_MULTI_DTB ROOT_UUID NEW_BOOT [EFI_ENTRY]\n' "$0" >&2
     exit 2
 fi
 
-archive=$(realpath -e -- "$1")
+kernel_source=$(realpath -e -- "$1")
 stock=$2
 runtime=$(realpath -e -- "$3")
 edk2=$(realpath -e -- "$4")
@@ -37,7 +37,7 @@ case "$entry" in
 esac
 template_hash=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["boot"]["native_multi_dtb_sha256"])' "$here/../opd2515-build.lock.json")
 printf '%s  %s\n' "$template_hash" "$template" | sha256sum -c -
-mapfile -t pin < <(python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["kernel"]; print(k["tree"], k["release"], k["build"], sep="\n")' "$here/../opd2515-build.lock.json")
+mapfile -t pin < <(python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["kernel"]; print(k["tree"], k["release"], k["build"], k["commit"], sep="\n")' "$here/../opd2515-build.lock.json")
 jobs=${JOBS:-$(nproc)}
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-} KBUILD_BUILD_VERSION=${pin[2]}
 export KCONFIG_NOTIMESTAMP=1
@@ -55,7 +55,14 @@ firmware="$local_inputs/firmware"
 mkdir -p -- "$src" "$out/$(dirname "$dtb")" "$firmware/qca" "$firmware/qcom/opd2515" \
     "$ext" "$overrides" "$boot/inputs" "$modules"
 
-tar -xzf "$archive" --strip-components=1 --no-same-owner --no-same-permissions -C "$src"
+if [[ -d "$kernel_source" ]]; then
+    checkout=(git -c "safe.directory=$kernel_source" -C "$kernel_source")
+    test "$("${checkout[@]}" rev-parse HEAD)" = "${pin[3]}"
+    test "$("${checkout[@]}" rev-parse 'HEAD^{tree}')" = "${pin[0]}"
+    "${checkout[@]}" archive HEAD | tar -x --no-same-owner --no-same-permissions -C "$src"
+else
+    tar -xzf "$kernel_source" --strip-components=1 --no-same-owner --no-same-permissions -C "$src"
+fi
 test ! -e "$src/.git"
 git -C "$src" init -q --object-format=sha1
 git -C "$src" -c core.autocrlf=false -c core.filemode=true add -f -- .
