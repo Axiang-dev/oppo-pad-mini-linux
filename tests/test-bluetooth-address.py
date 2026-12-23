@@ -25,10 +25,11 @@ class ControllerChannel:
     def settimeout(self, timeout):
         assert timeout > 0
 
-    def sendall(self, request):
+    def send(self, request):
         expected, events = self.exchanges.popleft()
         assert request == expected
         self.events.extend(events)
+        return 0 if events[0][:2] == pack("<H", helper.CMD_STATUS) else len(request)
 
     def recv(self, size):
         return self.events.popleft()

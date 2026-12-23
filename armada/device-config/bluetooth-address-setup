@@ -26,7 +26,11 @@ def exchange(channel, command, index, limit, payload=b""):
     if remaining <= 0:
         raise TimeoutError("Bluetooth management request timed out")
     channel.settimeout(remaining)
-    channel.sendall(HEADER.pack(command, index, len(payload)) + payload)
+    request = HEADER.pack(command, index, len(payload)) + payload
+    # hci_sock can return zero after queuing CMD_STATUS for a rejected
+    # request. Send each management packet once and read that status.
+    if channel.send(request) not in (0, len(request)):
+        raise ValueError("Incomplete Bluetooth management request")
     while True:
         remaining = limit - monotonic()
         if remaining <= 0:
