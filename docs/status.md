@@ -2,13 +2,12 @@
 
 [Install](installation.md) · [Hardware test record](armada-deployment-checklist.zh-CN.md) · [Build inputs](../armada/opd2515-build.lock.json)
 
-## Download availability
+## Preview 1 installation history
 
 [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) includes four compressed rootfs parts, five boot and
 support assets, and six checksum, version and build files.
 [Actions run 50667014877](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
-verified all 15 digests. The Windows installer uses the [pinned assets](../armada/opd2515-release-assets.json)
-from the Agent preview. The public split image passed a 32 GiB readback and EFI
+verified all 15 digests. Preview 1 used boot assets from the Agent preview. The public split image passed a 32 GiB readback and EFI
 verification on one OPD2515 with an existing GBL/BDS dual-boot layout. The
 tablet's dedicated ESP started with an empty `EFI` directory. See the
 [installation record](experiments.md#armadaos-installer-build-verification).
@@ -32,6 +31,18 @@ the owner confirmed the Bluetooth mouse was usable immediately after
 startup without manually toggling Bluetooth. An intermittent display issue on wake is
 recorded in the [experiment log](experiments.md) and remains open.
 
+## Preview 2 installation
+
+[Rootfs Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) pairs the four image parts with the matching boot files.
+The cloud-built image with USB, Bluetooth and speaker startup fixes
+passed written-image readback and EFI verification on the OPD2515.
+The installer populated the firmware, Bluetooth address and speaker
+calibration collected from that tablet. On this installation, the owner
+confirmed touch input, internal speaker playback and Bluetooth mouse
+input. USB keyboard and mouse input worked and resumed after reconnecting
+the hub. See the
+[installation record](experiments.md#armadaos-installer-build-verification).
+
 ## Physical tablet results
 
 | Area | Evidence |
@@ -50,4 +61,4 @@ for individual configurations and the [roadmap](roadmap.md) for open work.
 
 The [display investigation](display.md) and [diagnostic kernel](building.md)
 document an earlier RAM-only build through EXP-057. Its black-screen findings apply
-to that build. ArmadaOS uses the [companion kernel](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/970684e50fa7b50a3f801163c8a18fb595e85c54).
+to that build. Preview 2 uses [kernel a47efd7](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/a47efd786f2fca32eeb7771b43ba9ebce229bb90).

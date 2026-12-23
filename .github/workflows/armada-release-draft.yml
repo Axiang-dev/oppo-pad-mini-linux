@@ -8,8 +8,14 @@ on:
         required: true
         type: string
 
+      rootfs_run:
+        description: Successful rootfs Actions run to reuse
+        required: false
+        type: string
+
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: opd2515-armada-release
@@ -17,12 +23,15 @@ concurrency:
 
 jobs:
   prepare-draft:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.ref == 'refs/heads/ci/armada-rootfs-refresh' && inputs.rootfs_run != '')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.release_tag }}
+      ROOTFS_RUN: ${{ inputs.rootfs_run }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,11 +47,12 @@ jobs:
           fi
 
       - name: Install image tools
+        if: inputs.rootfs_run == ''
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends e2fsprogs pigz skopeo umoci xz-utils
 
-      - name: Build and attach the matching files to a draft
+      - name: Verify and attach the matching files to a draft
         run: |
           base="$RUNNER_TEMP"
           if [[ -d /mnt ]] && [[ $(df -B1 --output=avail /mnt | tail -1) -gt $(df -B1 --output=avail "$base" | tail -1) ]]; then
@@ -50,9 +60,34 @@ jobs:
           fi
           session=$(sudo mktemp -d "$base/opd2515-release.XXXXXXXX")
           sudo chown "$(id -u):$(id -g)" "$session"
-          sudo env GITHUB_SHA="$GITHUB_SHA" bash armada/build-opd2515-ci-rootfs.sh "$session/rootfs"
-          sudo chown -R "$(id -u):$(id -g)" "$session/rootfs"
-          python3 scripts/fetch-opd2515-release-assets.py "$session/boot"
+          if [[ -n "$ROOTFS_RUN" ]]; then
+            [[ "$ROOTFS_RUN" =~ ^[0-9]+$ ]]
+            boot_run=$(python3 - "$RELEASE_TAG" <<'PY'
+          import json, sys
+          with open("armada/opd2515-release-assets.json", encoding="utf-8") as stream:
+              assets = json.load(stream)
+          if assets["tag"] != sys.argv[1]:
+              sys.exit("The release tag does not match the installer asset lock.")
+          print(assets["actions_run"])
+          PY
+            )
+            [[ "$boot_run" =~ ^[0-9]+$ ]]
+            test "$(gh run view "$ROOTFS_RUN" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" = success
+            test "$(gh run view "$boot_run" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" = success
+            gh run download "$ROOTFS_RUN" --repo "$GITHUB_REPOSITORY" \
+              --name opd2515-rootfs-candidate --dir "$session/rootfs"
+            gh run download "$boot_run" --repo "$GITHUB_REPOSITORY" \
+              --name opd2515-boot-assets --dir "$session/boot"
+            for manifest in opd2515-build.lock.json opd2515-release-assets.json; do
+              cmp "armada/$manifest" "$session/rootfs/$manifest"
+            done
+            cmp armada/opd2515-build.lock.json "$session/boot/opd2515-build.lock.json"
+            python3 scripts/fetch-opd2515-release-assets.py "$session/boot" --verify-only
+          else
+            sudo env GITHUB_SHA="$GITHUB_SHA" bash armada/build-opd2515-ci-rootfs.sh "$session/rootfs"
+            sudo chown -R "$(id -u):$(id -g)" "$session/rootfs"
+            python3 scripts/fetch-opd2515-release-assets.py "$session/boot"
+          fi
           image="$session/rootfs"
           parts=("$image"/armada-root.ext4.gz.part-*)
           (cd "$image"; sha256sum --strict -c SHA256SUMS)
@@ -73,8 +108,6 @@ jobs:
           3. 请先备份。输入 `INSTALL` 将覆盖 `armada-root` 并部署 EFI 文件。分区不符时请停止。
              安装完成后从 BDS 选择 `EFI/Armada/NativeArmadaLocal.efi`。
 
-          此前的本机安装版本已通过真机测试。本次云构建分卷尚未单独刷机。
-
           Download all rootfs parts and the checksum and lock files into one folder.
           Launch Install-Armada.cmd on Windows and select that folder. The installer
           verifies and joins the parts, collects firmware and the Bluetooth address
@@ -85,6 +118,19 @@ jobs:
           guides in the repository before proceeding.
 
           NOTES
+            if [[ "$RELEASE_TAG" == opd2515-rootfs-preview2 && "$ROOTFS_RUN" == 51276990800 ]]; then
+              cat <<'VALIDATION'
+
+          ### Preview 2 真机结果
+
+          - 使用本次云端分卷完成安装，32 GiB 根分区读回校验通过。
+          - 触控、内置扬声器和蓝牙鼠标正常。
+          - USB 集线器的键鼠可用，拔插后能恢复。
+          - 睡眠唤醒的偶发花屏仍在排查。
+          - 已安装旧版时若提示 EFI 文件冲突，请保留恢复文件，按安装指南处理。
+
+          VALIDATION
+            fi
             cat "$image/BUILD-SUMMARY.md"
           } > "$session/NOTES.md"
           gh release create "$RELEASE_TAG" "${parts[@]}" \

@@ -14,15 +14,15 @@
 | 给游戏留更多空间 | [自选系统容量](docs/storage.zh-CN.md)。初始文件系统为 32 GiB，可在已有根分区内扩展。 |
 | 日常只进 ArmadaOS | [启动方式](docs/first-install.zh-CN.md#3-选择安装路线)。保留 ColorOS 作为恢复入口。当前安装器不提供移除 ColorOS 的单系统安装。 |
 
-### 下载 ArmadaOS Rootfs Preview 1
+### 下载 ArmadaOS Rootfs Preview 2
 
-[下载系统分卷](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) · [下载 Windows 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview1.zip) · [中文安装指南与 9 个文件直链](docs/opd2515-user-install.zh-CN.md)
+[下载系统分卷](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [下载 Windows 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip) · [中文安装指南与 9 个文件直链](docs/opd2515-user-install.zh-CN.md)
 
 1. 把四卷镜像（共约 6.71 GiB）、三个校验文件和两个版本清单放在同一目录。安装工具单独解压。
 2. 进入 ColorOS 并连接电脑，在解压后的工具目录双击 `Install-Armada.cmd`，选择分卷目录。工具会合并并校验镜像、下载配套启动文件、提取本机固件和蓝牙地址。
 3. 确认可以覆盖原 Armada 数据后，输入 `INSTALL`。安装完成后重启，在 BDS 选择 `EFI/Armada/NativeArmadaLocal.efi`。
 
-本版保留 Steam。实测 ColorOS 为 `16.0.10.500`，其他版本按实际文件和布局检查。[云端构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)已核对 15 个附件的摘要。
+本版保留 Steam。实测 ColorOS 为 `16.0.10.500`，其他版本按实际文件和布局检查。[云端构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/51276990800)的 32 GiB 根镜像已通过真机完整读回。
 
 ### 让 AI Agent 帮你安装
 
@@ -43,7 +43,7 @@
 | 充电与睡眠 | 基础 USB 充电、部分睡眠及唤醒已实测。SUPERVOOC、长时间休眠和更多游戏的兼容性仍在验证。 |
 | Steam | 早期桌面版已在真机运行《WRC 9》和《欧洲卡车模拟 2》。云端候选的 Vulkan 与游戏兼容性还需复测。 |
 
-表中包含此前安装版本的真机结果。公开分卷已真机安装并进入桌面，触控和 Wi-Fi 可用。本轮蓝牙不可用，USB 集线器上的键鼠无响应。[实装记录](docs/experiments.md#armadaos-installer-build-verification)
+Preview 2 云端分卷已通过全新安装实测。触控、内置扬声器和蓝牙鼠标正常，USB 集线器上的键鼠拔插后仍可用。表中也包含此前安装版本的实测结果。[实装记录](docs/experiments.md#armadaos-installer-build-verification)
 
 ## 构建与恢复
 

@@ -19,14 +19,14 @@ EFI 分区创建 `EFI/Armada` 目录。恢复旧系统还需要配套的根分�
 
 ## 2. 准备发布版启动文件和系统盘
 
-[下载 Windows 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview1.zip)并解压。再把 [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) 的以下 **9 个文件** 下载到同一个新目录，保留原文件名。分卷共约 6.71 GiB，另留约 8 GiB 供合并和本机文件使用。
+[下载 Windows 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip)并解压。再把 [Rootfs Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) 的以下 **9 个文件** 下载到同一个新目录，保留原文件名。分卷共约 6.71 GiB，另留约 8 GiB 供合并和本机文件使用。
 
 | 文件 | 下载链接 |
 | --- | --- |
-| 系统镜像前两卷 | [armada-root.ext4.gz.part-00](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.part-00) · [armada-root.ext4.gz.part-01](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.part-01) |
-| 系统镜像后两卷 | [armada-root.ext4.gz.part-02](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.part-02) · [armada-root.ext4.gz.part-03](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.part-03) |
-| 校验文件 | [SHA256SUMS](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/SHA256SUMS) · [armada-root.ext4.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.sha256) · [armada-root.ext4.gz.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/armada-root.ext4.gz.sha256) |
-| 版本清单 | [opd2515-build.lock.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/opd2515-build.lock.json) · [opd2515-release-assets.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview1/opd2515-release-assets.json) |
+| 系统镜像前两卷 | [armada-root.ext4.gz.part-00](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-00) · [armada-root.ext4.gz.part-01](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-01) |
+| 系统镜像后两卷 | [armada-root.ext4.gz.part-02](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-02) · [armada-root.ext4.gz.part-03](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-03) |
+| 校验文件 | [SHA256SUMS](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/SHA256SUMS) · [armada-root.ext4.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.sha256) · [armada-root.ext4.gz.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.sha256) |
+| 版本清单 | [opd2515-build.lock.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/opd2515-build.lock.json) · [opd2515-release-assets.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/opd2515-release-assets.json) |
 
 不要手动解压分卷。保持电脑联网，工具会自动下载五个配套的启动和适配附件。已由 Agent 完成安装的用户请跳过手动写入步骤。
 
@@ -38,6 +38,8 @@ EFI 分区创建 `EFI/Armada` 目录。恢复旧系统还需要配套的根分�
 
 打开仓库，双击 `Install-Armada.cmd`，按提示选择下载的分卷目录或已准备的本机安装包目录。
 工具会检查包和目标设备是否匹配。
+
+已有旧版时，同名 EFI 文件或 `ArmadaRoot.cfg` 可能与新版冲突，安装器会在写入前停下。请保留旧系统备份和 ColorOS 恢复入口，再按维护者提供的方案处理冲突文件。
 
 检查通过后，窗口会提示输入 `INSTALL`。确认可以覆盖本机 Armada 根分区时才输入。
 随后安装器会校验、写入根镜像并完整读回。分卷流程还会写入并核对本机固件，再部署配套 EFI。
@@ -77,7 +79,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-opd251
 
 待出现 `ARMADA_ROOT_INSTALL_VERIFIED` 和 `ARMADA_ESP_INSTALL_VERIFIED` 后，正常重启。
 在 BDS 选择安装器最后一行提示的 EFI 文件。进桌面后检查触控、Wi-Fi、
-扬声器，以及系统监视器中的 8 GiB 交换空间。
+扬声器、蓝牙和 USB 外设，以及系统监视器中的 8 GiB 交换空间。
 
 如果新入口无法启动，先从 BDS 回 ColorOS。原 EFI 回退入口仍可选择。要恢复以前的
 Armada 系统和数据，还需要刷回当时与它配套的根镜像或个人备份。

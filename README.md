@@ -14,9 +14,9 @@ Back up your Armada data before installation. The installer overwrites the Armad
 - [Choose a filesystem size](docs/storage.zh-CN.md) within the existing Armada partition. The initial image is 32 GiB.
 - Use BDS to start ArmadaOS daily. Keep ColorOS for firmware collection and recovery. Linux-only installation is unsupported.
 
-### Download ArmadaOS Rootfs Preview 1
+### Download ArmadaOS Rootfs Preview 2
 
-[System image](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) · [Windows installer](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview1.zip) · [Nine direct download links](docs/opd2515-user-install.zh-CN.md)
+[System image](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [Windows installer](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip) · [Nine direct download links](docs/opd2515-user-install.zh-CN.md)
 
 Place the four parts (about 6.71 GiB), three checksum files and two manifests in one folder.
 Extract the Windows installer separately. Start ColorOS, connect the tablet and open
@@ -25,8 +25,8 @@ collects the tablet's firmware, speaker calibration and Bluetooth address. Revie
 plan before typing `INSTALL`. Then boot `EFI/Armada/NativeArmadaLocal.efi` in BDS.
 
 Steam is included. ColorOS `16.0.10.500` was tested. Other versions depend on the files
-and layout detected. [Actions](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/50667014877)
-verified all 15 asset digests.
+and layout detected. The [cloud-built rootfs](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/51276990800)
+passed a full 32 GiB device readback.
 
 ### Install with an AI agent
 
@@ -47,7 +47,7 @@ Open the repository in Codex, Claude Code or Cursor and send this prompt.
 | Charging and sleep | Basic USB charging and selected suspend and wake scenarios worked. SUPERVOOC, longer battery sleep, and wider game compatibility remain open. |
 | Steam | WRC 9 and Euro Truck Simulator 2 ran on an earlier desktop build. Vulkan and gaming on the cloud-built candidate need retesting. |
 
-The table includes results from earlier builds. The publicly downloadable image reached the desktop with working touch and Wi-Fi. Bluetooth and USB hub input failed during that installation test. [Device validation checklist](docs/armada-deployment-checklist.zh-CN.md)
+Preview 2 passed a fresh installation with working touch, internal speakers, a Bluetooth mouse, and USB hub keyboard and mouse input after reconnecting the hub. The table also includes results from earlier builds. [Device validation checklist](docs/armada-deployment-checklist.zh-CN.md)
 
 ## Build and recovery
 

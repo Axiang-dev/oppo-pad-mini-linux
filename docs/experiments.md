@@ -22,6 +22,20 @@ See [evidence.md](evidence.md) for the current classification.
 
 ## ArmadaOS installer build verification
 
+- Rootfs Preview 2 candidate combined the [cloud boot assets](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/51073441952)
+  and [cloud rootfs](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/51276990800)
+  built with kernel commit `a47efd7`. The installed 32 GiB ext4 image
+  matched SHA-256 `df646774459da00f4e267c356fa3f457dd46c8148b6fb83a1d771f7d82ee6c28`
+  during readback. Both filesystem checks and the locally collected
+  firmware overlay checks passed. The owner approved removing three
+  conflicting EFI files after saving copies on the host. The installer
+  verified all matching EFI files after remounting. Device boot and
+  peripheral checks are separate from these installation checks.
+- Preview 2 device boot: on the freshly installed candidate, the owner
+  confirmed touch input, internal speaker playback and Bluetooth mouse
+  input. The USB keyboard and mouse worked and resumed after unplugging
+  and reconnecting the hub.
+
 - Device install test: Rootfs Preview 1 used the four publicly downloaded
   parts and the Windows installer from release tag `opd2515-rootfs-preview1`.
   The installer verified the five pinned boot and support assets from a local
