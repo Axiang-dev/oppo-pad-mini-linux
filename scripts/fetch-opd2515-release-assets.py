@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 
 
 ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_MANIFEST = ROOT / "armada/opd2515-release-assets.json"
 DOWNLOAD = "https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download"
 
 
@@ -24,8 +25,8 @@ def matches(path, expected):
         return hashlib.file_digest(stream, "sha256").hexdigest() == expected
 
 
-def fetch(directory, verify_only, assets=None):
-    lock = json.loads((ROOT / "armada/opd2515-release-assets.json").read_bytes())
+def fetch(directory, verify_only, assets=None, manifest=DEFAULT_MANIFEST):
+    lock = json.loads(manifest.read_bytes())
     tag = lock["tag"]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", tag):
         raise ValueError("Invalid release tag")
@@ -65,10 +66,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("--verify-only", action="store_true")
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     parser.add_argument("--asset", action="append", help="Select a named locked asset; repeat to select more")
     args = parser.parse_args()
     try:
-        fetch(args.directory, args.verify_only, args.asset)
+        fetch(args.directory, args.verify_only, args.asset, args.manifest)
     except (OSError, HTTPException, ValueError, KeyError) as error:
         parser.exit(1, f"{error}\n")
 

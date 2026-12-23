@@ -2,7 +2,7 @@ name: Build OPD2515 ArmadaOS rootfs
 
 on:
   push:
-    branches: [ci/armada-rootfs-verify]
+    branches: [ci/armada-rootfs-verify, ci/armada-rootfs-refresh]
     paths:
       - '.github/workflows/armada-rootfs.yml'
       - 'armada/**'
@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: opd2515-armada-rootfs-${{ github.ref }}
@@ -28,18 +29,40 @@ jobs:
       - name: Install image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends e2fsprogs pigz skopeo umoci xz-utils shellcheck
+          sudo apt-get install -y --no-install-recommends e2fsprogs kmod pigz skopeo umoci xz-utils shellcheck
           bash -n armada/build-opd2515-ci-rootfs.sh
           bash -n armada/stage-opd2515-prebuilt-rootfs.sh
           shellcheck armada/build-opd2515-ci-rootfs.sh armada/stage-opd2515-prebuilt-rootfs.sh
 
+      - name: Download the pinned boot artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id=$(python3 -c 'import json; print(json.load(open("armada/opd2515-release-assets.json"))["actions_run"])')
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" \
+            --name opd2515-boot-assets --dir "$RUNNER_TEMP/opd2515-boot-assets"
+
       - name: Build and verify the generic rootfs
+        id: rootfs
         run: |
           base="$RUNNER_TEMP"
           if [[ -d /mnt ]] && [[ $(df -B1 --output=avail /mnt | tail -1) -gt $(df -B1 --output=avail "$base" | tail -1) ]]; then
             base=/mnt
           fi
           session=$(sudo mktemp -d "$base/opd2515-armada-ci.XXXXXXXX")
-          sudo env GITHUB_SHA="$GITHUB_SHA" bash armada/build-opd2515-ci-rootfs.sh "$session/rootfs"
+          sudo env GITHUB_SHA="$GITHUB_SHA" bash armada/build-opd2515-ci-rootfs.sh "$session/rootfs" "$RUNNER_TEMP/opd2515-boot-assets"
           sudo cat "$session/rootfs/BUILD-SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
           sudo cat "$session/rootfs/BUILD-SUMMARY.md"
+
+          sudo chmod 0755 "$session"
+          sudo chown -R "$(id -u):$(id -g)" "$session/rootfs"
+          echo "directory=$session/rootfs" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opd2515-rootfs-candidate
+          path: ${{ steps.rootfs.outputs.directory }}/
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error

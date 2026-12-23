@@ -3,8 +3,8 @@
 set -euo pipefail
 umask 077
 
-if [[ $# != 1 ]]; then
-    printf 'Usage: %s NEW_OUTPUT_DIRECTORY\n' "$0" >&2
+if [[ $# != 1 && $# != 2 ]]; then
+    printf 'Usage: %s NEW_OUTPUT_DIRECTORY [VERIFIED_BOOT_ARTIFACT]\n' "$0" >&2
     exit 2
 fi
 
@@ -17,12 +17,19 @@ trap 'rm -rf -- "$scratch"' EXIT
 printf 'Workspace filesystem\n'
 df -h "$scratch"
 
-python3 "$repo/scripts/fetch-opd2515-release-assets.py" "$scratch/assets"
+if [[ $# == 2 ]]; then
+    assets=$(realpath -e -- "$2")
+    cmp "$assets/opd2515-build.lock.json" "$repo/armada/opd2515-build.lock.json"
+    python3 "$repo/scripts/fetch-opd2515-release-assets.py" "$assets" --verify-only
+else
+    assets="$scratch/assets"
+    python3 "$repo/scripts/fetch-opd2515-release-assets.py" "$assets"
+fi
 time bash "$repo/armada/fetch-opd2515-oci.sh" "$scratch/oci"
 time python3 "$repo/armada/unpack-rootfs.py" "$scratch/oci" "$scratch/oci/config.json" "$scratch/armada"
 rm -rf -- "$scratch/oci"
 root="$scratch/armada/bundle/rootfs"
-time bash "$repo/armada/stage-opd2515-prebuilt-rootfs.sh" "$root" "$scratch/assets" "$scratch/rpms"
+time bash "$repo/armada/stage-opd2515-prebuilt-rootfs.sh" "$root" "$assets" "$scratch/rpms"
 
 for path in \
     etc/opd2515/bluetooth-address \
@@ -48,6 +55,13 @@ for path in \
         exit 1
     fi
 done
+
+# Confirm the installed module files exist and the Bluetooth service can resolve them.
+for module in hci_uart btqca btbcm ucsi_glink; do
+    modinfo -b "$root" -k "$release" -F vermagic "$module" | grep -F "$release "
+done
+cmp "$repo/armada/device-config/opd2515-bluetooth-address.service" \
+    "$root/etc/systemd/system/opd2515-bluetooth-address.service"
 
 stage="$scratch/output"
 mkdir -m 0700 -- "$stage"

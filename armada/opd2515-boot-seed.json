@@ -1,0 +1,10 @@
+{
+  "tag": "opd2515-agent-preview1",
+  "files": {
+    "NativeArmadaLocal.efi": "41e70c11d2ea5bdcd90e022dd5423e890a43804fc43fe34b914d32e8501b9894",
+    "NativeArmadaLocal.img": "6cd92c7973606ac02bb67c0c0b85bad8e1512ce31ac0864382cdba40f97128c8",
+    "NativeMulti.dtb": "3cf1c3c07b663f66a08e5596bbc9c82224fa55bca9e0b051cb70507d4090b037",
+    "NativeRadio.dtb": "ff9bd9c76ed3e63fb4957e2641d4c5425027bc5da4113742f3c3e6bf3d61dc7f",
+    "opd2515-system-addon.tar.xz": "572ce0eb4a79be4ca64ef2fcff7ec7be1cb494197630d50e4f8304f85da4617b"
+  }
+}

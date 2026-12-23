@@ -19,7 +19,7 @@ lock="$here/opd2515-build.lock.json"
 release=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["kernel"]["release"])' "$lock")
 seed="$scratch/seed"
 python3 "$here/../scripts/fetch-opd2515-release-assets.py" "$seed" \
-    --asset NativeMulti.dtb --asset opd2515-system-addon.tar.xz
+    --manifest "$here/opd2515-boot-seed.json" --asset NativeMulti.dtb --asset opd2515-system-addon.tar.xz
 python3 "$here/early-boot/efi/fetch-edk2-headers.py" "$scratch/edk2"
 
 bash "$here/fetch-opd2515-oci.sh" "$scratch/oci"
