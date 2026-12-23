@@ -18,7 +18,6 @@ old_panic=
 lower_mounted=0
 root_mounted=0
 mesa_mounted=0
-speaker_usr_mounted=0
 mesa_target=$root/usr/lib64/libgallium-26.2.6.so
 
 fail() {
@@ -30,7 +29,6 @@ fail() {
         $bb mount --move "$root/$tree" "/$tree" || echo "restore failed: /$tree" >&2
     done
     [ "$mesa_mounted" -eq 0 ] || $bb umount "$mesa_target"
-    [ "$speaker_usr_mounted" -eq 0 ] || $bb umount "$root/usr"
     [ "$root_mounted" -eq 0 ] || $bb umount "$root" 2>/dev/null || :
     [ "$lower_mounted" -eq 0 ] || $bb umount "$lower" 2>/dev/null || :
     if [ -n "$old_panic" ]; then
@@ -111,15 +109,28 @@ else
         fail 'mount RAM overlay'
 fi
 root_mounted=1
-if [ "$mode" = --persist-desktop ]; then
-    $bb mkdir -p "$base/speaker-usr-upper" "$base/speaker-usr-work" || fail 'create speaker overlay'
-    $bb mount -t overlay overlay \
-        -o "lowerdir=$root/usr,upperdir=$base/speaker-usr-upper,workdir=$base/speaker-usr-work" \
-        "$root/usr" || fail 'mount temporary speaker files over /usr'
-    speaker_usr_mounted=1
-fi
 if [ "$mode" = --stay-desktop ] || [ "$mode" = --persist-desktop ]; then
-    $bb cp -a /speaker-root/usr/. "$root/usr/" || fail 'stage desktop speaker services'
+    speaker=$base/speaker
+    $bb cp -a /speaker-root/usr "$speaker" || fail 'stage desktop speaker files'
+    for scope in system user; do
+        $bb mkdir -p "/run/systemd/$scope" &&
+            $bb cp -a "$speaker/lib/systemd/$scope/." "/run/systemd/$scope/" ||
+            fail "stage speaker $scope units"
+    done
+
+    # ALSA discovers the board configuration in its usual UCM directory.
+    for config in Qualcomm/OPD2515/HiFi.conf conf.d/molokai/OPD2515-Speaker.conf; do
+        source=$speaker/share/alsa/ucm2/$config
+        target=$root/usr/share/alsa/ucm2/$config
+        if [ -L "$target" ] || ! $bb cmp -s "$source" "$target"; then
+            $bb mkdir -p "${target%/*}" || fail "create speaker UCM directory: $config"
+            temporary=$($bb mktemp "$target.XXXXXX") || fail "stage speaker UCM: $config"
+            if ! $bb cp -p "$source" "$temporary" || ! $bb mv -fT "$temporary" "$target"; then
+                $bb rm -f "$temporary"
+                fail "install speaker UCM: $config"
+            fi
+        fi
+    done
     # Prevent stock ADSP modules from racing the speaker service's takeover.
     $bb mkdir -p /run/modprobe.d || fail 'create early module configuration'
     $bb cat >/run/modprobe.d/opd2515-speaker-early.conf <<'BLACKLIST' ||

@@ -9,7 +9,7 @@ Type=notify
 NotifyAccess=all
 KillMode=mixed
 RuntimeDirectory=opd2515-speaker-hardware
-ExecStart=/usr/libexec/opd2515/opd2515-speaker-hardware.sh /usr/lib/opd2515/speaker-assets
+ExecStart=/run/opd2515-armada/speaker/libexec/opd2515/opd2515-speaker-hardware.sh /run/opd2515-armada/speaker/lib/opd2515/speaker-assets
 TimeoutStartSec=25s
 TimeoutStopSec=20s
 
