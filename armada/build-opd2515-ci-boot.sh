@@ -54,8 +54,9 @@ grep -Fxq 'armada_partuuid=' "$scratch/boot-armada"
 addon="$scratch/addon"
 mkdir -- "$addon"
 modules="usr/lib/modules/$release"
+# The release seed supplies userspace. The new build supplies its own modules.
 tar -xJf "$seed/opd2515-system-addon.tar.xz" -C "$addon" --numeric-owner --same-permissions \
-    --exclude="$modules" --exclude="./$modules"
+    --exclude=usr/lib/modules --exclude=./usr/lib/modules
 test ! -e "$addon/$modules"
 tar -xJf "$boot/result/kernel-modules.tar.xz" -C "$addon/usr" --numeric-owner --same-permissions
 ln -s usr/lib "$addon/lib"
@@ -67,6 +68,8 @@ install -D -m 0755 -- "$here/device-config/bluetooth-address-setup" \
     "$addon/etc/opd2515/bluetooth-address-setup"
 install -D -m 0644 -- "$here/device-config/opd2515-bluetooth-address.service" \
     "$addon/etc/systemd/system/opd2515-bluetooth-address.service"
+install -D -m 0755 -- "$here/device-config/opd2515-usb-otg-load" \
+    "$addon/etc/modprobe.d/opd2515-usb-otg-load"
 for path in etc/opd2515/bluetooth-address var/lib/opd2515/early-firmware var/lib/opd2515/speaker-calibration; do
     [[ ! -e "$addon/$path" && ! -L "$addon/$path" ]]
 done

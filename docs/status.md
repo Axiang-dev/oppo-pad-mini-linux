@@ -13,6 +13,14 @@ On one OPD2515, installation verified the full 32 GiB root image before applying
 | Bluetooth | The owner's Bluetooth mouse worked. |
 | USB host | A hub keyboard and mouse worked and resumed after the hub was unplugged and reconnected. |
 
+## Maintenance candidate
+
+The local maintenance build addresses software installed under `/usr` disappearing
+after reboot and updates USB host-role handling and Bluetooth initialization. It
+has a separate BDS entry and its own kernel module directory. See the
+[maintenance verification record](experiments.md#preview-2-maintenance-candidate)
+for the host checks and pending device tests.
+
 ## Results from earlier installations
 
 | Area | Device result |

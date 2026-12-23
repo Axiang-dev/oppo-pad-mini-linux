@@ -20,6 +20,28 @@ Every statement must identify one of these classes:
 
 See [evidence.md](evidence.md) for the current classification.
 
+## Preview 2 maintenance candidate
+
+- Source analysis. Preview 2 put the persistent desktop's entire `/usr` behind
+  a RAM overlay to stage speaker services. The candidate stages their units
+  and helpers in `/run` and installs the two OPD2515 ALSA configuration files
+  at their standard paths. A two-boot simulation with the release's ARM64
+  BusyBox confirmed that a test installation under `/usr` survived.
+- Controlled comparison. Reconstructing five speaker driver sources from the
+  pinned kernel and a small patch produced byte-for-byte matches against the
+  files shipped in the Preview 2 source tree. The existing installation-time
+  speaker calibration still uses the owner's tablet data.
+- Source analysis. The production configuration disables the early display
+  instrument and uses the existing Novatek panel driver. USB host-role polling
+  now has a five-second limit per attachment. The temperature gate, 500 mA
+  limit, and firmware acknowledgement still control hub power.
+- Host protocol tests. Bluetooth initialization handles an existing address,
+  matches replies to the onboard controller, writes the address when it is the
+  only missing option, and verifies the address after controller enumeration.
+- Pending device evidence. Boot the separate candidate entry and verify
+  persistence after installing software and rebooting. Check sound at startup,
+  USB hub cold boot and reconnect, and automatic Bluetooth reconnection.
+
 ## ArmadaOS installer build verification
 
 - Rootfs Preview 2 candidate combined the [cloud boot assets](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/51073441952)

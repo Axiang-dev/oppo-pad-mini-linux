@@ -24,7 +24,8 @@ test -f "$edk2/Uefi.h"
 stock_args=()
 if [[ "$stock" == - ]]; then
     # Installation supplies the firmware and binds the public boot image to the root partition.
-    [[ "$entry" == NativeArmadaLocal && "$uuid" == - ]]
+    [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint ]]
+    [[ "$uuid" == - ]]
 else
     stock=$(realpath -e -- "$stock")
     test -s "$stock/armada-root-partuuid"
@@ -33,7 +34,7 @@ else
 fi
 external_radio=0
 case "$entry" in
-    NativeArmadaRadio|NativeArmadaLocal) external_radio=1 ;;
+    NativeArmadaRadio|NativeArmadaLocal|NativeArmadaMaint) external_radio=1 ;;
 esac
 template_hash=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["boot"]["native_multi_dtb_sha256"])' "$here/../opd2515-build.lock.json")
 printf '%s  %s\n' "$template_hash" "$template" | sha256sum -c -
@@ -94,8 +95,12 @@ fi
 test "$(cat "$out/include/config/kernel.release")" = "${pin[1]}"
 "${make_out[@]}" INSTALL_MOD_PATH="$modules" INSTALL_MOD_STRIP=1 modules_install
 
-cp -a "$src/drivers/staging/opd2515/." "$ext/"
-if [[ "$entry" == NativeArmadaLocal ]]; then
+if [[ -x "$src/tools/opd2515/stage-external.sh" ]]; then
+    "$src/tools/opd2515/stage-external.sh" "$ext"
+else
+    cp -a "$src/drivers/staging/opd2515/." "$ext/"
+fi
+if [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint ]]; then
     patch --batch --forward -d "$ext" -p1 < "$here/../../kernel/patches/opd2515-runtime-speaker-calibration.patch"
 else
     python3 "$here/build-speaker-headers.py" "$stock/speaker/acdb_cal.acdb" "$local_inputs/speaker"
@@ -121,7 +126,7 @@ binding=(--root-uuid "$uuid")
 case "$entry" in
     NativeArmadaCfg) binding=(--efi-root-config) ;;
     NativeArmadaFw|NativeArmadaRadio) binding=(--efi-root-config --external-firmware) ;;
-    NativeArmadaLocal) binding=(--efi-root-config --external-firmware --external-speaker-calibration) ;;
+    NativeArmadaLocal|NativeArmadaMaint) binding=(--efi-root-config --external-firmware --external-speaker-calibration) ;;
 esac
 python3 "$here/build-initramfs.py" --modules "$modules/lib/modules/${pin[1]}/kernel" \
     --overrides "$overrides" --runtime "$runtime" "${stock_args[@]}" "${binding[@]}" --output "$ramdisk"
@@ -147,7 +152,7 @@ if [[ "$external_radio" == 1 && "$stock" != - ]]; then
         files+=("$name")
     done
 fi
-if [[ "$entry" == NativeArmadaLocal ]]; then
+if [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint ]]; then
     printf '%s\n' 1 > "$package/speaker-calibration-runtime"
     files+=(speaker-calibration-runtime)
 fi

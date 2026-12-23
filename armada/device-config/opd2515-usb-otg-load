@@ -10,10 +10,15 @@ if [ -e "$port/oppo,usb-otg-suspend" ] &&
     grep -zFxq oppo,opd2515-usb-pmic-glink "$dt/compatible" &&
     grep -zFxq usb-temp-left "$port/io-channel-names" &&
     grep -zFxq usb-temp-right "$port/io-channel-names"; then
+    # The former parameter remains necessary when booting the Preview 2 kernel.
+    parameter=opd2515_otg_trial=2
+    if modinfo -p ucsi_glink | grep -q '^opd2515_otg_enable:'; then
+        parameter=opd2515_otg_enable=1
+    fi
     # Register the connector temperature provider before UCSI probes the port.
     if modprobe qcom-spmi-adc5-gen3 &&
         grep -qw qcom_adc_tm5_gen4_temp_res_scale /proc/kallsyms &&
-        modprobe --ignore-install ucsi_glink "$@" opd2515_otg_trial=2; then
+        modprobe --ignore-install ucsi_glink "$@" "$parameter"; then
         exit 0
     fi
     printf '%s\n' 'OPD2515 USB OTG: module load failed, using the standard UCSI driver' >&2
