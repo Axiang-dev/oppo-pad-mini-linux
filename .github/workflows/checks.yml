@@ -31,6 +31,9 @@ jobs:
       - name: Check scripts and Python syntax
         run: ./tests/check-scripts.sh
 
+      - name: Test onboard Bluetooth initialization
+        run: python3 -B tests/test-bluetooth-address.py
+
       - name: Check Markdown
         run: python3 tests/check-markdown.py
 

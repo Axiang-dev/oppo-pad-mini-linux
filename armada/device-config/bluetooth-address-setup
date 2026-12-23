@@ -1,63 +1,117 @@
-#!/bin/bash
-set -euo pipefail
-export LC_ALL=C
-address=$(</etc/opd2515/bluetooth-address)
-if [[ ! $address =~ ^([[:xdigit:]]{2}:){5}[[:xdigit:]]{2}$ ||
-      $address == 00:00:00:00:00:00 ||
-      $address == 02:00:00:00:00:00 ||
-      $address == FF:FF:FF:FF:FF:FF ||
-      $((16#${address:0:2} & 1)) != 0 ]]; then
-    echo 'Invalid OPD2515 Bluetooth address' >&2
-    exit 1
-fi
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-only
 
-controller_has_address() {
-    local index=$1
+from pathlib import Path
+import re
+import socket
+from struct import Struct, unpack_from
+import sys
+from time import monotonic, sleep
 
-    printf '' | timeout 2 /usr/bin/btmgmt -i "$index" info 2>/dev/null |
-        awk -v index_name="$index:" -v expected="$address" '
-            /^hci[0-9]+:/ { selected = ($1 == index_name) }
-            selected && $1 == "addr" && toupper($2) == toupper(expected) { found = 1 }
-            END { exit !found }
-        '
-}
 
-for ((attempt=0; attempt<45; attempt++)); do
-    for controller in /sys/class/bluetooth/hci[0-9]*; do
-        [[ -e $controller ]] || continue
-        [[ $(readlink -f "$controller") == */898000.serial/* ]] || continue
-        hci=${controller##*/}
-        if controller_has_address "$hci"; then
-            exit 0
-        fi
+# Linux Bluetooth management protocol used by BlueZ.
+HEADER = Struct("<HHH")
+REPLY = Struct("<HB")
+READ_INFO = 0x0004
+READ_CONFIG = 0x0037
+SET_PUBLIC_ADDRESS = 0x0039
+CMD_COMPLETE = 0x0001
+CMD_STATUS = 0x0002
+INVALID_INDEX = 0x11
+PUBLIC_ADDRESS_OPTION = 1 << 1
 
-        options=$(printf "" | timeout 2 /usr/bin/btmgmt extinfo 2>/dev/null) || continue
-        if ! awk -v index_name="$hci:" '
-            $1 == index_name { selected = ($2 == "Unconfigured") }
-            $1 ~ /^hci[0-9]+:$/ && $1 != index_name { selected = 0 }
-            selected && $1 == "missing" && $2 == "options:" {
-                for (i = 3; i <= NF; i++)
-                    if ($i == "public-address") found = 1
-            }
-            END { exit !found }
-        ' <<<"$options"; then
+
+def exchange(channel, command, index, limit, payload=b""):
+    remaining = limit - monotonic()
+    if remaining <= 0:
+        raise TimeoutError("Bluetooth management request timed out")
+    channel.settimeout(remaining)
+    channel.sendall(HEADER.pack(command, index, len(payload)) + payload)
+    while True:
+        remaining = limit - monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Bluetooth management reply timed out")
+        channel.settimeout(remaining)
+        message = channel.recv(65536)
+        if len(message) < HEADER.size:
+            raise ValueError("Truncated Bluetooth management event")
+        event, controller, size = HEADER.unpack_from(message)
+        if event not in (CMD_COMPLETE, CMD_STATUS) or controller != index:
             continue
-        fi
-        if ! printf "" | timeout 12 /usr/bin/btmgmt -i "$hci" public-addr "$address" >/dev/null 2>&1; then
-            echo 'Failed to configure the onboard Bluetooth address' >&2
-            exit 1
-        fi
-        for ((check=0; check<10; check++)); do
-            if controller_has_address "$hci"; then
-                echo 'Onboard Bluetooth address configured'
-                exit 0
-            fi
-            sleep 1
-        done
-        echo 'Onboard Bluetooth address could not be verified' >&2
-        exit 1
-    done
-    sleep 1
-done
-echo 'The onboard Bluetooth controller did not become ready' >&2
-exit 1
+        if size != len(message) - HEADER.size or size < REPLY.size:
+            raise ValueError("Invalid Bluetooth management reply")
+        reply, status = REPLY.unpack_from(message, HEADER.size)
+        if reply == command and (event == CMD_COMPLETE or status != 0):
+            return status, message[HEADER.size + REPLY.size:]
+
+
+def onboard_controller():
+    matches = []
+    for device in Path("/sys/class/bluetooth").glob("hci*"):
+        found = re.fullmatch(r"hci([0-9]+)", device.name)
+        if found and "898000.serial" in device.resolve().parts:
+            matches.append(int(found[1]))
+    if len(matches) > 1:
+        raise ValueError("More than one onboard Bluetooth controller")
+    return matches[0] if matches else None
+
+
+def factory_address(path):
+    value = path.read_text(encoding="ascii").strip()
+    if not re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", value):
+        raise ValueError("Invalid OPD2515 factory Bluetooth address")
+    address = bytes.fromhex(value.replace(":", ""))
+    if address[0] & 1 or address in (bytes(6), b"\x02" + bytes(5)):
+        raise ValueError("Invalid OPD2515 factory Bluetooth address")
+    return address[::-1]
+
+
+def configure(channel, expected, timeout=50):
+    limit = monotonic() + timeout
+    address_sent = False
+    while monotonic() < limit:
+        index = onboard_controller()
+        if index is not None:
+            status, info = exchange(channel, READ_INFO, index, min(limit, monotonic() + 2))
+            if status == 0:
+                if len(info) < 6:
+                    raise ValueError("Truncated Bluetooth controller information")
+                reported = info[:6]
+                if reported == expected:
+                    return
+                if reported != bytes(6):
+                    raise ValueError("Onboard Bluetooth controller already has another address")
+            elif status != INVALID_INDEX:
+                raise ValueError(f"Cannot read onboard Bluetooth controller (status {status:#04x})")
+            elif not address_sent:
+                status, config = exchange(channel, READ_CONFIG, index, min(limit, monotonic() + 2))
+                if status != INVALID_INDEX:
+                    if status or len(config) != 10:
+                        raise ValueError("Could not read onboard Bluetooth configuration")
+                    supported, missing = unpack_from("<II", config, 2)
+                    if supported & PUBLIC_ADDRESS_OPTION and missing == PUBLIC_ADDRESS_OPTION:
+                        status, result = exchange(channel, SET_PUBLIC_ADDRESS, index,
+                                                  min(limit, monotonic() + 12), expected)
+                        if status or result != bytes(4):
+                            raise ValueError("Could not configure the onboard Bluetooth address")
+                        # Discover the index again after the kernel initializes the controller.
+                        address_sent = True
+        sleep(min(1, max(0, limit - monotonic())))
+    raise TimeoutError("The onboard Bluetooth controller did not become ready")
+
+
+def main():
+    try:
+        expected = factory_address(Path("/etc/opd2515/bluetooth-address"))
+        with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_RAW, socket.BTPROTO_HCI) as channel:
+            channel.bind((socket.HCI_DEV_NONE, socket.HCI_CHANNEL_CONTROL))
+            configure(channel, expected)
+    except (AttributeError, OSError, ValueError) as error:
+        print(f"OPD2515 Bluetooth: {error}", file=sys.stderr)
+        return 1
+    print("Onboard Bluetooth address verified")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
