@@ -1,35 +1,24 @@
-# Installing ArmadaOS on OPD2515
+# Install ArmadaOS on OPPO Pad Mini
 
-[中文安装指南](opd2515-user-install.zh-CN.md) · [Agent guide](agent-install.zh-CN.md) · [Recovery](recovery.md)
+[简体中文](opd2515-user-install.zh-CN.md) · [AI Agent guide](agent-install.zh-CN.md) · [Recovery](recovery.md)
 
-## Choose a layout
+## Before you start
 
-| Goal | Requirements and limits |
-| --- | --- |
-| Keep ColorOS and ArmadaOS | Tested on an unlocked OPD2515 with GBL/BDS, rooted ColorOS, an existing 512 MiB FAT32 `armada-esp` on sda16 and an `armada-root` of at least 32 GiB on sda17. |
-| Use ArmadaOS every day | Keep ColorOS for firmware collection and recovery. Choose `EFI/Armada/NativeArmadaLocal.efi` in BDS at each boot. Normal Boot returns to ColorOS. |
-| Remove ColorOS | The installer depends on ColorOS. A Linux-only installation and recovery procedure is unavailable. |
+- Use an **OPD2515** with an unlocked bootloader, working GBL/BDS and rooted ColorOS. Confirm that **Normal Boot** in BDS starts ColorOS.
+- The supported layout has a 512 MiB FAT32 `armada-esp` on `sda16` with an `EFI` directory, and an `armada-root` of at least 32 GiB on `sda17`. If the tablet still has its stock layout or those partitions are in use by another OS, stop at the [prerequisite checks](first-install.zh-CN.md). Installing GBL and creating partitions require separate preparation.
+- Back up the existing ArmadaOS root and EFI files if you want to recover them. Back up personal files separately. The installation replaces the ArmadaOS root filesystem.
+- Use Windows with [Android Platform-Tools](https://developer.android.com/tools/releases/platform-tools) and Python 3.11 or later. Check that PowerShell can run `adb devices` and `python --version`. ColorOS 16.0.10.500 is the device test baseline. Compatibility depends on the detected files and layout.
 
-A stock tablet needs partition preparation and an existing GBL/BDS installation.
-The installer leaves GPT and Android boot slots alone. If another OS occupies the
-Armada partition or the layout differs, stop at inspection.
+For the stock-layout preparation method, the macOS project documents backing up GPT and shrinking the userdata filesystem from rooted ColorOS on the same tablet. Use the ArmadaOS partition names and order listed above, with boundaries calculated for your tablet. The macOS partition names and example sector numbers are specific to its own layout. [OPD2515 partitioning reference](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/FIRST_TIME_INSTALL.md#第-2-步备份-gpt无损缩小-userdata-并划出-p16-unixnu)
 
-## Install on an existing layout
+## Download and install Preview 2
 
-1. Back up your data, Armada root and EFI files. Verify that Normal Boot starts ColorOS.
-   Check [model, unlock state and partitions](first-install.zh-CN.md). Compatibility
-   depends on actual firmware and layout. The tested ColorOS build is an example.
-2. On Windows install Python 3.11 or later and Android Platform-Tools. Start ColorOS,
-   connect one tablet, enable USB debugging and authorize the computer.
-3. Download the [Windows installer](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview1.zip) and extract it. Put the four
-   [rootfs parts](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1), `SHA256SUMS`, both `.sha256` files and both JSON manifests
-   together in a separate folder. See the [file list](opd2515-user-install.zh-CN.md).
-4. Open `Install-Armada.cmd` and select the folder of parts. The installer collects
-   firmware, calibration and Bluetooth identity from this tablet. Keep the resulting package private. Typing `INSTALL`
-   overwrites the Armada filesystem and adds matching EFI files. Keep power and USB
-   connected until root readback and EFI verification finish.
-5. Reboot into ArmadaOS using BDS. Check the display, audio, networking and input.
-   The ext4 filesystem starts at 32 GiB. See the [optional capacity tool](storage.zh-CN.md)
-   to use more of a larger partition.
+1. Extract the [Windows installer](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip). From [Rootfs Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2), save the four rootfs parts, three checksum files and two JSON manifests to one separate folder. Keep their original filenames. The parts total about 6.71 GiB. Leave about 8 GiB of additional space in that folder for the joined image and tablet-specific files. [List of all nine files](opd2515-user-install.zh-CN.md#2-下载同一版的文件)
+2. Start rooted ColorOS, enable USB debugging and connect the tablet directly to the PC. Approve the USB debugging prompt on the tablet. Connect only the tablet you are installing to. Leave about 8 GiB free in ColorOS for temporary image files.
+3. Double-click `Install-Armada.cmd` in the extracted folder. When prompted, enter the path to the download folder. The tool fetches the matching boot files and reads the firmware, speaker calibration and Bluetooth address from the connected tablet. Keep the resulting package private.
+4. Check the target and backup plan, then type `INSTALL` if you agree to overwrite ArmadaOS. Keep the USB cable connected until the installer finishes verifying the root image and EFI files.
+5. Restart normally and choose `EFI/Armada/NativeArmadaLocal.efi` in BDS. At the desktop, check touch, Wi-Fi, speakers and any peripherals you use. For more space, see the [capacity guide](storage.zh-CN.md).
 
-The [RAM-only diagnostic build](building.md) belongs to earlier display experiments.
+## Reinstall or recover
+
+Reinstalling Preview 2 also overwrites `armada-root`. If the preflight reports existing EFI files with different contents, stop and save the matching root and EFI backups before resolving the conflict. To return to ColorOS, restart and select **Normal Boot**. For transfer errors or an unbootable ArmadaOS installation, see [recovery](recovery.md).

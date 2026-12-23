@@ -1,18 +1,19 @@
 # ArmadaOS roadmap
 
-[Hardware results](status.md) · [Deployment checklist](armada-deployment-checklist.zh-CN.md)
+[Current hardware results](status.md) · [Deployment checklist](armada-deployment-checklist.zh-CN.md)
 
-## Distribution and installation
+## Installation and maintenance
 
-- Check third-party terms again when changing the base image or bundled software.
-- Record a complete installation from the downloadable split image separately from the tested local build.
+- Document first-time partition preparation and recovery on a stock layout after device-specific testing.
 - Exercise filesystem expansion on a prepared tablet, including capacity reporting after reboot.
-- Document creation and recovery of a stock layout after device-specific testing. A Linux-only route also needs a way to provision firmware and recover without ColorOS.
+- Establish an upgrade path that keeps ArmadaOS data. Preview 2 uses the reinstall path.
+- A ColorOS-free installation needs a way to provision per-device firmware and recover the tablet.
+- Review distribution permissions when changing the base image or bundled software.
 
 ## Daily use
 
-- Measure power and USB recovery after long battery sleep and investigate hub reconnection failures.
-- Check the default Vulkan driver and Steam Game Mode independently of desktop rendering and GPU telemetry.
+- Check default Vulkan and Steam Game Mode independently of desktop rendering and GPU telemetry.
+- Assess extended battery sleep, USB recovery and intermittent display corruption after wake.
 - Compare charging behavior with ColorOS using matching hardware and battery levels.
 - Check audio capture, peripheral routing and longer gaming sessions.
 

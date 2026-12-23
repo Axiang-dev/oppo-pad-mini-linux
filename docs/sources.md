@@ -1,6 +1,6 @@
 # Sources and provenance
 
-ArmadaOS uses the [pinned kernel #184 source](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/970684e50fa7b50a3f801163c8a18fb595e85c54).
+Rootfs Preview 2 uses the [kernel revision in the release build lock](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/a47efd786f2fca32eeb7771b43ba9ebce229bb90).
 The [build lock](../armada/opd2515-build.lock.json) pins the ARM64 base, EFI headers and kernel.
 The [boot asset manifest](../armada/opd2515-release-assets.json) pins the five public assets.
 

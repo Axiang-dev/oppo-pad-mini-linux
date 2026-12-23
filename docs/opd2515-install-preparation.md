@@ -1,5 +1,7 @@
 # OPD2515 安装包构建
 
+本页用于维护者构建。安装已公开的镜像请使用 [Rootfs Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) 和 [Windows 安装指南](opd2515-user-install.zh-CN.md)。
+
 ## Cloud build of new boot assets
 
 [The boot assets workflow](../.github/workflows/armada-boot.yml) builds
@@ -36,15 +38,14 @@ ArmadaOS 底包、预编译设备适配和输入法 RPM 组装成 32 GiB 的 `ar
 耗时约 9 分钟，得到四卷共约 6.71 GiB 的候选附件。此次运行保留校验记录。
 
 正式准备版本时，由维护者从 `main` 手动运行[发行草稿工作流](../.github/workflows/armada-release-draft.yml)。
-工作流一次生成 rootfs 分卷，将同版启动文件、分卷与校验文件一起上传到 Release 草稿，再核对 GitHub
-给出的附件摘要。公开前处理上游镜像中各组件的再分发条件。
+工作流可重新生成根镜像，也可通过 `rootfs_run` 复用已验证的构建。它把同版启动文件、分卷与校验文件上传到 Release 草稿，再核对 GitHub 提供的附件摘要。公开前处理上游镜像中各组件的再分发条件。
 
 持有同一次构建的分卷、`SHA256SUMS`、`armada-root.ext4.sha256`、
 `armada-root.ext4.gz.sha256`、`opd2515-build.lock.json` 和 `opd2515-release-assets.json` 时，
 可通过 [Agent 安装入口](agent-install.zh-CN.md)的 `Prepare -RootfsDirectory` 在 Windows 上准备。
 Agent 合并分卷、核验镜像，从该平板的 ColorOS 采集固件、校准与蓝牙地址。获准刷入后，它先读回
 验证通用镜像，再把设备文件写进根分区，卸载重挂核对后部署 EFI。下载端使用 Windows、ADB 和 Python。
-该候选尚未走完真机刷写链路。
+Preview 2 复用了已通过真机安装的 [启动构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/51073441952) 和 [根镜像构建](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/51276990800)。见[安装与读回记录](experiments.md#armadaos-installer-build-verification)。
 
 ## 从源码生成启动包和根镜像
 
@@ -52,7 +53,7 @@ Agent 合并分卷、核验镜像，从该平板的 ColorOS 采集固件、校�
 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-opd2515-interactive.ps1 -PrepareFromSource`。
 它使用 x86-64 Ubuntu 24.04 WSL。用户持有配套安装包时直接使用 `Install-Armada.cmd`。
 
-如果要重建启动包，准备[锁定的内核源码归档](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/archive/970684e50fa7b50a3f801163c8a18fb595e85c54.tar.gz)、
+如果要重建启动包，准备[构建锁定文件](../armada/opd2515-build.lock.json)指定的内核源码归档（[Preview 2 对应的内核提交](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/a47efd786f2fca32eeb7771b43ba9ebce229bb90)）、
 [EDK II 的 MdePkg/Include](https://github.com/tianocore/edk2/tree/46548b1adac82211d8d11da12dd914f41e7aa775/MdePkg/Include)、
 以及现有 Armada EFI 布局的 `NativeMulti.dtb`。这个 DTB 是现有 BDS 入口使用的内存布局模板，
 构建会检查它的哈希。OCI、RPM 和监视器输入与下文相同。构建机需要 Linux 内核的 ARM64
@@ -169,6 +170,10 @@ powershell.exe -NoProfile -File .\scripts\install-opd2515-rootfs.ps1 `
 再次执行并加上 `-Write`。脚本逐片校验 ADB 传输，只写 `armada-root`，写完从平板
 读回完整镜像并校验，再运行 ext4 检查。Runtime 包还会检查实际目标分区的 GPT 标识是否
 与本机生成的 `armada-root-partuuid` 一致。设备应已具有与镜像匹配的 EFI 和 BDS 入口。
+
+## 本机插件更新实验
+
+系统监视器插件的独立更新工具和对应版本要求见[构建基线](../armada/OPD2515-BASELINE.md)。该工具用于维护者测试，公开镜像重装按[安装指南](opd2515-user-install.zh-CN.md)执行。
 
 ## EFI 启动文件与本机输入
 

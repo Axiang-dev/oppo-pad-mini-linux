@@ -1,18 +1,20 @@
 # Recovering from an ArmadaOS installation problem
 
-1. If the installer reports a transfer interruption, stay in ColorOS. Resume with
-   the same package only if the error identifies a resumable transfer. After a
-   write, filesystem or readback failure, keep the logs and stop.
-2. If the desktop fails to start, return to BDS and select **Normal Boot** for
-   ColorOS. An EFI CRC failure calls for checking the matching EFI and payload.
-   Preserve unrelated entries and stop if the target partition is unclear.
-3. Normal Boot leaves the Armada filesystem as it is. Recovering the previous
-   installation requires matching root data and an EFI backup. An old EFI entry
-   alone cannot undo an overwritten root filesystem.
-4. If the partition layout or Normal Boot differs from expectations, stop.
-   The installer cannot reconstruct GPT or restore ColorOS.
+## Return to ColorOS
 
-See [installation requirements](installation.md). Keep device backups private.
+Restart to BDS and choose **Normal Boot**. This starts ColorOS and leaves the Armada root partition as it is. Returning to a previous ArmadaOS installation requires the matching root backup and EFI files. Keep those backups private.
+
+## Choose the next step from the error
+
+| What happened | Next step |
+| --- | --- |
+| The installer reports a resumable transfer interruption | Stay in ColorOS and retry using the same verified package. |
+| Preflight reports an EFI conflict | Save the existing EFI files and matching root backup. Review the conflicting files before authorizing any write. |
+| Partition write, filesystem check or readback fails | Save the installer output and stop. Keep the tablet in ColorOS if it is still running there. |
+| ArmadaOS fails to start or shows an EFI CRC error | Start ColorOS through BDS. Check the EFI loader and its matching image from the same release before attempting a repair. |
+| Normal Boot or the partition layout differs from the guide | Stop and use the device-specific ColorOS recovery path. This installer handles the existing Armada layout. |
+
+[Installation requirements](installation.md#before-you-start) · [中文安装和回退](opd2515-user-install.zh-CN.md#4-重装故障和回退)
 
 <details>
 <summary>Historical boot-slot experiments (developer archive only)</summary>

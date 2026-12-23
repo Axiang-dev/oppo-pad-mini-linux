@@ -1,11 +1,11 @@
 # Troubleshooting ArmadaOS
 
-- **Only five files appear** — Switch from the Agent preview to [Rootfs Preview 1](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview1) for the four image parts and matching manifests.
-- **Preflight stopped** — Check USB debugging, root, partition names and the package's tablet identity. Conflicting EFI files require review.
-- **Only 32 GiB available** — Check the [filesystem and partition sizes](storage.zh-CN.md).
-- **Black screen or EFI CRC error** — Keep matching boot files together and follow [recovery](recovery.md).
-- **No USB root console** — Normal desktop builds intentionally mask the diagnostic root shell.
-- **Missing Bluetooth or audio** — Check this tablet supplied the firmware, factory Bluetooth address and calibration. See the [deployment checklist](armada-deployment-checklist.zh-CN.md).
+- **Missing image parts**. Open the [Preview 2 download list](opd2515-user-install.zh-CN.md#2-下载同一版的文件). Use the installer, all four parts and all five verification files from the same release.
+- **Preflight stopped**. Check ColorOS USB debugging, root, partition layout and the package's tablet identity. Save matching recovery files if the installer reports an EFI conflict. [Installation requirements](installation.md#before-you-start)
+- **Transfer interrupted or boot failed**. Save the installer output and follow [recovery](recovery.md).
+- **Filesystem shows 32 GiB**. Check the filesystem size and partition limit in the [capacity guide](storage.zh-CN.md).
+- **Bluetooth or speakers unavailable**. Confirm the installer collected firmware, the factory Bluetooth address and speaker calibration from the tablet being installed. Compare the reported release with [hardware status](status.md).
+- **PC detects USB serial without a prompt**. The public desktop image disables the diagnostic root console by default.
 
 ## Historical RAM-only diagnostics
 

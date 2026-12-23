@@ -1,102 +1,40 @@
-# 已有 Armada 布局的 OPPO Pad Mini 安装指南
+# OPPO Pad Mini 的 Windows 安装指南
 
-适用设备是 **OPD2515**。本流程适合已经能从 BDS 进入 ColorOS、已有 `armada-esp`
-和 `armada-root` 分区的平板。`NativeArmadaLocal.efi` 安装可在现有
-EFI 分区创建 `EFI/Armada` 目录。恢复旧系统还需要配套的根分区备份。
-第一次安装先走[引导与分区检查](first-install.zh-CN.md)。
-当前安装器要求 EFI 和根分区分别位于 `sda16` 和 `sda17`。如果原 Armada
-分区已经用于 macOS，安装预检会停止。保留 macOS 的布局需要另外适配和验证。
+[English](installation.md) · [AI Agent 安装](agent-install.zh-CN.md) · [恢复指南](recovery.md)
 
-使用 Codex 等 AI 助手执行时，请从 [AI Agent 安装指南](agent-install.zh-CN.md) 开始。
+本指南安装 **ArmadaOS Rootfs Preview 2**，适用于已经准备好双系统布局的 **OPD2515**。第一次安装先查[引导和分区](first-install.zh-CN.md)。若平板仍是原厂布局，或原 Armada 分区已用于其他系统，先停在检查阶段。
 
 ## 1. 准备电脑和平板
 
-在 Windows 上安装 Python 3.11 或更新版本并添加到 PATH。准备 ADB，确保打开 PowerShell 后可以运行 `adb devices`。
-[下载 Google Platform-Tools](https://developer.android.com/tools/releases/platform-tools)。
+- Windows 需要 Python 3.11 或更新版本，以及 Android Platform-Tools。打开 PowerShell，确认 `python --version` 和 `adb devices` 都能运行。 [下载 Platform-Tools](https://developer.android.com/tools/releases/platform-tools)
+- 从 BDS 选 **Normal Boot** 进入已 root 的 ColorOS，开启 USB 调试。用数据线直连电脑，在平板上允许 USB 调试。一次只连接一台待安装平板。ColorOS 内部存储约需留出 8 GiB，用于临时存放镜像。
+- **本次安装会覆盖 `armada-root`。** 先备份要保留的个人文件。若要恢复旧 ArmadaOS，请留一份配套的根分区备份和 EFI 文件。
 
-让平板进入已 root 的 ColorOS，开启 USB 调试，用数据线直连电脑，并在平板上授权。
-最终写入会覆盖 Armada 根分区。先留存需要保留的数据，以及原系统配套的恢复文件。
+## 2. 下载同一版的文件
 
-## 2. 准备发布版启动文件和系统盘
+解压 [Preview 2 Windows 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip)。另外建一个目录，把下表 **9 个文件** 放在一起，保留原文件名。分卷合计约 **6.71 GiB**。下载目录另留约 **8 GiB**，用于生成合并镜像和存放本机文件。 [Preview 2 发布页](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2)
 
-[下载 Windows 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip)并解压。再把 [Rootfs Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) 的以下 **9 个文件** 下载到同一个新目录，保留原文件名。分卷共约 6.71 GiB，另留约 8 GiB 供合并和本机文件使用。
-
-| 文件 | 下载链接 |
+| 文件 | 下载 |
 | --- | --- |
-| 系统镜像前两卷 | [armada-root.ext4.gz.part-00](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-00) · [armada-root.ext4.gz.part-01](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-01) |
-| 系统镜像后两卷 | [armada-root.ext4.gz.part-02](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-02) · [armada-root.ext4.gz.part-03](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-03) |
-| 校验文件 | [SHA256SUMS](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/SHA256SUMS) · [armada-root.ext4.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.sha256) · [armada-root.ext4.gz.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.sha256) |
-| 版本清单 | [opd2515-build.lock.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/opd2515-build.lock.json) · [opd2515-release-assets.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/opd2515-release-assets.json) |
+| 分卷 1 和 2 | [part-00](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-00) · [part-01](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-01) |
+| 分卷 3 和 4 | [part-02](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-02) · [part-03](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.part-03) |
+| 三个校验文件 | [SHA256SUMS](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/SHA256SUMS) · [armada-root.ext4.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.sha256) · [armada-root.ext4.gz.sha256](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/armada-root.ext4.gz.sha256) |
+| 两个版本清单 | [opd2515-build.lock.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/opd2515-build.lock.json) · [opd2515-release-assets.json](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/download/opd2515-rootfs-preview2/opd2515-release-assets.json) |
 
-不要手动解压分卷。保持电脑联网，工具会自动下载五个配套的启动和适配附件。已由 Agent 完成安装的用户请跳过手动写入步骤。
+分卷保持原样，工具会自动合并。电脑保持联网，便于工具下载同一版的五个启动和适配附件。
 
-本机安装包包含 `armada-root.ext4.gz`、镜像校验文件、`SHA256SUMS`、配套 EFI 和
-启动镜像、`NativeMulti.dtb`、`armada-root-partuuid` 以及本机的 `bluetooth-address`。
-维护者可按[构建说明](opd2515-install-preparation.md)生成这些文件。
+## 3. 安装并首次启动
 
-## 3. 双击安装入口
+1. 双击解压目录中的 `Install-Armada.cmd`。提示选择目录时，在文件管理器打开下载目录，点地址栏复制完整路径，粘贴到安装窗口后按回车。有与这台平板匹配、已校验的本机安装包时，也可选那个目录。
+2. 工具检查机型、分区和镜像，再从当前 ColorOS 读取固件、扬声器校准和本机蓝牙地址。保管好生成的本机安装包，其中含设备专用数据。
+3. 阅读写入计划，确认目标是这台平板的 Armada 分区。接受覆盖旧 ArmadaOS 数据后，输入 `INSTALL`。若预检报告旧 EFI 文件冲突，先停在 ColorOS 并保存旧系统的恢复文件。
+4. 等待根镜像写入和完整读回，以及 EFI 文件校验。输出显示正在写入或读回时保持电源和数据线连接。验证完成后正常重启，在 BDS 选 `EFI/Armada/NativeArmadaLocal.efi`。
+5. 进入桌面后可使用触控、联网和播放声音，也可接上自己的键鼠。初始文件系统为 32 GiB。有更大的 `armada-root` 分区时，可[选择文件系统容量](storage.zh-CN.md)。
 
-打开仓库，双击 `Install-Armada.cmd`，按提示选择下载的分卷目录或已准备的本机安装包目录。
-工具会检查包和目标设备是否匹配。
+## 4. 重装、故障和回退
 
-已有旧版时，同名 EFI 文件或 `ArmadaRoot.cfg` 可能与新版冲突，安装器会在写入前停下。请保留旧系统备份和 ColorOS 恢复入口，再按维护者提供的方案处理冲突文件。
+- **从旧版更新到 Preview 2**。按同一套重装流程备份并安装，保留旧版恢复文件。安装器发现同名 EFI 内容不同时会停在预检。
+- **传输中断**。明确提示可续传时，留在 ColorOS，并使用同一个安装包重试。写入、文件系统检查或读回报错时，保存终端输出并停止写入。
+- **重启回 ColorOS**。在 BDS 选 **Normal Boot**。若要找回以前的 ArmadaOS 及数据，使用当时配套的根分区和 EFI 备份。 [恢复指南](recovery.md)
 
-检查通过后，窗口会提示输入 `INSTALL`。确认可以覆盖本机 Armada 根分区时才输入。
-随后安装器会校验、写入根镜像并完整读回。分卷流程还会写入并核对本机固件，再部署配套 EFI。
-采用双击入口时无需再执行第 4 节的手动写入。
-
-验证通过后正常重启，在 BDS 选择 `EFI/Armada/NativeArmadaLocal.efi`。需要更多游戏空间时，进入 ArmadaOS 桌面后可[自选系统容量](storage.zh-CN.md)。要回到 ColorOS，正常重启并选 **Normal Boot**。
-
-## 4. 手动安装（已用双击入口完成的用户跳过本节）
-
-### PowerShell 检查
-
-平板停在 ColorOS 桌面，数据线保持直连。打开 Windows PowerShell，进入解压后的
-项目目录。运行 `adb devices`，记下设备编号。把下面三项替换成你自己的实际值。
-
-```powershell
-$serial = 'adb devices 显示的设备编号'
-$package = '本机安装包的完整路径'
-$address = '本次采集的 bluetooth-address 文件的完整路径'
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-opd2515.ps1 -Serial $serial -PackageDirectory $package -BluetoothAddressFile $address
-```
-
-预检也会读取完整压缩镜像并核对 SHA-256，耗时取决于镜像大小和磁盘速度。
-看到 `ARMADA_ESP_PREFLIGHT_VERIFIED` 和 `Checks passed` 后可以进行下一步。
-如果 EFI 入口已存在但哈希不同，检查会停止。请让维护者确认恢复文件和升级路径。
-
-### PowerShell 写入
-
-确认可以覆盖本平板的 Armada 根分区后，在同一个 PowerShell 窗口执行：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-opd2515.ps1 -Serial $serial -PackageDirectory $package -BluetoothAddressFile $address -Write
-```
-
-传输、解压、写入和整镜像读回都需要时间。看到 `Writing only ...` 或
-`Reading back ...` 时继续保持数据线和电源连接。传输阶段如果明确报可续传错误，
-保持在 ColorOS 并用同一个包重试。写入阶段报错时，保留日志并停在 ColorOS。
-
-待出现 `ARMADA_ROOT_INSTALL_VERIFIED` 和 `ARMADA_ESP_INSTALL_VERIFIED` 后，正常重启。
-在 BDS 选择安装器最后一行提示的 EFI 文件。进桌面后检查触控、Wi-Fi、
-扬声器、蓝牙和 USB 外设，以及系统监视器中的 8 GiB 交换空间。
-
-如果新入口无法启动，先从 BDS 回 ColorOS。原 EFI 回退入口仍可选择。要恢复以前的
-Armada 系统和数据，还需要刷回当时与它配套的根镜像或个人备份。
-
-## 已安装系统的小更新测试
-
-目前有一个电脑端验证过的试验入口，用于更换已安装的 Adreno 系统监视器插件。
-更新包需要与当前插件及 Armada 的 Qt/KDE 库版本匹配。它只替换插件，并在同一个
-用户目录保存旧插件。首次安装仍按上面的流程进行。
-
-在 Armada 桌面以普通用户打开 Konsole，进入已校验并解压的更新包目录。
-更新工具会重新启动正在运行的监视器后台服务。执行后可重新打开系统监视器查看读数。
-
-```sh
-python3 monitor-update.py check
-python3 monitor-update.py apply
-```
-
-如果需要恢复该包更新前保存的插件，可以在同一目录执行 `python3 monitor-update.py rollback`。
-此试验入口还需真机验证。
+想用 PowerShell 分步检查和安装，可参考 [Agent 命令](agent-install.zh-CN.md#agent-命令)。本地构建见[维护者说明](opd2515-install-preparation.md)。

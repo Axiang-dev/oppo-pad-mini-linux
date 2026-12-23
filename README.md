@@ -1,56 +1,40 @@
-# OPPO Pad Mini · ArmadaOS
+# ArmadaOS for OPPO Pad Mini
 
-[简体中文](README.zh-CN.md) · [Releases](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases) · [Kernel sources](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel)
+[简体中文](README.zh-CN.md) · [Download Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [Installation guide](docs/installation.md)
 
-Native ARM64 ArmadaOS and KDE Plasma for the OPPO Pad Mini **OPD2515**, with **Snapdragon 8 Gen 5 (SM8845)** and Adreno 829. BDS can select ColorOS or ArmadaOS on a prepared tablet. [OPPO specifications](https://store.oppo.com/cn/app/product/index?skuId=39996)
+Run ARM64 Linux with KDE Plasma on the OPPO Pad Mini (**OPD2515**), powered by the **Snapdragon 8 Gen 5 (SM8845)** and Adreno 829. This unofficial port keeps ColorOS available through the GBL boot menu (BDS). [OPPO specifications](https://store.oppo.com/cn/app/product/index?skuId=39996)
 
-## Install ArmadaOS
+## Install Preview 2
 
-The tested setup keeps ColorOS and ArmadaOS on an unlocked OPD2515 with
-GBL/BDS, rooted ColorOS and existing `armada-esp` and `armada-root` partitions.
-Back up your Armada data before installation. The installer overwrites the Armada filesystem.
+This release supports **ColorOS and ArmadaOS dual boot on a prepared OPD2515**. You need an unlocked bootloader, working GBL/BDS, rooted ColorOS with USB debugging, and existing `armada-esp` and `armada-root` partitions. [Check the prerequisites](docs/installation.md#before-you-start) before downloading. **Installation overwrites the ArmadaOS root partition. Back up its data and EFI files first.**
 
-- [Dual boot and recovery](docs/installation.md) · [Windows guide](docs/opd2515-user-install.zh-CN.md) · [Agent commands](docs/agent-install.zh-CN.md)
-- [Choose a filesystem size](docs/storage.zh-CN.md) within the existing Armada partition. The initial image is 32 GiB.
-- Use BDS to start ArmadaOS daily. Keep ColorOS for firmware collection and recovery. Linux-only installation is unsupported.
+1. Extract the [Windows installer](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip). Put the four rootfs parts (about 6.71 GiB), three checksum files and two manifests in a separate folder. [Download list](docs/opd2515-user-install.zh-CN.md#2-下载同一版的文件)
+2. Connect the tablet in ColorOS and authorize USB debugging. Open `Install-Armada.cmd` and select the download folder. The tool joins and verifies the image, then collects firmware, speaker calibration and the factory Bluetooth address from your tablet.
+3. Review the write plan before typing `INSTALL`. After verification, restart and choose `EFI/Armada/NativeArmadaLocal.efi` in BDS. Choose **Normal Boot** to return to ColorOS.
 
-### Download ArmadaOS Rootfs Preview 2
+The installed filesystem starts at **32 GiB**. On a larger existing Armada partition, you can [choose a larger filesystem size](docs/storage.zh-CN.md). For everyday ArmadaOS use, select its EFI entry at startup. Removing ColorOS is outside the supported installation path.
 
-[System image](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [Windows installer](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip) · [Nine direct download links](docs/opd2515-user-install.zh-CN.md)
+### Let an AI agent guide the installation
 
-Place the four parts (about 6.71 GiB), three checksum files and two manifests in one folder.
-Extract the Windows installer separately. Start ColorOS, connect the tablet and open
-`Install-Armada.cmd`. Choose the folder of parts. The installer verifies the image and
-collects the tablet's firmware, speaker calibration and Bluetooth address. Review the
-plan before typing `INSTALL`. Then boot `EFI/Armada/NativeArmadaLocal.efi` in BDS.
+Open the extracted installer folder in Codex, Claude Code or Cursor and send this prompt. [Agent guide](docs/agent-install.zh-CN.md)
 
-Steam is included. ColorOS `16.0.10.500` was tested. Other versions depend on the files
-and layout detected. The [cloud-built rootfs](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/51276990800)
-passed a full 32 GiB device readback.
+> Follow AGENTS.md and the installation guide for OPD2515. Check my existing GBL/BDS and partitions first. Prepare the matching Preview 2 files and show the write targets and recovery steps. Wait for my approval before writing the tablet partitions, then guide the first boot.
 
-### Install with an AI agent
+## Hardware support
 
-Open the repository in Codex, Claude Code or Cursor and send this prompt.
-
-> Follow AGENTS.md and the Agent guide. Inspect the OPD2515 and its existing BDS and partition layout first. Reuse my prepared package or follow the public preparation route. Show the write plan and recovery steps, wait for my approval, then install and guide the first boot. Ask separately before filesystem growth.
-
-## Tested hardware and features
-
-| Area | Device evidence |
+| Feature | Support |
 | --- | --- |
-| Dual boot and storage | Full root image readback, unplugged cold boot, and booting both ColorOS and ArmadaOS passed. |
-| Display and controls | Plasma, touch, brightness, volume buttons, and short-press locking worked. |
-| Wi-Fi, Bluetooth, and audio | WCN7750 Wi-Fi, Bluetooth pairing, and internal speaker playback worked. Firmware, Bluetooth identity, and audio calibration come from the user's own tablet. |
-| USB and controllers | USB hub, keyboard, mouse, 2.4 GHz XInput and Bluetooth PlayStation modes have passed device tests. |
-| Input | Plasma touch keyboard and physical keyboard English and Pinyin switching worked. |
-| Memory and monitoring | About 10.38 GiB usable RAM and 8 GiB swap were measured. The Plasma monitor showed CPU, GPU, RAM, and swap. |
-| Charging and sleep | Basic USB charging and selected suspend and wake scenarios worked. SUPERVOOC, longer battery sleep, and wider game compatibility remain open. |
-| Steam | WRC 9 and Euro Truck Simulator 2 ran on an earlier desktop build. Vulkan and gaming on the cloud-built candidate need retesting. |
+| Desktop and controls | KDE Plasma and touch. Brightness, volume buttons and power-button screen locking are supported. |
+| Audio and networking | Internal speakers, Wi-Fi and Bluetooth. |
+| USB and controllers | USB hub keyboards and mice work after reconnecting the hub on Preview 2. Earlier installations also exercised 2.4 GHz XInput and Bluetooth PlayStation modes. |
+| Typing | Plasma touch keyboard and physical keyboard switching between English and Pinyin with `Ctrl+Space`. |
+| System Monitor | CPU, Adreno GPU, RAM and swap readings. The image configures 8 GiB of swap. |
+| Charging and suspend | Basic USB charging. Earlier builds passed short suspend tests. The screen can show corruption after wake. SUPERVOOC and extended battery suspend are outside the supported scope. |
+| Steam | The client is included. Game compatibility varies. |
 
-Preview 2 passed a fresh installation with working touch, internal speakers, a Bluetooth mouse, and USB hub keyboard and mouse input after reconnecting the hub. The table also includes results from earlier builds. [Device validation checklist](docs/armada-deployment-checklist.zh-CN.md)
+The [hardware status page](docs/status.md) identifies which results came from Preview 2 and links to the device records.
 
-## Build and recovery
+## Build and recover
 
-- [Build and package](docs/opd2515-install-preparation.md) · [Installation and recovery](docs/opd2515-user-install.zh-CN.md) · [Firmware and licensing](firmware/README.md)
-
-This is an unofficial port. The companion kernel repository holds the Linux source, and this repository maintains the EFI loader, system image, and installer.
+- [Version changes](CHANGELOG.md) · [Return to ColorOS or restore ArmadaOS](docs/recovery.md)
+- [Build the system and boot files](docs/opd2515-install-preparation.md) · [Linux kernel source](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel) · [Firmware policy](firmware/README.md)

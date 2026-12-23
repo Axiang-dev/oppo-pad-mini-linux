@@ -1,6 +1,8 @@
-# OPPO Pad Mini 安装前准备
+# 安装 ArmadaOS 前的引导与分区检查
 
 适用机型为 **OPD2515**。先备份平板上的个人数据，并确认有适用于这台设备的 ColorOS 恢复途径。Bootloader 解锁和重新分区可能清除平板数据。 [Android Bootloader 解锁说明](https://source.android.com/docs/core/architecture/bootloader/locking_unlocking)
+
+Preview 2 的安装器使用已有的 GBL/BDS 和双系统分区。若设备仍是原厂布局，先确认本机的 GBL 与分区准备方案，再进入安装流程。解锁和分区调整属于安装器之外的操作。
 
 ## 1. 确认 Fastboot 和 BDS
 
@@ -15,7 +17,7 @@ fastboot -s $serial getvar product
 fastboot -s $serial getvar unlocked
 ```
 
-同款设备的 GBL Fastboot 参考值是 `canoe`。它标识 Fastboot 环境，解锁状态单独查询。部分实现不提供 `unlocked` 变量，此时查阅设备支持的 Bootloader 状态查询方式。ColorOS 的锁定属性反映它收到的启动状态。BDS 的部分启动配置会改变 Android 的报告。先从 BDS 选 **Normal Boot**，确认能回 ColorOS，再开启 USB 调试并授权电脑。系统安装器使用已有的 GBL/BDS。 [同款设备的 GBL 菜单核验参考](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release#4-如何进入-gbl-fastboot详细分步指南)
+同款设备在 GBL Fastboot 中的 `product` 参考值是 `canoe`。另外用 Bootloader 状态查询确认解锁。若当前 Fastboot 不提供 `unlocked`，以设备支持的 Bootloader 查询方式为准。BDS 的启动选择会影响 ColorOS 看到的锁定状态。随后在 BDS 选 **Normal Boot**，确认能回 ColorOS，再开启 USB 调试并授权电脑。 [同款设备的 GBL 菜单参考](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release#4-如何进入-gbl-fastboot详细分步指南)
 
 ## 2. 核对双系统分区
 
@@ -40,6 +42,12 @@ adb -s $serial shell ls -l /dev/block/by-name/userdata /dev/block/by-name/armada
 
 已有上述布局时，可以继续安装。若仍是原厂布局、容量不足或分区已被其他系统使用，请停在这里。安装工具只使用已有分区，不创建或移动分区。请勿套用其他平板的扇区编号。
 
+### 原厂布局的分区参考
+
+同款 OPD2515 的 macOS 项目记录了在已 Root 的 ColorOS 下备份 GPT、缩小 userdata 的 F2FS，再调整分区表的过程。可参考它的操作环境和顺序。 [同款设备的分区教程](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/FIRST_TIME_INSTALL.md#第-2-步备份-gpt无损缩小-userdata-并划出-p16-unixnu)
+
+请以本页表格为准准备 ArmadaOS 分区，并按本机实际容量计算边界。参考教程中的 unixnu 分区名、分区顺序和扇区编号属于 macOS 布局。准备好后，回到本页核对分区，再运行 Windows 安装器。
+
 ## 3. 选择安装路线
 
 ### ColorOS 与 ArmadaOS 双系统
@@ -49,8 +57,6 @@ adb -s $serial shell ls -l /dev/block/by-name/userdata /dev/block/by-name/armada
 3. 重启时在 BDS 选 `EFI/Armada/NativeArmadaLocal.efi` 进入 ArmadaOS。要切回 ColorOS，正常重启选 **Normal Boot**。
 4. 安装包初始文件系统为 32 GiB。已有分区更大时，可以[选择系统容量](storage.zh-CN.md)。
 
-### 单系统与日常只使用 ArmadaOS
+### 日常只使用 ArmadaOS
 
-**当前没有可用的纯 ArmadaOS 单系统安装路线。** 现有安装器从本机 ColorOS 读取固件、扬声器校准和蓝牙地址，借助 ColorOS 的存储与 ADB 完成写入。删除 ColorOS 后的安装和恢复流程尚未实现。
-
-如果只是日常使用 ArmadaOS，建议保留双系统布局，开机时在 BDS 选择 ArmadaOS。这样仍可通过 Normal Boot 返回 ColorOS。
+日常开机在 BDS 选 ArmadaOS 即可。保留 ColorOS 用于固件采集、安装和恢复。当前版本的安装和恢复流程适用于保留 ColorOS 的双系统，暂未提供移除 ColorOS 的安装方式。
