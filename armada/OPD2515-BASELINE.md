@@ -1,6 +1,6 @@
 # OPD2515 ArmadaOS rebuild baseline
 
-The tested tablet reports Armada 44, build `20261109.dfed5d6`. Its OS build ID matches the pinned ARM64 OCI image. The tablet has device-specific system changes on top of that base. The table describes Preview 2 (#184). This branch pins #186 in `opd2515-build.lock.json`. Its speaker units and helpers use `/run` so the persistent desktop can write packages directly to disk. See [host checks](../docs/experiments.md#maintenance-186-host-checks).
+The tested tablet reports Armada 44, build `20261109.dfed5d6`. Its OS build ID matches the pinned ARM64 OCI image. The tablet has device-specific system changes on top of that base. The table describes Preview 2 (#184). This branch pins #187 in `opd2515-build.lock.json`. Its speaker units and helpers use `/run` so the persistent desktop can write packages directly to disk. See [host checks](../docs/experiments.md#maintenance-187-host-checks).
 
 | Component | Preview 2 behavior |
 | --- | --- |

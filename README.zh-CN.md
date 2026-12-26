@@ -1,6 +1,6 @@
 # OPPO Pad Mini 的 ArmadaOS
 
-> 本分支用于测试 #186 内核，尚未完成实机验证。日常安装请使用 Preview 2 的安装器和配套文件。
+> 本分支用于测试 #187 内核，尚未完成实机验证。日常安装请使用 Preview 2 的安装器和配套文件。
 
 [English](README.md) · [下载 Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [中文安装指南](docs/opd2515-user-install.zh-CN.md)
 

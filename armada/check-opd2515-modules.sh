@@ -19,4 +19,4 @@ for module in hci_uart btqca btbcm ucsi_glink qcom-spmi-adc5-gen3 pmic_glink \
     fi
 done
 # The OTG loader must match the connector driver's parameter interface.
-modinfo -b "$root" -k "$release" -p ucsi_glink | grep '^opd2515_otg_trial:' >/dev/null
+modinfo -b "$root" -k "$release" -p ucsi_glink | grep '^opd2515_otg_enable:' >/dev/null

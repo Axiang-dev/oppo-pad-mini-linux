@@ -92,7 +92,7 @@ if [[ "$external_radio" == 1 ]]; then
 fi
 "${make_out[@]}" olddefconfig
 grep -Fxq 'CONFIG_OPD2515_ICC_BOOT_QUIRKS=y' "$out/.config"
-grep -Fxq 'CONFIG_OPD2515_VISUAL_ENTRY=y' "$out/.config"
+grep -Fxq '# CONFIG_OPD2515_VISUAL_ENTRY is not set' "$out/.config"
 "${make_out[@]}" -o "$dtb" -j"$jobs" Image modules
 test "$(cat "$out/include/config/kernel.release")" = "${pin[1]}"
 # Restrict private inputs separately from the public kernel module tree.

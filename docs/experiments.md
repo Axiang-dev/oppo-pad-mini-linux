@@ -73,6 +73,29 @@ See [evidence.md](evidence.md) for the current classification.
   powered on. The owner confirmed Bluetooth worked. The USB hub failed on
   the third insertion. No serial log was captured for that insertion.
 
+### Maintenance #187 host checks
+
+[Kernel 4cd21aa](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/4cd21aa169e20582faa131ed8f872c7a0c313f16)
+uses module release `7.4.0-rc1-opd2515-maint3` on the existing test branch.
+
+- Host build. The embedded config disables the visual probe and the linked
+  kernel retains the interconnect protection symbols. The driver core, memory,
+  UFS and DWC3 paths no longer carry the visual markers. Verify cold boot
+  because an earlier build stalled before the interconnect split.
+- Host simulation. Ten cycles using the C driver functions and mock timers
+  covered missing firmware detach, a new CID check, timer wrap and the
+  five-second role deadline. UCSI disconnect clears a stale power request.
+  The loader prefers the new enable option and supports Preview 2. Firmware
+  transaction timeouts still block retries because late replies are ambiguous.
+  Test hub-at-boot, repeated insertion and USB device mode.
+- Source comparison. All 238 startup commands match the old panel stream.
+  Startup timing stays unchanged. Shutdown now sends two DCS commands with
+  10 and 120 ms waits. Test sleep and wake at 120 and 144 Hz.
+- Packaging. EFI, initramfs, config and module archive passed host checks.
+  Both staging paths installed matching services and 1,735 readable module
+  files and indexes each. Verify RPM persistence, audio and Bluetooth after
+  reboot before merging. No tablet write or release update was performed.
+
 ### Maintenance #186 host checks
 
 The test branch pins [kernel e6f70be](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/e6f70bedd99b9fb598ec5d89439db1a4af1ae963)

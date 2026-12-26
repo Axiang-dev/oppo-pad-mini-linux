@@ -15,7 +15,7 @@ On one OPD2515, installation verified the full 32 GiB root image before applying
 
 ## Maintenance candidate
 
-Maintenance #186 has passed host checks only. It keeps software under `/usr` on disk, refreshes Bluetooth and controller services, and restores Preview 2 USB behavior. Repeated USB insertion still needs device testing. See the
+Maintenance #187 has passed host checks only. It keeps software under `/usr` on disk, refreshes Bluetooth and controller services, and bounds USB host-role retries. Repeated USB insertion still needs device testing. See the
 [maintenance verification record](experiments.md#preview-2-maintenance-candidate)
 for the host checks and pending device tests.
 
