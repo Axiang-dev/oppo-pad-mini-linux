@@ -204,6 +204,7 @@ if [ -e "$base/diagnostic-console" ]; then
     $bb cat >"$units/opd2515-armada-console.service" <<'SERVICE'
 [Unit]
 Description=OPD2515 Armada diagnostic console
+ConditionPathExists=/run/opd2515-armada/diagnostic-console
 After=multi-user.target
 
 [Service]
@@ -213,11 +214,22 @@ StandardInput=tty
 StandardOutput=tty
 StandardError=tty
 TTYPath=/dev/ttyGS0
+Restart=always
+RestartSec=3s
 SERVICE
     [ $? -eq 0 ] || fail 'write ACM console unit'
     $bb mkdir -p "$units/opd2515-armada-probe.target.wants" || fail 'create diagnostic unit directory'
     $bb ln -s ../opd2515-armada-console.service "$units/opd2515-armada-probe.target.wants/opd2515-armada-console.service" ||
         fail 'enable ACM console unit'
+    # A stale ACM shell can survive suspend without accepting writes.
+    # Queue the reopen after resume without blocking the sleep transaction.
+    resume_dir="$units/systemd-suspend.service.d"
+    $bb mkdir -p "$resume_dir" || fail 'create diagnostic resume directory'
+    $bb cat >"$resume_dir/opd2515-console.conf" <<'RESUME'
+[Service]
+ExecStartPost=-/usr/bin/systemctl --no-block try-restart opd2515-armada-console.service
+RESUME
+    [ $? -eq 0 ] || fail 'write diagnostic console resume rule'
 else
     $bb ln -sf /dev/null "$units/opd2515-armada-console.service" || fail 'mask ACM console unit'
 fi

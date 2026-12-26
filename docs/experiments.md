@@ -85,7 +85,7 @@ on the Bluetooth UART at `898000.serial`. The stack included
 masks the OPD2515 WCN7750 serial interrupt while the serial core suspends the
 port. A normal shutdown keeps its own mask until startup. The early wake
 return restores the previous interrupt depth. The separate wake IRQ is
-unchanged. This addresses the observed race hypothesis, pending hardware tests.
+unchanged. The race is a working explanation for the earlier failure.
 
 The repository scan matched 57 files by board and panel identifiers before
 the change. Targeted review also covered serial core and GENI. This build
@@ -95,11 +95,32 @@ routine GMU logging. It retains display handoff, audio overrides and the
 
 Local ARM64 build, embedded configuration and initramfs checks, EFI pair and module checksums, USB CID simulation, Bluetooth address tests and service staging from both source and cached seed passed. These checks do not exercise physical suspend.
 
-For device testing, confirm `7.4.0-rc1-opd2515-maint4`, pair a mouse and
-repeat suspend and resume with and without USB attached. Check movement
-without toggling Bluetooth, interrupt counts, the kernel journal for disabled
-IRQs and HCI timeouts, then sound and hub reconnection. Keep #187 available
-until the new image passes.
+#### Device observations
+
+On OPD2515, the diagnostic build of kernel `378ab7b763d177058c4a6f28c233898bbc04b40d`
+with system sources `04467af997e8acf3a75dee3277dbafb1adb6cb59` reported
+`7.4.0-rc1-opd2515-maint4` (#188). The private build used
+`build-initramfs.py --diagnostic-console`, `make Image` and
+`build-boot-pair.py --entry-name NativeTest188`. SHA-256 values for this boot:
+
+| File | SHA-256 |
+| --- | --- |
+| Embedded configuration | `94e42110e2f2fa8aae73bf9bb01d3fe8957671e543a9d54a81d1a0a0b93623f2` |
+| NativeTest188.efi | `e84bae015e6df4765c10fced6557175ee295b0546c98eb2e7cc3cc725a108a1b` |
+| NativeTest188.img | `e6160b1c75486577868246faccb6936c30be884f00dfb13dad4755e0dd49139f` |
+
+The same boot recorded two s2idle cycles and zero suspend failures.
+IRQ 159 reported zero unhandled interrupts at both samples. No HCI command
+timeout or IRQ shutdown appeared. A frame reassembly error at 5.61 seconds
+preceded successful UART setup. The owner confirmed mouse input after wake.
+Later samples showed a disconnected paired device and repeated HID registration.
+Continuous connectivity remains unverified.
+
+Windows could enumerate COM20 but writes timed out. Restarting the tablet
+console service restored access. The previous service state at failure was
+unknown. The diagnostic candidate retries shell exits and queues a restart
+of an active console after systemd suspend. The public boot still masks
+the console. Run `bash tests/test-diagnostic-console.sh` to verify both paths.
 
 ### Maintenance #187 device tests
 

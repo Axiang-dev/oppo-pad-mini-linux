@@ -15,7 +15,7 @@ On one OPD2515, installation verified the full 32 GiB root image before applying
 
 ## Maintenance candidate
 
-Maintenance #188 targets Bluetooth loss during sleep. Device verification is pending.
+Maintenance #188 targets Bluetooth loss during sleep. The owner confirmed mouse input after waking. Two s2idle cycles completed without the earlier IRQ shutdown. The USB diagnostic console needed manual recovery. Public images keep this console disabled.
 On #187 with the updated USB module, three hub connections worked while awake
 and a test file under `/usr/bin` survived reboot. See the
 [maintenance verification record](experiments.md#preview-2-maintenance-candidate)

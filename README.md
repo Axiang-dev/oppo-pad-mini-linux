@@ -1,6 +1,6 @@
 # ArmadaOS for OPPO Pad Mini
 
-> This branch tests kernel #188. Device tests are pending. For installation, use the Preview 2 installer and its matching assets.
+> This branch tests kernel #188. The Bluetooth mouse worked after sleep on one tablet. Repeated tests are ongoing. For installation, use the Preview 2 installer and its matching assets.
 
 [简体中文](README.zh-CN.md) · [Download Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [Installation guide](docs/installation.md)
 
