@@ -109,8 +109,8 @@ with system sources `04467af997e8acf3a75dee3277dbafb1adb6cb59` reported
 | NativeTest188.efi | `e84bae015e6df4765c10fced6557175ee295b0546c98eb2e7cc3cc725a108a1b` |
 | NativeTest188.img | `e6160b1c75486577868246faccb6936c30be884f00dfb13dad4755e0dd49139f` |
 
-The same boot recorded two s2idle cycles and zero suspend failures.
-IRQ 159 reported zero unhandled interrupts at both samples. No HCI command
+The same boot recorded three s2idle cycles and zero suspend failures.
+IRQ 159 reported zero unhandled interrupts at all three wake checks. No HCI command
 timeout or IRQ shutdown appeared. A frame reassembly error at 5.61 seconds
 preceded successful UART setup. The owner confirmed mouse input after wake.
 Later samples showed a disconnected paired device and repeated HID registration.
@@ -121,6 +121,14 @@ console service restored access. The previous service state at failure was
 unknown. The diagnostic candidate retries shell exits and queues a restart
 of an active console after systemd suspend. The public boot still masks
 the console. Run `bash tests/test-diagnostic-console.sh` to verify both paths.
+
+On the third cycle, the diagnostic rules from `7ad13ab` were loaded into
+`/run/systemd/system` on the same boot. Suspend exited at 3754.060 s.
+The console became active at 3754.099 s with a new PID (67118 to 68731).
+COM20 accepted commands without manual recovery. The mouse registered at
+3765.980 s and the owner confirmed input. A later snapshot showed no active
+Bluetooth connections. This verifies one runtime recovery. Booting the
+rebuilt diagnostic image and testing after cable removal remain pending.
 
 ### Maintenance #187 device tests
 
