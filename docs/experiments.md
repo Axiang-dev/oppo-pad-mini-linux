@@ -81,16 +81,31 @@ A fresh package install still needs testing. Bluetooth timed out on command
 `0x0c01` during a sleep cycle and failed subsequent QCA version reads. After
 reboot the controller was off. A manual power-on restored a connection.
 
-On two failed hub insertions, the connector notification arrived but all
+On two unsuccessful hub tests, a CID notification arrived but all
 three early CID reads returned zero. Holding DWC3 active did not prevent
-the failure. In one case a manual check about 113 seconds after insertion
+the failure. In one case a manual check about 113 seconds after the notification
 returned one. A firmware detection request then restored the keyboard and
-receiver. This gives an upper bound, not the exact time CID became ready.
+receiver. The physical insertion time was not measured.
 
 [Follow-up module 54b438a](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/54b438a9cd117b42ba7206d1fce18083b9506f90)
 keeps the same module ABI and adds bounded retries on zero replies only.
 A host simulation reproduced late readiness and tested cancellation on
-connection changes or errors. Automatic recovery needs hardware confirmation.
+connection changes or errors.
+
+The tablet loaded the replacement module on the next boot. Its running build
+ID matched `60242542bf317e844cd4d6e3ff27a7b8c9fef16f`. The owner confirmed
+Bluetooth mouse operation and three successful hub tests. All three enumerated
+the VGN N75 keyboard and Logitech receiver without manual intervention.
+
+| Cycle | First CID notification (seconds since boot) | Driver redetection | Firmware power acknowledgement |
+| --- | --- | --- | --- |
+| 1 | 95.677 | 108.003 | 108.341 |
+| 2 | 126.185 | None | 140.412 |
+| 3 | 158.304 | 182.753 | 182.968 |
+
+Each first CID event followed detachment by almost exactly ten seconds.
+It does not establish when the plug was inserted. These tests cover repeated
+USB connections while awake. Bluetooth recovery after sleep remains open.
 
 ### Maintenance #187 host checks
 
