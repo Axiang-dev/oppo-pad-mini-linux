@@ -729,3 +729,11 @@ Inside SteamLinuxRuntime_4-arm64, importing the generated settings with a
 synthetic non-630 SteamAppId and a simulated Proton session, then running
 vulkaninfo with the resulting environment, reported Adreno (TM) 829 and
 turnip Mesa driver. This checks driver discovery only, not another game's FPS.
+
+## Steam desktop setup on NativeTest188
+
+Both URLs returned reason 5 with stage one complete and stage two incomplete.
+Steam's own completion method changed both reasons to 0. The tester confirmed
+access. The staged helper returned complete on the repaired desktop.
+The mock tests cover lock exclusions and module changes. Automatic triggering
+on a newly installed image still needs device testing.

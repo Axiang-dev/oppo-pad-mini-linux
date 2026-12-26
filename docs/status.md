@@ -50,3 +50,14 @@ runs as armada at boot and on Steam library changes. It targets Proton 11.0
 Steam games using this Proton get the devel ICD. Only Alien Swarm (630) gets sysmem and 720p launch options.
 For a late install, restart opd2515-turnip.service before relaunching the game.
 Neither service has been verified on a fresh tablet installation.
+
+### Steam desktop setup recovery
+
+Test images watch Steam startup and registry changes as the armada user.
+For the [Steam Deck desktop setup issue](https://github.com/ValveSoftware/steam-for-linux/issues/13910),
+the helper asks the running client to finish stage two only when stage one
+is complete and both Store and Community report setup lock code 5.
+It skips parental, kiosk and Remote Play locks. It uses the existing local
+Steam helper on loopback and python3-websocket-client. It does not enable
+debugging or change the launcher. Client updates may change the internal
+module IDs. Check `journalctl -u opd2515-steam-setup.service` if tabs stay grey.

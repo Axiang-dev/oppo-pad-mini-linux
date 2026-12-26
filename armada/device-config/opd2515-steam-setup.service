@@ -1,0 +1,12 @@
+[Unit]
+Description=Recover incomplete Steam desktop setup on OPD2515
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=armada
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+TimeoutStartSec=100
+ExecStart=/usr/bin/python3 -I /etc/opd2515/steam-setup.py

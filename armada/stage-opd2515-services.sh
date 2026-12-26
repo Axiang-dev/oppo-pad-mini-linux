@@ -20,7 +20,9 @@ install -D -m 0644 "$assets/90-opd2515-no-internal-controller.conf" \
 
 install -m 0644 "$assets/../../scripts/grow-armada.py" "$root/etc/opd2515/grow-armada.py"
 install -m 0644 "$assets/turnip-proton.py" "$root/etc/opd2515/turnip-proton.py"
-units=(opd2515-grow.service opd2515-turnip.service opd2515-turnip.path
+install -m 0644 "$assets/steam-setup.py" "$root/etc/opd2515/steam-setup.py"
+install -m 0644 "$assets/opd2515-steam-setup.service" "$root/etc/systemd/system/opd2515-steam-setup.service"
+units=(opd2515-steam-setup.path opd2515-grow.service opd2515-turnip.service opd2515-turnip.path
        opd2515-otg-sleep-inhibit.service opd2515-power-telemetry.service
        opd2515-xpad.service opd2515-playstation.service opd2515-bluetooth-address.service)
 for unit in "${units[@]}"; do

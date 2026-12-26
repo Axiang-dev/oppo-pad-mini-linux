@@ -1,0 +1,9 @@
+[Unit]
+Description=Check Steam desktop setup on client startup and first sign-in
+
+[Path]
+PathChanged=/var/home/armada/.steam/steam.pid
+PathChanged=/var/home/armada/.steam/registry.vdf
+
+[Install]
+WantedBy=multi-user.target
