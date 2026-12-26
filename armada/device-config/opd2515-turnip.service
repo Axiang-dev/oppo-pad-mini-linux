@@ -1,0 +1,12 @@
+[Unit]
+Description=Configure Alien Swarm for Adreno 829 on ARM Proton
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=armada
+NoNewPrivileges=yes
+ExecStart=/usr/bin/python3 -I /etc/opd2515/turnip-630.py
+
+[Install]
+WantedBy=multi-user.target

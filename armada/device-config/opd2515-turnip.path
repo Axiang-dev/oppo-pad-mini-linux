@@ -1,0 +1,9 @@
+[Unit]
+Description=Detect Steam installation of ARM Proton
+
+[Path]
+PathChanged=/var/home/armada/.local/share/Steam/steamapps/common/Proton 11.0 (ARM64)/proton
+PathChanged=/var/home/armada/.local/share/Steam/steamapps/common
+
+[Install]
+WantedBy=multi-user.target

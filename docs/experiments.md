@@ -711,3 +711,13 @@ The original plan for the RAM-only display experiment was to:
 
 Do not repeat EXP-023 packet-width change as the next variable. Do not combine
 DSI MISR with DSC, PHY, GPIO, or brightness changes.
+
+## NativeTest188 storage and Alien Swarm
+
+Online resize2fs grew ext4 from 32 GiB to 36,490,235 blocks of 4096 bytes
+on the existing sda17. The ext4 error count was zero afterwards.
+With ARM Proton 11.0 and the host devel Turnip ICD exposed via /run/host,
+DXVK selected Adreno 829 at 1280x720. GPU execution advanced by 13.06 s
+and the tester confirmed movement and firing in a mission. This was a manual
+deployment. The automated service staging and game scope have separate
+fixture tests in tests/test-device-services.sh and tests/test-grow-armada.py.

@@ -1,0 +1,13 @@
+[Unit]
+Description=Grow ext4 within armada-root on first boot
+After=local-fs.target
+ConditionPathExists=!/var/lib/opd2515-grow/complete
+
+[Service]
+Type=oneshot
+StateDirectory=opd2515-grow
+ExecStart=/usr/bin/python3 -I /etc/opd2515/grow-armada.py --first-boot-max
+ExecStartPost=/usr/bin/touch /var/lib/opd2515-grow/complete
+
+[Install]
+WantedBy=multi-user.target

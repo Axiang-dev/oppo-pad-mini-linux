@@ -33,6 +33,8 @@ jobs:
 
       - name: Test onboard Bluetooth initialization
         run: python3 -B tests/test-bluetooth-address.py
+      - name: Test root filesystem growth
+        run: python3 -B tests/test-grow-armada.py
 
       - name: Test device service staging
         run: bash tests/test-device-services.sh

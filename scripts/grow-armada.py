@@ -34,7 +34,7 @@ def inspect():
     uevent = dict(line.split("=", 1) for line in (SYS / "uevent").read_text().splitlines() if "=" in line)
     if (not stat.S_ISBLK(info.st_mode) or DEVICE.is_symlink() or
             info.st_rdev != Path("/").stat().st_dev or (SYS / "dev").read_text().strip() != number or
-            uevent.get("PARTNAME") != "armada-root" or not uevent.get("PARTUUID")):
+            uevent.get("PARTNAME") != "armada-root"):
         raise ValueError("当前根目录与预期的 armada-root 分区不符。")
     mounts = [row.split() for row in Path("/proc/self/mountinfo").read_text().splitlines()]
     roots = [row for row in mounts if row[4] == "/"]
@@ -49,7 +49,11 @@ def inspect():
     if (fields["Filesystem volume name"] != "armada-root" or fields["Filesystem state"] != "clean"
             or block != 4096 or not 32 * GIB <= size <= capacity):
         raise ValueError("文件系统标签、状态或容量异常，停止扩容。")
-    return Root(uevent["PARTUUID"] + ":" + fields["Filesystem UUID"], block, size, capacity)
+    partuuid = uevent.get("PARTUUID") or subprocess.check_output(
+        ["blkid", "-p", "-s", "PART_ENTRY_UUID", "-o", "value", str(DEVICE)], env=ENV, text=True).strip()
+    if not partuuid or int(Path("/sys/fs/ext4/sda17/errors_count").read_text()):
+        raise ValueError("Missing partition UUID or ext4 errors detected")
+    return Root(partuuid + ":" + fields["Filesystem UUID"], block, size, capacity)
 
 
 def target_bytes(root, choice):
@@ -64,18 +68,21 @@ def target_bytes(root, choice):
     return size
 
 
-def run(choice):
+def run(choice, *, first_boot=False):
     before = inspect()
     print(f"armada-root   文件系统 {before.size/GIB:.2f} GiB   分区 {before.capacity/GIB:.2f} GiB")
     if choice is None:
         print("仅查看。扩容时指定 --grow 64 或 --grow max。")
+        return
+    if first_boot and before.size != 32 * GIB:
+        print("Preserving existing filesystem size")
         return
     wanted = target_bytes(before, choice)
     if wanted == before.size:
         print("已达到目标大小。")
         return
     print(f"计划在线扩展 {DEVICE} 的 ext4 到 {wanted/GIB:.2f} GiB。分区边界保持不变。")
-    if input("请先备份并接通电源。输入 GROW 继续，其他输入取消：").strip() != "GROW":
+    if not first_boot and input("请先备份并接通电源。输入 GROW 继续，其他输入取消：").strip() != "GROW":
         print("已取消。")
         return
     if inspect() != before:
@@ -89,11 +96,13 @@ def run(choice):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--grow", metavar="GiB|max")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--first-boot-max", action="store_true", help="Grow to partition size without prompting")
+    modes.add_argument("--grow", metavar="GiB|max")
     options = parser.parse_args()
     if os.geteuid() != 0:
         sys.exit("请在 ArmadaOS 桌面用 sudo python3 -I grow-armada.py 运行。")
     try:
-        run(options.grow)
+        run("max" if options.first_boot_max else options.grow, first_boot=options.first_boot_max)
     except (ValueError, KeyError, OSError, EOFError, subprocess.CalledProcessError) as exc:
         sys.exit(f"停止。{exc}")

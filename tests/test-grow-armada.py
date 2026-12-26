@@ -15,6 +15,14 @@ root = tool.Root("test", 4096, 32 * G, 139 * G + 512)
 
 
 class GrowthTests(unittest.TestCase):
+    def test_first_boot(self):
+        full = tool.Root(root.identity, 4096, 139 * G, root.capacity)
+        custom = tool.Root(root.identity, 4096, 64 * G, root.capacity)
+        with patch.object(tool, "inspect", side_effect=[root, root, full, full, custom]), patch.object(tool.subprocess, "run") as call:
+            for _ in range(3):
+                tool.run("max", first_boot=True)
+            call.assert_called_once_with(["resize2fs", str(tool.DEVICE), str(139 * G // 4096)], env=tool.ENV, check=True)
+
     def test_bounds(self):
         self.assertEqual(tool.target_bytes(root, "max"), 139 * G)
         self.assertEqual(tool.target_bytes(root, "96"), 96 * G)
