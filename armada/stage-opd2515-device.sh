@@ -31,6 +31,7 @@ fi
     cd "$boot/local-inputs"
     sha256sum --strict -c SHA256SUMS
 )
+python3 "$here/stage-opd2515-profile.py" "$root"
 fw="$root/usr/lib/firmware"
 for path in qcom qcom/opd2515 qca; do
     test "$(realpath -m -- "$fw/$path")" = "$fw/$path"

@@ -30,6 +30,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends e2fsprogs kmod pigz skopeo umoci xz-utils shellcheck
+          python3 -B tests/test-device-profile.py
           bash -n armada/build-opd2515-ci-rootfs.sh
           bash -n armada/stage-opd2515-prebuilt-rootfs.sh
           shellcheck armada/build-opd2515-ci-rootfs.sh armada/stage-opd2515-prebuilt-rootfs.sh

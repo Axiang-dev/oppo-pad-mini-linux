@@ -2,6 +2,13 @@
 
 [Rootfs Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) is the current public installation image for an OPD2515 with a prepared ColorOS dual-boot layout. [Installation guide](installation.md) · [Build inputs](../armada/opd2515-build.lock.json) · [Upstream alignment work on the development branch (Chinese)](opd2515-upstream-plan.zh-CN.md)
 
+## Upstream alignment branch
+
+The offline rootfs builders now add an exact OPD2515 model entry. A temporary
+copy on the tablet identified the device and SM8845. The installed system was
+unchanged. Full image boot, user setting migration and performance tuning
+remain unverified. [Isolated test](experiments.md#opd2515-profile-in-an-isolated-root)
+
 ## Preview 2 device results
 
 On one OPD2515, installation verified the full 32 GiB root image before applying the per-device files. It then verified the firmware overlay and the EFI files. The owner confirmed the following at the desktop. [Installation and boot evidence](experiments.md#armadaos-installer-build-verification)

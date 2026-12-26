@@ -17,6 +17,35 @@ empty SoC, core lists and GPU maximum, gamepad quirk `none` and suspend mode
 `s2idle`. The online CPUs were 0–7. The two cpufreq related CPU lists were
 0–5 and 6–7. These observations alone do not establish a tuning policy.
 
+## OPD2515 profile in an isolated root
+
+Direct device evidence using #188 and the locked Armada base on an OPD2515.
+The system project started at `21fee2fc1ba53ac555f54226f29c2201865892cc`.
+The upstream files matched the [pinned source](https://github.com/armada-os/armada/tree/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr).
+
+| Input or output | SHA-256 |
+| --- | --- |
+| Build lock | `e2b0f4223499c935c147dd44b9214a7b7dc604f97049d795b0e3c808b134ab7c` |
+| Original device-env | `71794e9fda1455932e9026d8443eaf8fbf84c45eb3bd7f63560564495de5422e` |
+| defaults.conf | `3e195ac299bfcb19ae6d09b13a456709052fdc9a981aa93c940494ca18e95f63` |
+| stage-opd2515-profile.py | `47687a9c19160edea9cf78f8676facc7444d6c0a15f470db8287a17e19452297` |
+| oppo-pad-mini.conf | `00769d39c7beba2fa457a7d0bfadf3cb884b07db7381743eb9715204a731e596` |
+| Staged device-env | `2ed38cb86ef43faa461b1768ce1c0dd1c69c24f7ecdb479f5b442bb285deeeda` |
+
+As the unprivileged desktop user, copy the original device-env, os-release,
+defaults.conf and retroid-pocket-duo.conf into a temporary root retaining
+their paths. Run `python3 armada/stage-opd2515-profile.py "$root"` twice.
+Compare the original and staged scripts with
+`ARMADA_DEVICE_DIR="$root/usr/lib/armada/devices"` and ARMADA_MODEL unset
+to read the tablet's real DT. Repeat with ARMADA_MODEL set to each control.
+
+Of 31 fields only ID, name and SoC changed, to `oppo-pad-mini`,
+`OPPO Pad Mini` and `SM8845`. Retroid Pocket Duo, OPPO Pad Mini without
+the suffix, OPPO Pad Mini OPD2515 Pro and unknown matched their previous
+outputs. Repeat staging was byte-identical. The temporary root was removed
+and the live script hash was unchanged. No image was flashed or booted.
+Offline regressions use `python3 -B tests/test-device-profile.py`.
+
 ## Evidence classes
 
 Every statement must identify one of these classes:

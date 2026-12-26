@@ -67,6 +67,10 @@ bash "$repo/armada/check-opd2515-modules.sh" "$root" "$release"
 cmp "$repo/armada/device-config/opd2515-bluetooth-address.service" \
     "$root/etc/systemd/system/opd2515-bluetooth-address.service"
 
+cmp "$repo/armada/device-config/oppo-pad-mini.conf" \
+    "$root/usr/lib/armada/devices/oppo-pad-mini.conf"
+test -x "$root/usr/libexec/armada/device-env"
+
 stage="$scratch/output"
 mkdir -m 0700 -- "$stage"
 image="$scratch/armada-root.ext4"

@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Exercise offline model selection without downloading the Armada image."""
+
+import hashlib
+from importlib.util import module_from_spec, spec_from_file_location
+import os
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = spec_from_file_location("profile_stage", ROOT / "armada/stage-opd2515-profile.py")
+stage = module_from_spec(spec)
+spec.loader.exec_module(stage)
+
+# Small executable fixture following the pinned device-env control flow.
+ENV = b'''#!/bin/bash
+set -eu
+device_dir=$ARMADA_DEVICE_DIR
+source "$device_dir/defaults.conf"
+model=$ARMADA_MODEL
+case "$model" in
+    "Retroid Pocket Duo") profile=retroid-pocket-duo ;;
+    *) profile= ;;
+esac
+if [[ -n "$profile" && -r "$device_dir/$profile.conf" ]]; then
+    source "$device_dir/$profile.conf"
+fi
+echo "$ARMADA_DEVICE_ID|$ARMADA_DEVICE_NAME|$ARMADA_SOC_CLASS|$ARMADA_GAMEPAD_QUIRK"
+'''
+DEFAULTS = b"""ARMADA_DEVICE_ID=unknown
+ARMADA_DEVICE_NAME=unknown
+ARMADA_SOC_CLASS=
+ARMADA_GAMEPAD_QUIRK=none
+"""
+
+
+class DeviceProfile(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.devices = self.root / "usr/lib/armada/devices"
+        self.devices.mkdir(parents=True)
+        self.release = self.root / "usr/lib/os-release"
+        self.release.write_bytes(b"ID=armada\n")
+        self.env = self.root / "usr/libexec/armada/device-env"
+        self.env.parent.mkdir(parents=True)
+        self.env.write_bytes(ENV)
+        self.defaults = self.devices / "defaults.conf"
+        self.defaults.write_bytes(DEFAULTS)
+        self.target = self.devices / "oppo-pad-mini.conf"
+        (self.devices / "retroid-pocket-duo.conf").write_bytes(
+            b"ARMADA_DEVICE_ID=retroid-pocket-duo\nARMADA_SOC_CLASS=SM7750\n")
+        pins = patch.multiple(stage, ENV_SHA256=hashlib.sha256(ENV).hexdigest(),
+                              DEFAULTS_SHA256=hashlib.sha256(DEFAULTS).hexdigest())
+        pins.start()
+        self.addCleanup(pins.stop)
+
+    def identify(self, model):
+        return subprocess.check_output(["bash", str(self.env)], text=True, env={
+            "PATH": os.defpath, "ARMADA_DEVICE_DIR": str(self.devices), "ARMADA_MODEL": model,
+        }).strip()
+
+    def test_only_exact_model_changes_and_cached_base_is_repeatable(self):
+        others = ["Retroid Pocket Duo", "OPPO Pad Mini", "OPPO Pad Mini OPD2515 Pro", "unknown"]
+        before = [self.identify(model) for model in others]
+        self.assertEqual(self.identify("OPPO Pad Mini OPD2515"), "unknown|unknown||none")
+        old = os.umask(0o077)
+        try:
+            stage.stage(self.root)
+            once = self.env.read_bytes()
+            stage.stage(self.root)
+        finally:
+            os.umask(old)
+        self.assertEqual(self.identify("OPPO Pad Mini OPD2515"),
+                         "oppo-pad-mini|OPPO Pad Mini|SM8845|none")
+        self.assertEqual([self.identify(model) for model in others], before)
+        self.assertEqual(self.defaults.read_bytes(), DEFAULTS)
+        self.assertEqual(self.env.read_bytes(), once)
+        self.assertEqual(once.count(stage.ENTRY), 1)
+        self.assertEqual(self.target.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(self.env.stat().st_mode & 0o777, 0o755)
+
+    def test_unreviewed_inputs_stop_before_writing(self):
+        for path in (self.env, self.defaults, self.release, self.target):
+            with self.subTest(path=path):
+                original = path.read_bytes() if path.exists() else None
+                path.write_bytes(b"changed\n")
+                before = self.env.read_bytes()
+                with self.assertRaises(ValueError):
+                    stage.stage(self.root)
+                self.assertEqual(self.env.read_bytes(), before)
+                if original is None:
+                    self.assertEqual(self.target.read_bytes(), b"changed\n")
+                    path.unlink()
+                else:
+                    self.assertFalse(self.target.exists())
+                    path.write_bytes(original)
+
+    def test_reject_symlinks_and_live_root(self):
+        with self.assertRaises(ValueError):
+            stage.stage(Path("/"))
+        self.target.symlink_to(self.env)
+        with self.assertRaises(ValueError):
+            stage.stage(self.root)
+        self.target.unlink()
+        moved = self.devices.rename(self.root / "elsewhere")
+        self.devices.symlink_to(moved)
+        with self.assertRaises(ValueError):
+            stage.stage(self.root)
+        self.assertFalse((moved / self.target.name).exists())
+        self.assertEqual(self.env.read_bytes(), ENV)
+
+
+if __name__ == "__main__":
+    unittest.main()

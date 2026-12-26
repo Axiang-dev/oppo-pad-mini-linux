@@ -24,5 +24,6 @@ test ! -e "$root/lib/modules/$release"
 tar -xJf "$artifact/kernel-modules.tar.xz" --same-permissions -C "$root/usr"
 (umask 022; depmod -b "$root" "$release")
 
+python3 "$dir/stage-opd2515-profile.py" "$root"
 bash "$dir/stage-opd2515-services.sh" "$root"
 bash "$dir/check-opd2515-modules.sh" "$root" "$release"
