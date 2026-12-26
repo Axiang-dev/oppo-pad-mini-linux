@@ -4,6 +4,10 @@ This project is an unofficial OPD2515 Linux port. Read README.md,
 docs/status.md, and docs/evidence.md before changing code or making a status
 claim.
 
+For upstream alignment, read the [maintenance plan](docs/opd2515-upstream-plan.zh-CN.md).
+Keep work on `port/opd2515-armada-alignment`. Leave the parent test branch, main
+and published images unchanged until the owner requests otherwise.
+
 ## Technical workflow
 
 1. Use the locked ArmadaOS inputs in armada/opd2515-build.lock.json for the desktop.

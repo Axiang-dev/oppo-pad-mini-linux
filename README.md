@@ -2,7 +2,7 @@
 
 > This branch tests kernel #188. The Bluetooth mouse worked after sleep on one tablet. Repeated tests are ongoing. For installation, use the Preview 2 installer and its matching assets.
 
-[简体中文](README.zh-CN.md) · [Download Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [Installation guide](docs/installation.md)
+[简体中文](README.zh-CN.md) · [Download Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [Installation guide](docs/installation.md) · [Upstream alignment plan (Chinese)](docs/opd2515-upstream-plan.zh-CN.md)
 
 Run ARM64 Linux with KDE Plasma on the OPPO Pad Mini (**OPD2515**), powered by the **Snapdragon 8 Gen 5 (SM8845)** and Adreno 829. This unofficial port keeps ColorOS available through the GBL boot menu (BDS). [OPPO specifications](https://store.oppo.com/cn/app/product/index?skuId=39996)
 

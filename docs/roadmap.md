@@ -1,6 +1,6 @@
 # ArmadaOS roadmap
 
-[Current hardware results](status.md) · [Deployment checklist](armada-deployment-checklist.zh-CN.md)
+[Current hardware results](status.md) · [Deployment checklist](armada-deployment-checklist.zh-CN.md) · [OPD2515 upstream alignment plan and progress (Chinese)](opd2515-upstream-plan.zh-CN.md)
 
 ## Installation and maintenance
 

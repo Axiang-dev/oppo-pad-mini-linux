@@ -1,6 +1,6 @@
 # OPD2515 ArmadaOS status
 
-[Rootfs Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) is the current public installation image for an OPD2515 with a prepared ColorOS dual-boot layout. [Installation guide](installation.md) · [Build inputs](../armada/opd2515-build.lock.json)
+[Rootfs Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) is the current public installation image for an OPD2515 with a prepared ColorOS dual-boot layout. [Installation guide](installation.md) · [Build inputs](../armada/opd2515-build.lock.json) · [Upstream alignment work on the development branch (Chinese)](opd2515-upstream-plan.zh-CN.md)
 
 ## Preview 2 device results
 

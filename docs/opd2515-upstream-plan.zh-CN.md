@@ -1,0 +1,47 @@
+# OPPO Pad Mini 对齐 ArmadaOS 上游的维护计划
+
+这份文档是下一次接着做的入口。先读[当前状态](status.md)、[实测记录](experiments.md)和[构建锁](../armada/opd2515-build.lock.json)。只在 `port/opd2515-armada-alignment` 维护这轮工作。它从 `test/opd2515-maint2` 的 [21fee2f](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/21fee2fc1ba53ac555f54226f29c2201865892cc) 分出。原测试分支留作对照。主线和公开的 Preview 2 保持原状。将来是否合并、是否另发镜像由维护者另行决定。
+
+## 想做到什么
+
+用户从 BDS 启动，能直接进入可触控的桌面、打开预装的 Steam、接手柄玩游戏。重启后应用和游戏仍在，拔插和睡眠不需要手动修驱动。尽量用 ArmadaOS 原有的设备配置、游戏启动、桌面和服务。每一项本地改动都要说清适用范围、为什么需要、什么时候能删。
+
+| 层次 | 沿用的部分 | OPD2515 需要保留或补齐的部分 |
+| --- | --- | --- |
+| 启动和安装 | 沿用上游 ARM64 系统内容和构建来源 | 支持机型的 [OpenABL 安装流程](https://armadaos.dev/getting-started/flashing-to-an-sd-card/) 不能照搬。保留 ColorOS、GBL 的 BDS 菜单、独立 EFI、内核、DTB、早期根文件系统、armada-root。保留 EFI 启动器读取的无线固件，清理依据必须包括间接引用。 |
+| 设备识别 | 上游 [device-env](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/device-env) 读取设备树型号，再读机型配置 | 精确匹配 `OPPO Pad Mini OPD2515`。SoC 是 SM8845。不能借用 SM8750 身份、频率、供电、充电或散热参数。 |
+| 内核和板级硬件 | 优先复用 Linux、Qualcomm 和 [Armada 内核补丁](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/packages/kernel/patches/series) 的共用部分 | 保留经本机验证的引脚、稳压器、时钟、面板、触控、无线、声音和 Type-C 差异。让设备树描述硬件，驱动处理硬件事件，用户空间服务只负责必要的初始化和策略。 |
+| 平板输入和桌面 | KDE、Steam、InputPlumber 和外接手柄 | 平板没有内置手柄。只跳过匹配本机的[内置控制器初始化](../armada/device-config/90-opd2515-no-internal-controller.conf)，保留 USB、蓝牙、键鼠、触屏和虚拟键盘。保留桌面回退入口。 |
+| 交付和更新 | 锁定上游镜像并用 Actions 生成分段 rootfs | Agent 从每台设备自己的 ColorOS 采集所需固件、本机蓝牙地址和扬声器校准。固件、地址、校准、凭据和原始日志均不入库。未经验证不直接套用其他设备的分区或更新程序。 |
+
+[官方支持表](https://armadaos.dev/devices/supported-devices/)没有列出这台平板和 SM8845。实测 Linux 已识别本机，桌面和游戏能运行。锁定版 Armada 的机型表没有对应项，因而设备名为 unknown、SoC 和 CPU 分组为空。填表只能让上层知道它是谁。每项驱动、服务和性能策略还要分别验证。未找到面向 OPD2515 的官方完整移植教程，以下顺序是本项目的维护安排。
+
+## 对照基线
+
+- 当前系统输入为 `20261109.dfed5d6`，准确摘要见构建锁。上游更新先做源代码对照，不顺带更换镜像、内核或 Steam。对比其他版本时同时记录两端版本。
+- [内核 #188](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/378ab7b763d177058c4a6f28c233898bbc04b40d) 为 `7.4.0-rc1-opd2515-maint4`。[直接基线到 #188](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/compare/6a876df4686788cd39128b62d7fcbff62f39278f...378ab7b763d177058c4a6f28c233898bbc04b40d) 有 21 个提交、116 个文件。直接基线已含 Qualcomm for-next 的改动。先分清内核自身、外部模块、启动脚本和系统服务的归属。
+- 保留父分支中的文件系统扩容、[Turnip](../armada/device-config/turnip-proton.py) 与 [Steam 初始化修复](../armada/device-config/steam-setup.py)。旧系统上的测试结果不能代替新镜像的测试。内核仓库另行改动时，从对应内核基线开同名分支，并在本仓库单独更新锁定提交。
+
+## 顺序与验收
+
+逐项做。每次只改变一项行为，先离线测，再在有回退路径时做必要的实机测试。以下“待做”包含已有功能的复核，不表示功能全部失效。
+
+| 序号和进度 | 对照与动作 | 通过条件和失败处理 |
+| --- | --- | --- |
+| 01 待做 | 在上游的设备表和配置目录加入 OPD2515。覆盖云端镜像、本地全新构建和缓存复用。 | 核对实机的型号、ID、SoC，其他设备和未知机型输出不变，重复组装一致。脚本漂移时停止构建，回退到原始识别脚本。 |
+| 02 已核数量，待分类 | 对 #188 的 116 个文件、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
+| 03 待做 | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
+| 04 待做 | 比较上游 WCN7750 蓝牙和 ath12k 支持与本机 UART、电源、固件和唤醒路径。 | 断线冷启、Wi-Fi 重连、蓝牙鼠标和手柄、反复睡眠唤醒。地址匹配只记录通过与否。失败退回 #188 的板级实现。 |
+| 05 待做 | 对照 [armada-game-launch](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/armada-game-launch) 与 Proton 容器的实际 ICD。核查 GPU、Mesa Turnip、DXVK 和 Steam。 | 《Alien Swarm》关卡能移动和开火，DXVK 选中 Adreno 829，游戏期间 GPU 时间增加。仅 630 使用其专用参数。没有等效证据就保留现有修复。 |
+| 06 待做 | 查 `armada-guestos` 和 `steamos-manager` 失败日志，分开复核 Steam 初次设置、商店及社区灰色菜单、Xwayland 与桌面会话。 | 从任务栏正常启动，首次和再次启动均能打开菜单，已有用户偏好得到保留。单独撤回有问题的服务改动，不清游戏库。 |
+| 07 待做 | 对照通用 UCSI 和本机 PMIC GLINK 的 USB 角色与供电事件。保留 CID 复查、超时和保护。 | 接集线器冷启、电脑直连、至少三次直接拔插及睡眠恢复。保留日志辨别自动恢复与手动干预。异常回退驱动，不强制供电。 |
+| 08 待做 | 逐项核对高通音频驱动、ADSP、本机校准和开机服务。保持 /usr 持久化。 | 启动和睡醒有声、音量键正常、已安装 RPM 重启仍在。录音和外设路由单测。失败还原对应驱动或服务，禁止恢复整棵 /usr 的临时覆盖。 |
+| 09 待做 | 解开触控与 KDE 启动顺序的依赖。复核屏幕唤醒、选框残留和 Game Mode 返回桌面。 | 拔线触控冷启，120/144 Hz 唤醒，锁屏、触摸与鼠标松手正常，游戏模式可进可退。有黑屏或无法操作时继续默认 KDE，偶发问题不能以单次成功关闭。 |
+| 10 待做 | 核对 Actions、分段镜像、Agent、首启扩容和后续保留数据更新。合并重复的构建步骤，保留可复查的输入和摘要。 | 通用包不含个人数据和默认调试 Shell。对照可回退的安装、首次启动、重启、软件持久性和外设结果。只扩大现有文件系统，不更改 GPT。异常停止发版，继续使用原公开版。 |
+
+## 交接与撤回
+
+1. 先看[实验索引](experiments.md)里最近一次完成到了哪一步。每项记录输入、差异、测试方法、结果、未覆盖范围和下一步。区分源码检查、模拟、真实硬件和用户反馈。
+2. 在新分支独立提交，每次推送核对分支和提交。失败只撤回对应小改动。发布版不包含调试串口命令行。设备写入遵守 [AGENTS.md](../AGENTS.md) 的授权和范围。
+3. 若要替换已验证的本地补丁，至少提供上游等效实现、针对性测试及回退办法。若只是为了少几行代码，保留能正常工作的路径。
+4. 只有启动、应用持久性、游戏、无线、音频、USB、睡眠、安装和回退的结果都清楚，并比较过主线与此分支的回归风险后，才提议合并。这里的步骤不触发合并或发布。

@@ -8,6 +8,15 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Armada device identification baseline
+
+Direct device evidence on #188, before the [alignment work](opd2515-upstream-plan.zh-CN.md).
+The device tree reports `OPPO Pad Mini OPD2515`. Running
+`/usr/libexec/armada/device-env` on the tablet reported unknown ID and name,
+empty SoC, core lists and GPU maximum, gamepad quirk `none` and suspend mode
+`s2idle`. The online CPUs were 0–7. The two cpufreq related CPU lists were
+0–5 and 6–7. These observations alone do not establish a tuning policy.
+
 ## Evidence classes
 
 Every statement must identify one of these classes:
