@@ -127,8 +127,7 @@ On the third cycle, the diagnostic rules from `7ad13ab` were loaded into
 The console became active at 3754.099 s with a new PID (67118 to 68731).
 COM20 accepted commands without manual recovery. The mouse registered at
 3765.980 s and the owner confirmed input. A later snapshot showed no active
-Bluetooth connections. This verifies one runtime recovery. Booting the
-rebuilt diagnostic image and testing after cable removal remain pending.
+Bluetooth connections. This verifies one runtime recovery. See the next boot below.
 
 #### Rebuilt #188 diagnostic pair
 
@@ -144,6 +143,33 @@ The device tree, radio files and root filesystem image were unchanged.
 | Initramfs | `08a4490b7628aefe41236773b6d826045e31ab310e05cc33b98cefe933be75e6` |
 | NativeTest188.efi (12,800 bytes) | `a9ebae1b3747a7ad22f0f8dba4929c45024c1540a1269856eb3d4e5aa8aee895` |
 | NativeTest188.img (68,100,096 bytes) | `ae5aed7542380bb61fe398676376ab4895923bdb68fd6a91e795e30c930c153e` |
+
+After reboot the tablet reached Plasma with a new boot ID and zero
+suspend attempts. COM20 accepted commands. Before any runtime edits,
+systemd reported `Restart=always` for the console (PID 1410) and the
+`opd2515-console.conf` drop-in under `/run/systemd/system/systemd-suspend.service.d/`.
+The Bluetooth controller powered on. A frame reassembly error at 5.364 s
+again preceded successful UART setup at 6.552 s and 8.796 s.
+
+The first s2idle cycle on this boot exited at 101.576 s. The console was
+active at 101.617 s (PID 5262). COM20 answered directly after re-enumeration.
+The mouse registered at 101.956 s and the owner confirmed Bluetooth input.
+IRQ 159 had zero unhandled interrupts. Physical cable removal remains untested
+on this build.
+
+**Display and desktop regression.** The owner saw the screen briefly light
+and go dark, then needed several power key presses. Logind saw the first
+short press at 101.567 s just before suspend exit and further presses from
+104.573 s. Only one sleep cycle was recorded. KWin logged an atomic commit
+failure (EBUSY) before suspend at 95.104 s. Causality is unknown.
+
+The desktop selection rectangle persisted after release with both touch
+and mouse. Restarting only the desktop shell in the unlocked session
+(`systemctl --user restart plasma-plasmashell.service` as the desktop user)
+restored normal release behavior per the owner. Plasma Desktop 6.8.2
+FolderView.qml hides and destroys the rectangle on animation completion.
+Whether that callback ran is unknown. This recovery does not establish
+a permanent fix or explain the initial screen blanking.
 
 ### Maintenance #187 device tests
 
