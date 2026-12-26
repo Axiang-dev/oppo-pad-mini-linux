@@ -25,6 +25,15 @@ else
     assets="$scratch/assets"
     python3 "$repo/scripts/fetch-opd2515-release-assets.py" "$assets"
 fi
+
+# Reject a stale release addon before fetching or unpacking the desktop.
+release=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["kernel"]["release"])' \
+    "$repo/armada/opd2515-build.lock.json")
+if ! tar -tJf "$assets/opd2515-system-addon.tar.xz" "usr/lib/modules/$release/modules.dep" >/dev/null; then
+    printf 'Missing boot assets for %s. Build and pin the matching boot artifact first.\n' "$release" >&2
+    exit 1
+fi
+
 time bash "$repo/armada/fetch-opd2515-oci.sh" "$scratch/oci"
 time python3 "$repo/armada/unpack-rootfs.py" "$scratch/oci" "$scratch/oci/config.json" "$scratch/armada"
 rm -rf -- "$scratch/oci"
@@ -43,8 +52,6 @@ for path in \
     fi
 done
 
-release=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["kernel"]["release"])' \
-    "$repo/armada/opd2515-build.lock.json")
 # The matching NativeArmadaLocal.img supplies the speaker service at boot.
 for path in \
     "usr/lib/modules/$release/modules.dep" \
@@ -56,10 +63,7 @@ for path in \
     fi
 done
 
-# Confirm the installed module files exist and the Bluetooth service can resolve them.
-for module in hci_uart btqca btbcm ucsi_glink; do
-    modinfo -b "$root" -k "$release" -F vermagic "$module" | grep -F "$release "
-done
+bash "$repo/armada/check-opd2515-modules.sh" "$root" "$release"
 cmp "$repo/armada/device-config/opd2515-bluetooth-address.service" \
     "$root/etc/systemd/system/opd2515-bluetooth-address.service"
 

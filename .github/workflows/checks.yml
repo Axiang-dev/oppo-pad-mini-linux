@@ -34,6 +34,9 @@ jobs:
       - name: Test onboard Bluetooth initialization
         run: python3 -B tests/test-bluetooth-address.py
 
+      - name: Test device service staging
+        run: bash tests/test-device-services.sh
+
       - name: Check Markdown
         run: python3 tests/check-markdown.py
 

@@ -1,6 +1,6 @@
 [Unit]
-Description=Load the PlayStation HID driver on OPD2515 diag68
-ConditionKernelVersion=7.4.0-rc1-opd2515-diag68
+Description=Load the PlayStation HID driver on OPD2515
+ConditionKernelVersion=*-opd2515-*
 ConditionPathExists=!/sys/module/hid_playstation
 Before=bluetooth.service
 

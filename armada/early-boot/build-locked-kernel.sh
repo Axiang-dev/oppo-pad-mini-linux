@@ -91,17 +91,16 @@ if [[ "$external_radio" == 1 ]]; then
     "${config[@]}" --set-str EXTRA_FIRMWARE "" --set-str EXTRA_FIRMWARE_DIR ""
 fi
 "${make_out[@]}" olddefconfig
+grep -Fxq 'CONFIG_OPD2515_ICC_BOOT_QUIRKS=y' "$out/.config"
+grep -Fxq 'CONFIG_OPD2515_VISUAL_ENTRY=y' "$out/.config"
 "${make_out[@]}" -o "$dtb" -j"$jobs" Image modules
 test "$(cat "$out/include/config/kernel.release")" = "${pin[1]}"
-"${make_out[@]}" INSTALL_MOD_PATH="$modules" INSTALL_MOD_STRIP=1 modules_install
+# Restrict private inputs separately from the public kernel module tree.
+(umask 022; "${make_out[@]}" INSTALL_MOD_PATH="$modules" INSTALL_MOD_STRIP=1 modules_install)
 
-if [[ -x "$src/tools/opd2515/stage-external.sh" ]]; then
-    "$src/tools/opd2515/stage-external.sh" "$ext"
-else
-    cp -a "$src/drivers/staging/opd2515/." "$ext/"
-fi
+bash "$src/tools/opd2515/stage-external.sh" "$ext"
 if [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint ]]; then
-    patch --batch --forward -d "$ext" -p1 < "$here/../../kernel/patches/opd2515-runtime-speaker-calibration.patch"
+    patch --batch --forward --fuzz=0 -d "$ext" -p1 < "$here/../../kernel/patches/opd2515-runtime-speaker-calibration.patch"
 else
     python3 "$here/build-speaker-headers.py" "$stock/speaker/acdb_cal.acdb" "$local_inputs/speaker"
     install -m 0644 "$local_inputs/speaker/apm-stock-speaker-graph.h" "$ext/speaker-apm/stock-speaker-graph.h"
@@ -160,7 +159,8 @@ if [[ "$stock" != - && ( "$entry" == NativeArmadaCfg || "$entry" == NativeArmada
     install -m 0600 "$stock/armada-root-partuuid" "$package/"
     files+=(armada-root-partuuid)
 fi
-tar -C "$modules" --exclude='lib/modules/*/build' -cf - lib/modules | xz -T4 -3 > "$package/kernel-modules.tar.xz"
+# Kbuild can copy private build-time modes into the public module indexes.
+tar -C "$modules" --mode='u=rwX,go=rX' --exclude='lib/modules/*/build' -cf - "lib/modules/${pin[1]}" | xz -T4 -3 > "$package/kernel-modules.tar.xz"
 (
     cd "$package"
     sha256sum "${files[@]}" > SHA256SUMS

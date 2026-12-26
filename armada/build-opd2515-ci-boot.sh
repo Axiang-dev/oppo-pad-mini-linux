@@ -58,18 +58,12 @@ modules="usr/lib/modules/$release"
 tar -xJf "$seed/opd2515-system-addon.tar.xz" -C "$addon" --numeric-owner --same-permissions \
     --exclude=usr/lib/modules --exclude=./usr/lib/modules
 test ! -e "$addon/$modules"
+install -d -m 0755 "$addon/usr/lib/modules"
 tar -xJf "$boot/result/kernel-modules.tar.xz" -C "$addon/usr" --numeric-owner --same-permissions
 ln -s usr/lib "$addon/lib"
-depmod -b "$addon" "$release"
-for module in btbcm btqca hci_uart ucsi_glink; do
-    modinfo -b "$addon" -k "$release" -F vermagic "$module" | grep -E "^$release "
-done
-install -D -m 0755 -- "$here/device-config/bluetooth-address-setup" \
-    "$addon/etc/opd2515/bluetooth-address-setup"
-install -D -m 0644 -- "$here/device-config/opd2515-bluetooth-address.service" \
-    "$addon/etc/systemd/system/opd2515-bluetooth-address.service"
-install -D -m 0755 -- "$here/device-config/opd2515-usb-otg-load" \
-    "$addon/etc/modprobe.d/opd2515-usb-otg-load"
+(umask 022; depmod -b "$addon" "$release")
+bash "$here/check-opd2515-modules.sh" "$addon" "$release"
+bash "$here/stage-opd2515-services.sh" "$addon"
 for path in etc/opd2515/bluetooth-address var/lib/opd2515/early-firmware var/lib/opd2515/speaker-calibration; do
     [[ ! -e "$addon/$path" && ! -L "$addon/$path" ]]
 done

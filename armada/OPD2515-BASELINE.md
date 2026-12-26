@@ -1,13 +1,13 @@
 # OPD2515 ArmadaOS rebuild baseline
 
-The tested tablet reports Armada 44, build `20261109.dfed5d6`. Its OS build ID matches the pinned ARM64 OCI image. The tablet has device-specific system changes on top of that base. `opd2515-build.lock.json` records the image digest and the exact source commit used to rebuild kernel #184.
+The tested tablet reports Armada 44, build `20261109.dfed5d6`. Its OS build ID matches the pinned ARM64 OCI image. The tablet has device-specific system changes on top of that base. The table describes Preview 2 (#184). This branch pins #186 in `opd2515-build.lock.json`. Its speaker units and helpers use `/run` so the persistent desktop can write packages directly to disk. See [host checks](../docs/experiments.md#maintenance-186-host-checks).
 
-| Component | Current source of behavior |
+| Component | Preview 2 behavior |
 | --- | --- |
 | Base userspace | Pinned Armada OCI base with the [device staging script](stage-opd2515-prebuilt-rootfs.sh). |
 | Early boot | BDS starts `EFI/Armada/NativeArmadaLocal.efi` with kernel #184. The initramfs checks the partition and filesystem UUIDs before mounting `armada-root`. |
 | Touch and Wi-Fi | [boot-armada](early-boot/sources/bin/boot-armada) stages the runtime services from the initramfs. |
-| Speaker | The boot-time `/usr` overlay supplies the speaker service and its assets. The service is active on the tablet even though its unit file is listed as disabled. Preserve how it is started when reconstructing the image. |
+| Speaker | The boot-time `/usr` overlay supplies the speaker service and its assets. The service is active on the tablet even though its unit file is listed as disabled. |
 | Persistent device services | [Module staging](stage-opd2515-modules.sh) sets up power telemetry, OTG and controller helpers. Bluetooth uses the tablet's own address. See [graphics status](../docs/gpu.md) for the limits of the Vulkan evidence. |
 | System features | The tablet has an 8 GiB swap file and installed Fcitx packages. Locale, input methods and swap initialization belong to system staging. |
 

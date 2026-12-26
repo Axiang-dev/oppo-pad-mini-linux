@@ -76,12 +76,11 @@ done
 install -m 0644 "$radio/qcom/opd2515/qupv3fw.elf" "$fw/qcom/opd2515/"
 bash "$here/stage-opd2515-adsp.sh" "$root" "$adsp"
 
-install -D -m 0755 "$assets/bluetooth-address-setup" "$root/etc/opd2515/bluetooth-address-setup"
-install -D -m 0644 "$assets/opd2515-bluetooth-address.service" \
-    "$root/etc/systemd/system/opd2515-bluetooth-address.service"
+# Module staging installs and enables the service before device personalization.
+cmp "$assets/bluetooth-address-setup" "$root/etc/opd2515/bluetooth-address-setup"
+cmp "$assets/opd2515-bluetooth-address.service" "$root/etc/systemd/system/opd2515-bluetooth-address.service"
 install -m 0600 /dev/null "$root/etc/opd2515/bluetooth-address"
 printf '%s\n' "$address" > "$root/etc/opd2515/bluetooth-address"
-systemctl --root="$root" enable opd2515-bluetooth-address.service
 
 read -r uid gid < <(awk -F: '$1 == "armada" && $6 == "/var/home/armada" {print $3, $4}' "$root/etc/passwd")
 test ! -e "$root/var/home/armada/.config/powerdevilrc"

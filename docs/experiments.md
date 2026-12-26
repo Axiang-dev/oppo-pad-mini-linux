@@ -31,16 +31,68 @@ See [evidence.md](evidence.md) for the current classification.
   pinned kernel and a small patch produced byte-for-byte matches against the
   files shipped in the Preview 2 source tree. The existing installation-time
   speaker calibration still uses the owner's tablet data.
-- Source analysis. The production configuration disables the early display
-  instrument and uses the existing Novatek panel driver. USB host-role polling
-  now has a five-second limit per attachment. The temperature gate, 500 mA
+- Source analysis. The initial #185 configuration disabled the early display
+  instrument and used the existing Novatek panel driver. USB host-role polling
+  in that build had a five-second limit per attachment. The temperature gate, 500 mA
   limit, and firmware acknowledgement still control hub power.
 - Host protocol tests. Bluetooth initialization handles an existing address,
   matches replies to the onboard controller, writes the address when it is the
   only missing option, and verifies the address after controller enumeration.
-- Pending device evidence. Boot the separate candidate entry and verify
-  persistence after installing software and rebooting. Check sound at startup,
-  USB hub cold boot and reconnect, and automatic Bluetooth reconnection.
+- Direct device evidence. The #185 candidate's first boot stopped before Linux
+  ran. EFI returned `Not Found` during its radio firmware preflight after the
+  five `Radio-*` files were removed. All five files were restored from the
+  tablet's original ColorOS collection and verified after remounting the EFI
+  partition. The complete maintenance entry requires these five files along
+  with `NativeArmadaMaint.efi`, `NativeArmadaMaint.img`, `NativeRadio.dtb`, and
+  `ArmadaRoot.cfg`. The installer already stages the same radio files for the
+  public entry.
+- Direct device evidence. On retry, the EFI radio preflight, kernel CRC and
+  radio archive creation succeeded. The display stayed on the EFI handoff
+  message and Windows did not enumerate the Linux USB console. On return to
+  ColorOS, its retained console log did not identify the maintenance kernel.
+  EFI prints the handoff message before calling `ExitBootServices`. The last
+  kernel stage reached remains unconfirmed.
+- Controlled comparison. A second #185 build toggles only
+  `CONFIG_OPD2515_VISUAL_ENTRY` to match Preview 2. The initramfs and
+  `NativeRadio.dtb` match the first candidate byte for byte. The replacement
+  EFI and image retain the `NativeArmadaMaint` entry name. Both files and
+  their EFI dependencies passed readback.
+- Direct device evidence. The owner confirmed the comparison build reached
+  the desktop and reported Bluetooth unavailable. The later serial test below identified the Bluetooth failure.
+- Direct device evidence. The owner also reported that the USB keyboard and
+  mouse stopped working on the second hub insertion. A local diagnostic image
+  replaces the same EFI entry. Its initramfs differs from the desktop comparison
+  only by enabling the USB serial shell. The image and all EFI dependencies
+  passed readback.
+- Direct device evidence. COM20 provided a shell on #185. Bluetooth firmware
+  initialized, but the address helper failed with `ENOMEM`. An unconfigured
+  controller's `Read Controller Information` request returned zero bytes from
+  the send syscall and queued an `Invalid Index` status. The helper now sends
+  each management packet once and reads the status. After restarting the
+  service, it verified the onboard address and BlueZ reported the controller
+  powered on. The owner confirmed Bluetooth worked. The USB hub failed on
+  the third insertion. No serial log was captured for that insertion.
+
+### Maintenance #186 host checks
+
+The test branch pins [kernel e6f70be](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/e6f70bedd99b9fb598ec5d89439db1a4af1ae963)
+with module release `7.4.0-rc1-opd2515-maint2`. The host built the ARM64
+image, modules and EFI pair. The embedded config and initramfs matched their
+inputs. The serial shell is disabled. The tablet still runs #185.
+
+| Area | Checked on the host | Remaining work |
+| --- | --- | --- |
+| Software persistence | Persistent startup leaves `/usr` on disk. The two-boot simulation passed. | Install an RPM and check its executable and speaker playback after reboot. |
+| Boot diagnostics | Interconnect protections compile independently of the visual probe. The old register dump is gone. | The probe is enabled after the #185 boot stall. It can clear 43 MiB of splash memory. Compare cold boots before removing remaining hooks in driver, memory and UFS code. |
+| USB | The driver and loader match Preview 2. This restores `opd2515_otg_trial=2` and removes the #185 timeout. | The 5 ms host-role retry still lacks a deadline. Capture attach, detach and firmware status through repeated hub connections before changing recovery logic. |
+| Audio and Wi-Fi | Build-time patches reproduce the five audio sources and 104 Wi-Fi files byte for byte. | Speaker overrides, calibration and startup coordination remain necessary. Test automatic audio startup. |
+| Panel | The unused XN254 driver was removed. Novatek remains active. | Duplicate initialization data remains inside the driver. The occasional wake corruption is unresolved. |
+
+Both source and seed staging produced matching Bluetooth and gamepad services.
+All 1,735 files in each staged module tree had mode 0644. Test automatic
+Bluetooth startup and controller input after a cold boot. Keep ColorOS Normal
+Boot available. A matching boot asset set is required before building a new
+release image. Preview 2 remains pinned to its own artifacts.
 
 ## ArmadaOS installer build verification
 

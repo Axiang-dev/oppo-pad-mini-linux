@@ -1,4 +1,4 @@
-# OPD2515 #184 early boot assembly
+# OPD2515 early boot assembly
 
 This recipe builds a Linux newc initramfs on a Linux host. It does not read a
 previous initramfs. Run the assembler as root to create the three console nodes.
@@ -9,8 +9,8 @@ It writes one archive and does not access disks on the tablet.
 | Input | Source |
 | --- | --- |
 | Stock inputs | Run the [ColorOS collector](../../docs/opd2515-install-preparation.md) with `--speaker-calibration --root-partition`. It acquires the NXP DSP libraries, ACDB calibration and the target's Armada root partition UUID. |
-| Main kernel modules | Unpack the installed modules from a complete build of the pinned #184 kernel. |
-| Device modules | Provide the #184 device-override modules, plus `opd2515_splashfb.ko` and `opd2515-speaker-id.ko` from the matching kernel build. |
+| Main kernel modules | Unpack the installed modules from a complete build of the [pinned kernel](../opd2515-build.lock.json). |
+| Device modules | Provide the matching device-override modules, plus `opd2515_splashfb.ko` and `opd2515-speaker-id.ko` from the matching kernel build. |
 | Boot scripts and service configuration | Tracked under [sources](sources). The assembler substitutes the specific target root filesystem UUID. |
 | Early userspace | Run the runtime build below. It downloads the exact BusyBox build, derives Mesa from the pinned Armada root, compiles the speaker topology and FastRPC, and compiles the static helpers. |
 

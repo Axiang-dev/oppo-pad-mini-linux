@@ -1,5 +1,7 @@
 # OPPO Pad Mini 的 ArmadaOS
 
+> 本分支用于测试 #186 内核，尚未完成实机验证。日常安装请使用 Preview 2 的安装器和配套文件。
+
 [English](README.md) · [下载 Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [中文安装指南](docs/opd2515-user-install.zh-CN.md)
 
 在 OPPO Pad Mini（**OPD2515**）上原生运行 ARM64 Linux 和 KDE Plasma。平板搭载**骁龙 8 Gen 5（SM8845）**和 Adreno 829。这是非官方移植，开机可在 GBL 的 BDS 启动菜单中选择 ColorOS 或 ArmadaOS。 [OPPO 官方规格](https://store.oppo.com/cn/app/product/index?skuId=39996)

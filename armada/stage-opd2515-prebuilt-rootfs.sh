@@ -19,11 +19,7 @@ fi
 
 tar -xJf "$assets/opd2515-system-addon.tar.xz" -C "$root" --numeric-owner --same-permissions
 
-# Use the current setup helper even when the pinned addon contains an older copy.
-install -D -m 0755 -- "$here/device-config/bluetooth-address-setup" \
-    "$root/etc/opd2515/bluetooth-address-setup"
-install -D -m 0644 -- "$here/device-config/opd2515-bluetooth-address.service" \
-    "$root/etc/systemd/system/opd2515-bluetooth-address.service"
+bash "$here/stage-opd2515-services.sh" "$root"
 rpm_target="$root/var/lib/opd2515/fcitx-rpms"
 while read -r digest filename; do
     name=${filename#./}
