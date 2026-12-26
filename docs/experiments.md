@@ -130,6 +130,21 @@ COM20 accepted commands without manual recovery. The mouse registered at
 Bluetooth connections. This verifies one runtime recovery. Booting the
 rebuilt diagnostic image and testing after cable removal remain pending.
 
+#### Rebuilt #188 diagnostic pair
+
+With the same kernel and build commands as above, system commit
+`7ad13ab574967f22b64a1674ebdd6284c98b1100` adds the console recovery rule
+to the initramfs. The two files were staged under `EFI/Armada` on
+`armada-esp` and verified before and after replacing the original pair.
+The device tree, radio files and root filesystem image were unchanged.
+
+| Diagnostic artifact | SHA-256 |
+| --- | --- |
+| Configuration | `ed873a58d36991705306ec3110e7a715f9666def02e1596849ae7bb588757500` |
+| Initramfs | `08a4490b7628aefe41236773b6d826045e31ab310e05cc33b98cefe933be75e6` |
+| NativeTest188.efi (12,800 bytes) | `a9ebae1b3747a7ad22f0f8dba4929c45024c1540a1269856eb3d4e5aa8aee895` |
+| NativeTest188.img (68,100,096 bytes) | `ae5aed7542380bb61fe398676376ab4895923bdb68fd6a91e795e30c930c153e` |
+
 ### Maintenance #187 device tests
 
 The local USB console variant reached Plasma twice with the visual probe off.
