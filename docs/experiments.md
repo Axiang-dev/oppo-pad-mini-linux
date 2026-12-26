@@ -73,6 +73,25 @@ See [evidence.md](evidence.md) for the current classification.
   powered on. The owner confirmed Bluetooth worked. The USB hub failed on
   the third insertion. No serial log was captured for that insertion.
 
+### Maintenance #187 device tests
+
+The local USB console variant reached Plasma twice with the visual probe off.
+A test executable under `/usr/bin` survived reboot with its SHA-256 intact.
+A fresh package install still needs testing. Bluetooth timed out on command
+`0x0c01` during a sleep cycle and failed subsequent QCA version reads. After
+reboot the controller was off. A manual power-on restored a connection.
+
+On two failed hub insertions, the connector notification arrived but all
+three early CID reads returned zero. Holding DWC3 active did not prevent
+the failure. In one case a manual check about 113 seconds after insertion
+returned one. A firmware detection request then restored the keyboard and
+receiver. This gives an upper bound, not the exact time CID became ready.
+
+[Follow-up module 54b438a](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/54b438a9cd117b42ba7206d1fce18083b9506f90)
+keeps the same module ABI and adds bounded retries on zero replies only.
+A host simulation reproduced late readiness and tested cancellation on
+connection changes or errors. Automatic recovery needs hardware confirmation.
+
 ### Maintenance #187 host checks
 
 [Kernel 4cd21aa](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/4cd21aa169e20582faa131ed8f872c7a0c313f16)
