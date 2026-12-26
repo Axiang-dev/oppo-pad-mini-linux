@@ -12,9 +12,9 @@
   },
   "kernel": {
     "repository": "https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel.git",
-    "commit": "54b438a9cd117b42ba7206d1fce18083b9506f90",
-    "tree": "044849554af7a64e2536ec552f028a552c790040",
-    "release": "7.4.0-rc1-opd2515-maint3",
-    "build": 187
+    "commit": "378ab7b763d177058c4a6f28c233898bbc04b40d",
+    "tree": "00535edf9c48e9a2a4454d98599f8131ed6c7c65",
+    "release": "7.4.0-rc1-opd2515-maint4",
+    "build": 188
   }
 }

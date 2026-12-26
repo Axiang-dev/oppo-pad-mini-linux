@@ -73,6 +73,34 @@ See [evidence.md](evidence.md) for the current classification.
   powered on. The owner confirmed Bluetooth worked. The USB hub failed on
   the third insertion. No serial log was captured for that insertion.
 
+### Maintenance #188 Bluetooth suspend
+
+During a #187 sleep transition the kernel reported an unhandled interrupt
+on the Bluetooth UART at `898000.serial`. The stack included
+`uart_suspend_port` and `qcom_geni_serial_suspend`. The kernel disabled IRQ
+159 on that boot, followed about two seconds later by an HCI command timeout
+(`0x0c01`). The IRQ number can change across boots.
+
+[Kernel change](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/6a01831b7)
+masks the OPD2515 WCN7750 serial interrupt while the serial core suspends the
+port. A normal shutdown keeps its own mask until startup. The early wake
+return restores the previous interrupt depth. The separate wake IRQ is
+unchanged. This addresses the observed race hypothesis, pending hardware tests.
+
+The repository scan matched 57 files by board and panel identifiers before
+the change. Targeted review also covered serial core and GENI. This build
+removes numeric stage markers from generic init and cpusets and reduces
+routine GMU logging. It retains display handoff, audio overrides and the
+#187 USB retry logic. The scan cannot identify every unlabelled vendor change.
+
+Local ARM64 build, embedded configuration and initramfs checks, EFI pair and module checksums, USB CID simulation, Bluetooth address tests and service staging from both source and cached seed passed. These checks do not exercise physical suspend.
+
+For device testing, confirm `7.4.0-rc1-opd2515-maint4`, pair a mouse and
+repeat suspend and resume with and without USB attached. Check movement
+without toggling Bluetooth, interrupt counts, the kernel journal for disabled
+IRQs and HCI timeouts, then sound and hub reconnection. Keep #187 available
+until the new image passes.
+
 ### Maintenance #187 device tests
 
 The local USB console variant reached Plasma twice with the visual probe off.

@@ -15,7 +15,9 @@ On one OPD2515, installation verified the full 32 GiB root image before applying
 
 ## Maintenance candidate
 
-Maintenance #187 has passed host checks only. It keeps software under `/usr` on disk, refreshes Bluetooth and controller services, and bounds USB host-role retries. Repeated USB insertion still needs device testing. See the
+Maintenance #188 targets Bluetooth loss during sleep. Device verification is pending.
+On #187 with the updated USB module, three hub connections worked while awake
+and a test file under `/usr/bin` survived reboot. See the
 [maintenance verification record](experiments.md#preview-2-maintenance-candidate)
 for the host checks and pending device tests.
 
