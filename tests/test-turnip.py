@@ -22,14 +22,17 @@ with tempfile.TemporaryDirectory() as tmp:
     install(base, base)
     icd = base / "adreno829.json"
     assert json.loads(icd.read_text())["ICD"]["library_path"] == "/run/host" + str(lib)
-    for app in ("630", "other"):
+    for app, enabled, available in (("630", "1", True), ("123", "1", True),
+                                    ("123", "0", True), ("630", "1", False), ("", "1", True)):
         g_session = SimpleNamespace(env={})
-        with patch.dict(os.environ, SteamAppId=app), patch.object(sys, "argv", ["proton", "swarm.exe"]):
+        with patch.dict(os.environ, SteamAppId=app, OPD2515_TURNIP=enabled), patch.object(sys, "argv", ["proton", "swarm.exe"]):
             config = {"__file__": str(settings)}
-            exec(settings.read_text(), config)
-            if app == "630":
+            with patch("os.path.isfile", return_value=available):
+                exec(settings.read_text(), config)
+            if enabled == "1" and app and available:
                 assert g_session.env["VK_DRIVER_FILES"] == g_session.env["VK_ICD_FILENAMES"] == str(icd)
-                assert "1280" in sys.argv and config["user_settings"]["TU_DEBUG"] == "sysmem"
+                assert ("1280" in sys.argv) == (app == "630")
+                assert (config["user_settings"].get("TU_DEBUG") == "sysmem") == (app == "630")
             else:
                 assert not g_session.env and len(sys.argv) == 2 and not config["user_settings"]
     settings.write_text("custom")

@@ -721,3 +721,11 @@ DXVK selected Adreno 829 at 1280x720. GPU execution advanced by 13.06 s
 and the tester confirmed movement and firing in a mission. This was a manual
 deployment. The automated service staging and game scope have separate
 fixture tests in tests/test-device-services.sh and tests/test-grow-armada.py.
+
+## ARM Proton default ICD selection
+
+On NativeTest188 the helper migrated the unchanged trial configuration.
+Inside SteamLinuxRuntime_4-arm64, importing the generated settings with a
+synthetic non-630 SteamAppId and a simulated Proton session, then running
+vulkaninfo with the resulting environment, reported Adreno (TM) 829 and
+turnip Mesa driver. This checks driver discovery only, not another game's FPS.

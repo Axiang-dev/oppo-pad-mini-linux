@@ -19,7 +19,7 @@ install -D -m 0644 "$assets/90-opd2515-no-internal-controller.conf" \
     "$root/etc/systemd/system/armada-controller-type.service.d/90-opd2515-no-internal-controller.conf"
 
 install -m 0644 "$assets/../../scripts/grow-armada.py" "$root/etc/opd2515/grow-armada.py"
-install -m 0644 "$assets/turnip-630.py" "$root/etc/opd2515/turnip-630.py"
+install -m 0644 "$assets/turnip-proton.py" "$root/etc/opd2515/turnip-proton.py"
 units=(opd2515-grow.service opd2515-turnip.service opd2515-turnip.path
        opd2515-otg-sleep-inhibit.service opd2515-power-telemetry.service
        opd2515-xpad.service opd2515-playstation.service opd2515-bluetooth-address.service)

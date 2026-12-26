@@ -26,7 +26,7 @@ for file in opd2515-grow.service opd2515-turnip.service opd2515-turnip.path; do
     cmp "$assets/$file" "$units/$file"
 done
 cmp "$repo/scripts/grow-armada.py" "$root/etc/opd2515/grow-armada.py"
-python3 -B "$repo/tests/test-turnip.py" "$root/etc/opd2515/turnip-630.py"
+python3 -B "$repo/tests/test-turnip.py" "$root/etc/opd2515/turnip-proton.py"
 for unit in xpad playstation bluetooth-address otg-sleep-inhibit power-telemetry; do
     file=opd2515-$unit.service
     cmp "$assets/$file" "$units/$file"

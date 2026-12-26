@@ -46,7 +46,7 @@ Earlier release failures and experimental builds remain in the [experiment recor
 The first boot service grows a stock 32 GiB ext4 root within the existing
 armada-root partition. See [storage](storage.zh-CN.md). The Turnip service
 runs as armada at boot and on Steam library changes. It targets Proton 11.0
-(ARM64) in the default library and skips existing user_settings.py files.
-Only Alien Swarm (630) gets the devel ICD and 720p launch options.
+(ARM64) in the default library and preserves custom user_settings.py files.
+Steam games using this Proton get the devel ICD. Only Alien Swarm (630) gets sysmem and 720p launch options.
 For a late install, restart opd2515-turnip.service before relaunching the game.
 Neither service has been verified on a fresh tablet installation.

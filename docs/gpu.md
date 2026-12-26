@@ -38,3 +38,14 @@ GPU support is accepted only when the renderer identifies the hardware device,
 golden rendered output is pixel-correct, GPU hang and recovery paths pass, and an
 application reaches the device through the normal Linux graphics stack. OpenGL and
 Vulkan require separate functional tests.
+
+## Maintenance branch ARM Proton defaults
+
+The default library's Proton 11.0 (ARM64) uses the host devel Turnip driver
+when the container can see both the ICD and the driver. Set Steam launch
+options to `OPD2515_TURNIP=0 %command%` to skip the override for one game.
+Only Alien Swarm (630) has device gameplay evidence and receives the sysmem
+and 720p workarounds. Other titles still need gameplay testing. Native Linux
+games, OpenGL and other Proton versions retain their existing settings.
+The installer migrates the two known unmodified Alien Swarm configurations
+and leaves custom settings alone.
