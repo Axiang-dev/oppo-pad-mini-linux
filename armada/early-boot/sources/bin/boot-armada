@@ -151,6 +151,8 @@ done
 
 if [ "$mode" = --persist-desktop ]; then
     units=/run/systemd/system
+    $bb sh /bin/armada-wake "$root" "$base" "$units" "$bb" ||
+        echo "OPD2515: wake overrides incomplete" >&2
     $bb sh /bin/armada-governors "$root" "$base" "$units" "$bb" ||
         echo "OPD2515: keeping packaged TuneD policy" >&2
 else

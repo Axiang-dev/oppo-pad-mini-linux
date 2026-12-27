@@ -1,0 +1,43 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Optional diagnostic overrides on the OPD2515. Keep the packaged files intact.
+set -eu
+root=$1
+base=$2
+units=$3
+bb=$4
+test -f "$base/diagnostic-console" || exit 0
+test -f "$root/usr/lib/armada/devices/oppo-pad-mini.conf" || exit 0
+
+# Let the upstream quirk handle PM ordering. Leave the selected sleep mode alone.
+quirks=/usr/libexec/armada/device-quirks
+if "$bb" grep -q ARMADA_SYNC_SUSPEND "$root$quirks"; then
+    dir=$units/armada-device-quirks.service.d
+    "$bb" mkdir -p "$dir"
+    printf '%s\n' '[Service]' 'Environment=ARMADA_SYNC_SUSPEND=1' >"$dir/50-opd2515-sync.conf"
+fi
+
+# Avoid relying on a render-thread completion to remove a selection
+# rectangle after release. Hide it on the GUI thread and
+# allow queued rectangleSelect calls to finish before destroying the item.
+qml=/usr/share/plasma/plasmoids/org.kde.desktopcontainment/contents/ui/FolderView.qml
+hash=b9ace6951f5cc3a8ef04602d34c3b97212147b0c35081829ff89b16221630c63
+test -f "$root$qml" && test ! -L "$root$qml" || exit 0
+printf '%s  %s\n' "$hash" "$root$qml" | "$bb" sha256sum -c - >/dev/null || exit 0
+"$bb" sed '/^                function close() {$/,/^                }$/c\
+                function close() {\
+                    rubberBand.visible = false;\
+                    rubberBand.enabled = false;\
+                    Qt.callLater(finishClose);\
+                }\
+\
+                function finishClose() {\
+                    main.generateDragImage();\
+                    rubberBand.destroy();\
+                }
+    /^                OpacityAnimator {$/,/^                }$/d' "$root$qml" > "$base/FolderView.qml"
+"$bb" grep -q 'Qt.callLater(finishClose);' "$base/FolderView.qml" || exit 1
+"$bb" chmod 0644 "$base/FolderView.qml"
+dir=${units%/system}/user/plasma-plasmashell.service.d
+"$bb" mkdir -p "$dir"
+printf '[Service]\nBindReadOnlyPaths=-%s/FolderView.qml:%s\n' "$base" "$qml" >"$dir/50-opd2515-selection.conf"
