@@ -15,7 +15,9 @@ REPO = Path(__file__).resolve().parents[1]
 LAB = runpy.run_path(str(REPO / "scripts/stage-armada-efi-lab.py"))
 ENTRY = LAB["ENTRY"]
 # Only add an edge after the matching local kernel and modules pass the build.
-UPDATES = {}
+UPDATES = {
+    196: (195, "7.4.0-rc1-opd2515-maint12", "68854e923e5f92f8506c545f51cf37b01c1e8947d41f2829c8b8ed51e6bc6c2d"),
+}
 TURNIP = {
     "etc/opd2515/turnip-proton.py": [
         "15c2d207b3dd1d53feb337b0000595ec5ba95356f13e5871061f965a5eadd111",
