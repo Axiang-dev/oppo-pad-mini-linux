@@ -14,7 +14,7 @@
 | 平板输入和桌面 | KDE、Steam、InputPlumber 和外接手柄 | 平板没有内置手柄。只跳过匹配本机的[内置控制器初始化](../armada/device-config/90-opd2515-no-internal-controller.conf)，保留 USB、蓝牙、键鼠、触屏和虚拟键盘。保留桌面回退入口。 |
 | 交付和更新 | 锁定上游镜像并用 Actions 生成分段 rootfs | Agent 从每台设备自己的 ColorOS 采集所需固件、本机蓝牙地址和扬声器校准。固件、地址、校准、凭据和原始日志均不入库。未经验证不直接套用其他设备的分区或更新程序。 |
 
-[官方支持表](https://armadaos.dev/devices/supported-devices/)没有列出这台平板和 SM8845。实测 Linux 已识别本机，桌面和游戏能运行。锁定版 Armada 的机型表没有对应项，因而设备名为 unknown、SoC 和 CPU 分组为空。填表只能让上层知道它是谁。每项驱动、服务和性能策略还要分别验证。未找到面向 OPD2515 的官方完整移植教程，以下顺序是本项目的维护安排。
+[官方支持表](https://armadaos.dev/devices/supported-devices/)没有列出这台平板和 SM8845。实测 Linux 已识别本机，桌面和游戏能运行。锁定版 Armada 原先将机型识别为 unknown。安装分支配置后，#194 实机已能识别 OPPO Pad Mini、SM8845 和 CPU 分组。填表只能让上层知道它是谁。每项驱动、服务和性能策略还要分别验证。未找到面向 OPD2515 的官方完整移植教程，以下顺序是本项目的维护安排。
 
 ## 对照基线
 
@@ -28,9 +28,9 @@
 
 | 序号和进度 | 对照与动作 | 通过条件和失败处理 |
 | --- | --- | --- |
-| 01 已接入构建，实机副本通过，整镜像待验 | 在上游的设备表和配置目录加入 OPD2515。覆盖云端镜像、本地全新构建和缓存复用。 | 核对实机的型号、ID、SoC，其他设备和未知机型输出不变，重复组装一致。脚本漂移时停止构建，回退到原始识别脚本。 |
+| 01 [实机识别通过，整镜像待验](experiments.md#native-test-194-installed-profile) | 在上游的设备表和配置目录加入 OPD2515。覆盖云端镜像、本地全新构建和缓存复用。 | 核对实机的型号、ID、SoC，其他设备和未知机型输出不变，重复组装一致。脚本漂移时停止构建，回退到原始识别脚本。 |
 | 02 [已分类，7 个文件回归基线，已清理互连调试输出](opd2515-kernel-delta.zh-CN.md) | 对 #188 的 116 个文件、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
-| 03 [平板临时副本确认核心分组](experiments.md#native-test-194-profile-rehearsal) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
+| 03 [实机核心分组通过，负载下的策略待测](experiments.md#native-test-194-installed-profile) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
 | 04 [继承 #189 的 #191 已连上 Wi-Fi 和蓝牙鼠标](experiments.md#wcn7750-driver-candidate) | 比较上游 WCN7750 蓝牙和 ath12k 支持与本机 UART、电源、固件和唤醒路径。 | 断线冷启、Wi-Fi 重连、蓝牙鼠标和手柄、反复睡眠唤醒。地址匹配只记录通过与否。失败退回 #188 的板级实现。 |
 | 04A [官方菜单手动启动 #188 已通过](experiments.md#armada-efi-lab) | 保留 GBL、BDS 和 ColorOS，先用官方菜单转交 #188，单独验证成功后再试标准 EFI Stub。 | 冷启、双系统往返、固件、内存和回退全部通过后才考虑移除本地加载器。 |
 | 05 [上游选项已接入，《Alien Swarm》默认 Devel 实测通过](experiments.md#native-test-194-alien-swarm) | 对照 [armada-game-launch](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/armada-game-launch) 与 Proton 容器的实际 ICD。核查 GPU、Mesa Turnip、DXVK 和 Steam。 | 《Alien Swarm》关卡能移动和开火，DXVK 选中 Adreno 829，游戏期间 GPU 时间增加。仅 630 使用其专用参数。没有等效证据就保留现有修复。 |
@@ -65,7 +65,7 @@
 
 [组装脚本](../armada/stage-opd2515-profile.py)只在离线系统副本上登记[机型](../armada/device-config/oppo-pad-mini.conf)。[实测方法和摘要](experiments.md#opd2515-profile-in-an-isolated-root)记录了这次的输入和输出。后续换底包要先核对设备识别脚本、默认配置、手柄预加载清单及其调用者，不能只重填校验值。
 
-旧系统的旋转、缩放、双屏初始化标记都含旧设备 ID。直接切换机型会触发上游桌面重新初始化。组装脚本会迁移三份已知格式的标记，保留权限和所有者，遇到不认识的格式就停止。[平板临时副本测试](experiments.md#native-test-194-profile-rehearsal)已通过。仍需实测下次登录能否保留用户布局。未开启 OpenABL 更新。
+旧系统的旋转、缩放、双屏初始化标记都含旧设备 ID。直接切换机型会触发上游桌面重新初始化。组装脚本会迁移三份已知格式的标记，保留权限和所有者，遇到不认识的格式就停止。[实机迁移后](experiments.md#native-test-194-installed-profile)，上游桌面初始化程序已识别全部三个标记。仍需实测下次登录能否保留用户布局。未开启 OpenABL 更新。
 
 ## 交接与撤回
 

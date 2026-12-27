@@ -206,6 +206,33 @@ Eight tests passed under both root and an ordinary account using
 desktop that /usr/bin used the persistent ext4 root, the installed Clash
 RPM and executable were present and the speaker service was running.
 
+## Native test 194 installed profile
+
+After the game test, the owner approved a five-file update to the existing
+Armada root on sda17. The running kernel was #194 maint10. The stock
+device-env, defaults and desktop-bootstrap-lib matched the inputs of the
+[profile rehearsal](#native-test-194-profile-rehearsal). The profile was
+absent and all three markers still used the old unknown ID.
+
+The serial maintenance session installed the profile, migrated the device
+field in the three existing desktop markers and switched device-env last.
+The changes matched a519bc6. All five contents, owners and modes were
+verified. An independent unprivileged Wi-Fi session confirmed the same
+file hashes. No EFI update, KScreen layout edit or service restart occurred.
+
+| Installed path under /usr | Bytes | SHA-256 |
+| --- | ---: | --- |
+| lib/armada/devices/oppo-pad-mini.conf | 346 | 406f4a037fa41e5594882ef7bfc21b758c9e861b1ad8fb83bcf596c0ccfd3de7 |
+| libexec/armada/device-env | 5166 | 2ed38cb86ef43faa461b1768ce1c0dd1c69c24f7ecdb479f5b442bb285deeeda |
+
+With model and device directory overrides unset, armada_perf.device_env()
+reported oppo-pad-mini and SM8845. resolve_cores returned 6 and 7 for
+prime and 0 through 7 for big and all. The installed desktop bootstrap
+helper reported rotation, scale and dual-screen setup complete. Both CPU
+governors remained conservative, sleep remained s2idle and the profile
+set no IRQ or GPU clock limit. Powerd, GuestOS and SteamOS Manager were
+active. A new login and power management under load remain separate tests.
+
 ## NativeTest193 installation
 
 The tablet owner requested one Armada version alongside macOS. This

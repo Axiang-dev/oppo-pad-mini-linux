@@ -21,8 +21,9 @@ Vulkan detected Adreno 829 with Devel and WinNative. The tested Stable
 library rejected this GPU. The helper now falls back to Devel for that
 specific Stable build. [Alien Swarm on #194](experiments.md#native-test-194-alien-swarm)
 used DXVK and Turnip Devel with advancing game GPU time. The owner
-reported normal play. [Profile migration](experiments.md#native-test-194-profile-rehearsal)
-passed on a temporary copy of the installed OPD2515 configuration.
+reported normal play. The [installed profile](experiments.md#native-test-194-installed-profile)
+now identifies SM8845 and resolves the prime preset to cores 6 and 7.
+All three desktop completion markers passed. The next login remains untested.
 The [#193 boot](experiments.md#native-test-193) had active 8 GiB swap and no ordering cycle. [Candidate #193](experiments.md#combined-desktop-candidate-193)
 includes the #192 RFCOMM change, ALSA and IIO dependencies, RNDIS host,
 EROFS, Unicode and SMB support. The offline installer refreshes swap units
