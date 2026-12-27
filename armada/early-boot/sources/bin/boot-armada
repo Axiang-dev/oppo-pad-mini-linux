@@ -18,6 +18,7 @@ old_panic=
 lower_mounted=0
 root_mounted=0
 mesa_mounted=0
+sessions_mounted=0
 mesa_target=$root/usr/lib64/libgallium-26.2.6.so
 
 fail() {
@@ -28,6 +29,7 @@ fail() {
     for tree in $moved; do
         $bb mount --move "$root/$tree" "/$tree" || echo "restore failed: /$tree" >&2
     done
+    [ "$sessions_mounted" -eq 0 ] || $bb umount "$root/etc/sddm.conf.d"
     [ "$mesa_mounted" -eq 0 ] || $bb umount "$mesa_target"
     [ "$root_mounted" -eq 0 ] || $bb umount "$root" 2>/dev/null || :
     [ "$lower_mounted" -eq 0 ] || $bb umount "$lower" 2>/dev/null || :
@@ -254,15 +256,34 @@ if [ "$mode" = --stay-desktop ] || [ "$mode" = --persist-desktop ]; then
         fail 'calibrated HBP desktop assets must be staged'
     $bb mkdir -p "$root/etc/sddm.conf.d" "$units/opd2515-armada-probe.target.wants" ||
         fail 'create desktop overlay config'
-    desktop_conf=$root/etc/sddm.conf.d/zzz-opd2515-desktop.conf
-    if [ ! -e "$desktop_conf" ]; then
-        $bb cat >"$desktop_conf.new" <<'SDDM'
+    # Start in Plasma each boot. Let SteamOS Manager select another session
+    # at runtime, without replacing the owner's saved SDDM settings on disk.
+    login_dir=$root/etc/sddm.conf.d
+    legacy=zzz-opd2515-desktop.conf
+    $bb cat >"$base/desktop-default" <<'SDDM'
 [Autologin]
 User=armada
 Session=armada-plasma.desktop
 Relogin=false
 SDDM
-        [ $? -eq 0 ] && $bb mv "$desktop_conf.new" "$desktop_conf" || fail 'write Plasma selection'
+    [ $? -eq 0 ] || fail 'prepare desktop default'
+    if [ -L "$login_dir/$legacy" ] ||
+       { [ -e "$login_dir/$legacy" ] && ! $bb cmp -s "$base/desktop-default" "$login_dir/$legacy"; }; then
+        echo "OPD2515: preserving customized session override" >&2
+    else
+        view=$base/sddm.conf.d
+        $bb mkdir "$view" && $bb cp -a "$login_dir/." "$view/" ||
+            fail 'prepare runtime login settings'
+        # Only drop the known old override and the upstream session selectors
+        # in this RAM copy. Keep armada.conf and the virtual keyboard settings.
+        $bb rm -f "$view/$legacy" "$view/zz-holo-autologin.conf" \
+            "$view/zz-steamos-autologin.conf" "$view/zzt-steamos-temp-login.conf" ||
+            fail 'reset temporary session selection'
+        # Keep Relogin=true from Armada so an intentional logout can switch.
+        $bb sed '/^Relogin=/d' "$base/desktop-default" >"$view/zz-holo-autologin.conf" ||
+            fail 'seed desktop session'
+        $bb mount --bind "$view" "$login_dir" || fail 'mount runtime login settings'
+        sessions_mounted=1
     fi
     # Keep the login manager independent of the touchscreen and compositor.
     $bb ln -s /usr/lib/systemd/system/sddm.service "$units/opd2515-armada-probe.target.wants/sddm.service" ||
