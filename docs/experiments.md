@@ -46,6 +46,46 @@ outputs. Repeat staging was byte-identical. The temporary root was removed
 and the live script hash was unchanged. No image was flashed or booted.
 Offline regressions use `python3 -B tests/test-device-profile.py`.
 
+## Kernel comparison for the alignment branch
+
+Source analysis using the complete commit graph from v7.4-rc1 through the
+Qualcomm base and #188. The [inventory and commands](opd2515-kernel-delta.zh-CN.md)
+cover 21 commits and 116 paths. Ignoring whitespace and blank lines leaves
+112 paths. Eleven paths also changed between v7.4-rc1 and the Qualcomm base.
+These counts describe source changes, independent of which drivers were loaded.
+The kernel branch initially changed only the build instructions. The system
+build lock continues to identify the #188 source.
+
+## First kernel cleanup on the alignment branch
+
+Local cross-compile, no installation. Kernel parent `e0dcb039a3d8b0a3275910dfb425db977961c736`
+to [999c91115](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/999c9111568fe913c623651abf56181430ee34e2).
+All five files now match `6a876df4686788cd39128b62d7fcbff62f39278f` exactly.
+The original UFS clock call is preserved. The count against that base fell
+from 116 to 111 files. No kernel lock or installed modules were changed.
+
+On Ubuntu with aarch64-linux-gnu-gcc 13.3.0, use the config steps from
+`tools/opd2515/build-ci.sh` through olddefconfig. The resulting .config SHA-256
+was `2fcb1712045e7f1061c7a0b80b02cfc56384f3260e45444ce3dadabf3c9df16c`.
+
+```bash
+export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KBUILD_BUILD_VERSION=188
+objects=(drivers/phy/qualcomm/phy-qcom-qmp-ufs.o drivers/ufs/core/ufshcd.o
+         drivers/ufs/host/ufshcd-pltfrm.o kernel/cgroup/cpuset.o drivers/ufs/host/ufs-qcom.o)
+make -s -j6 O="$out" "${objects[@]}"
+(cd "$out" && sha256sum "${objects[@]}") > objects.sha256
+sha256sum objects.sha256
+```
+
+The ordered manifest SHA-256 was `51f2a1b70d3bba7e2eaa1b9b7c30ea9ca9c3f4695eec5084c2b5db9da8f5a130`
+before and `88bc2b72a7ac9c4fad3b1335cea9d093a8669a06c942eb1abf27b3db7d42e6c2`
+after. Both builds were silent. The five .text sections and the disassembly
+with relocations matched. The only changed section contents were line references
+in __bug_table and initcall symbol names in .strtab. One whole object matched.
+Checkpatch reported zero errors and warnings with `--no-tree --no-signoff`.
+A complete kernel build and boot are still outstanding. Revert the single
+cleanup commit to restore the parent sources.
+
 ## Evidence classes
 
 Every statement must identify one of these classes:
