@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Each logical disk uses the same UFS host tag set. Serialize the switches.
+set -eu
+case "${1:-}" in sd[a-z]) ;; *) exit 1 ;; esac
+queue=/sys/block/$1/queue/scheduler
+case "$(readlink -f "$queue")" in
+    /sys/devices/platform/soc@0/1d84000.ufs/*/block/"$1"/queue/scheduler) ;;
+    *) exit 1 ;;
+esac
+exec 9>/run/udev/opd2515-ufs.lock
+/usr/bin/flock -w 4 9
+read -r schedulers < "$queue"
+case " $schedulers " in
+    *" [bfq] "*) exit 0 ;;
+    *" bfq "*) printf '%s\n' bfq > "$queue" ;;
+    *) exit 1 ;;
+esac

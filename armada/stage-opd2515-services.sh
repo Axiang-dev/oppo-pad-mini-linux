@@ -6,6 +6,7 @@ set -euo pipefail
 root=$(realpath -e -- "${1:?Pass a staging root}")
 [[ "$root" != / && -d "$root/etc/systemd/system" ]]
 assets="$(cd -- "$(dirname -- "$0")" && pwd)/device-config"
+bash "$assets/../stage-opd2515-ufs.sh" "$root"
 for path in etc/modprobe.d etc/opd2515 etc/systemd/system \
     etc/systemd/system/armada-controller-type.service.d var/lib/opd2515/usb-otg; do
     [[ "$(realpath -m -- "$root/$path")" == "$root/$path" ]]
