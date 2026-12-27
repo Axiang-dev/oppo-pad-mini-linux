@@ -8,6 +8,118 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Native test 196
+
+**Offline build and checks only.** The tablet still runs [#195](#native-test-195-desktop).
+The logged component list on #195 showed the DSI host and GPU bound to the
+display controller. That evidence allowed removal of the empty-match
+workaround and bring-up interrupt probes. It does not establish the cause
+of intermittent corruption on wake.
+
+### Inputs and build
+
+Local Ubuntu ARM64 cross-build with GCC 13.3.0, kernel
+[9a920956f](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/9a920956fbf79ba7446e7b4c79a7ac6fa9ecb6f7)
+and system [45e71f6](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/45e71f62d3f256788411f80bc6ab88f14006f016).
+Kernel commit 088a1297a subsequently aligned the CI number and its guide.
+Later system commits cover test fixtures, test tooling, hashes and documentation.
+The locked public image and its kernel pin remain unchanged.
+
+Used the [#194 build sequence](#nativetest194-installation) with
+`ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- LOCALVERSION=`,
+`KBUILD_BUILD_VERSION=196`, the kernel commit date, build user
+`armada` and host `opd2515`. The first config was the resolved #195 config
+with `CONFIG_LOCALVERSION="-opd2515-maint12"`, external firmware and
+empty initramfs. Checked the compiled verified-board.dts, ran
+`make O="$out" -j8 olddefconfig` and `make O="$out" -j8 -o "$dtb" Image modules`.
+Installed stripped modules into a private staging tree. Staged external drivers
+with `tools/opd2515/stage-external.sh` and applied the runtime speaker
+calibration patch with zero fuzz. After building the external modules, the
+packaging steps used the following options.
+
+```sh
+python3 -B "$early/build-initramfs.py" --modules "$tree/kernel" \
+    --overrides "$overrides" --runtime "$runtime" --efi-root-config \
+    --external-firmware --external-speaker-calibration --diagnostic-console \
+    --output "$ramdisk"
+scripts/config --file "$out/.config" --set-str INITRAMFS_SOURCE "$ramdisk"
+make O="$out" -j8 olddefconfig
+tools/opd2515/check-armada-config.sh "$out/.config"
+make O="$out" -j8 -o "$dtb" Image
+python3 -B "$early/efi/build-boot-pair.py" "$out/arch/arm64/boot/Image" \
+    "$edk2" "$native" --entry-name NativeTest196 --radio-dtb-template "$template"
+```
+
+This is one candidate. The final link embeds the matching diagnostic
+initramfs. It exposes an administrator USB console. Keep all artifacts private.
+No full desktop image was assembled.
+
+| Local file | Bytes | SHA-256 |
+| --- | ---: | --- |
+| NativeTest196.efi | 12800 | dbca39fff4b15080450fc216021b806177903c0c910e1a460e9d231273154736 |
+| NativeTest196.img | 87764992 | fdc73ed9144276ddc4b7f2390f302e799f49902dc94cc5a7ccbbbc62d79906e4 |
+| kernel-modules.tar.xz | 18136840 | 68854e923e5f92f8506c545f51cf37b01c1e8947d41f2829c8b8ed51e6bc6c2d |
+| NativeRadio.dtb | 110124 | ff9bd9c76ed3e63fb4957e2641d4c5425027bc5da4113742f3c3e6bf3d61dc7f |
+
+Embedded config SHA-256 `c70108a8882cc7dbda215d82addfd52862905f47b539b5c68fa83074da60ec8f`.
+The only config differences from #195 were LOCALVERSION and INITRAMFS_SOURCE.
+Initramfs SHA-256 `f8eb8c59be843bf33001bc520ca0a4aff052dd8805c59ab8f55b1f9f30e90c24`.
+The raw board DTB occurs once in Image and matches #195. NativeRadio.dtb also matches.
+The extracted config, initramfs and embedded boot, wake, governor and speaker scripts
+matched their inputs.
+
+### Checks and limits
+
+- [DPU test](../tests/check-dpu-te.py) extracted the tear-check assignments
+  and register writes from a trusted kernel checkout. Eight synthetic modes
+  matched #195 on OPD2515 with external TE and the Qualcomm baseline on
+  other machines. The DTB check rejected a disabled GPU, disabled DSI,
+  wrong board and two broken graph links. Actual panel output remains untested.
+- On the locked Armada root, the stock power daemon selected Eco, Balanced
+  and Performance against simulated frequency tables, including resume and
+  saved manual GPU state. ARM64 BusyBox under QEMU produced the same three
+  TuneD views and wake drop-ins as the host tools. The stock quirk set
+  simulated pm_async to zero on request. No hardware limit was changed.
+- The simulated login sequence selected Plasma first, allowed a temporary
+  game session and returned to Plasma after a simulated reboot. Changes to
+  the runtime SDDM directory last one boot. A matching Plasma build gets
+  immediate selection hiding and deferred cleanup only in diagnostic mode.
+  A different QML digest skipped the override. A JS fixture checked call
+  order only. Real compositor and Game Mode transitions remain untested.
+- Seven speaker cases passed after the fake remoteproc was corrected to
+  translate stop into offline. The service waits up to two seconds for
+  delayed ALSA registration after resuming udev. No change to amp tuning
+  or calibration. The Turnip fixture exercised all three Steam ID sources,
+  explicit settings, driver fallback, malformed manifests and shader caches.
+- Module ABI, USB aliases and 17 offline dependency lookups covering 41
+  distinct objects passed. No test inserted a host module.
+
+### Offline update from 195
+
+Run these from the system repository with private local inputs. The menu
+stage checks five required radio files and the existing EFI components.
+The [update tool](../scripts/stage-armada-update.py) takes the verified menu
+directory. Both commands require new output directories.
+
+```sh
+python3 -B scripts/stage-armada-efi-lab.py --manager "$manager" --rootfs "$root" \
+    --board "$board" --native "$native" --radio "$radio" --output "$menu" --candidate 196
+python3 -B scripts/stage-armada-update.py --native "$native" --prepared "$menu" \
+    --candidate 196 --output "$update"
+```
+
+Verified all 1,790 staged files and the prior versions against offline
+artifacts. The update contains 1,785 files under the maint12 module tree,
+the EFI pair, one menu entry and two Turnip files. The plan digest is
+`cb6fe08c6b448aca91de71044a3d3bdfd608b0666f96d4c65b3ad4cb6d871b4e`.
+The tool records preconditions for the installer. It cannot inspect the
+tablet or authorize installation. Before any approved write, independently
+compare the current target files with the allowlist, check free space and
+require absent destination paths for the new pair and module tree.
+Retain the local firmware, calibration, root config, other operating systems
+and game data. Normal Boot in BDS remains the ColorOS recovery path.
+For the remaining checks see the [tablet plan](opd2515-upstream-plan.zh-CN.md).
+
 ## Native test 195 desktop
 
 After the [incremental installation](#nativetest195-installation) the

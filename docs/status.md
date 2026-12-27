@@ -4,6 +4,16 @@
 
 ## Upstream alignment branch
 
+[Candidate #196](experiments.md#native-test-196) passed the local ARM64
+build and offline checks. It scopes the panel workarounds, keeps CPU
+governor selection with Armada, allows a temporary Gamescope selection,
+waits for delayed speaker registration and improves per-game Turnip
+selection. Its diagnostic boot also tries synchronous suspend and a
+Plasma selection workaround. **#195 is still the last booted build**.
+Check real startup policy, visible wake, audio, Steam, input and a round
+trip through Game Mode before accepting #196. The offline upgrade helper
+stages private test files only. Public downloads remain unchanged.
+
 [Candidate #195](experiments.md#native-test-195) adds **Armada Performance**
 to the desktop application menu and registers OPD2515 in SteamOS Manager.
 The menu uses the existing Armada profiles and preserves a manual GPU clock

@@ -6,12 +6,14 @@
 
 [第一批清理](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/999c9111568fe913c623651abf56181430ee34e2)恢复了下表中“仅空白差异”和“UFS 原有调用”共五个文件的高通原文，相比同一基线还剩 **111 个差异文件**。这 111 个文件包含必要的板级适配。下表固定为清理前的 #188，供后续比较。[编译证据](experiments.md#first-kernel-cleanup-on-the-alignment-branch)
 
-[第二批清理](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/2c2805a99389c169be776fc6200a1ce0e3fc7415)移除了 74 个早期屏幕日志调用，恢复了 `bcm-voter.c` 和 `rpmh-rsc.c` 的高通原文。保留本板启动时的互连处理、超时保护与固件 QoS 设置。当前相比基线还剩 **109 个差异文件**。[三种配置的编译记录](experiments.md#interconnect-trace-cleanup)
+[第二批清理](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/2c2805a99389c169be776fc6200a1ce0e3fc7415)移除了 74 个早期屏幕日志调用，恢复了 `bcm-voter.c` 和 `rpmh-rsc.c` 的高通原文。保留本板启动时的互连处理、超时保护与固件 QoS 设置。当时相比基线还剩 **109 个差异文件**。[三种配置的编译记录](experiments.md#interconnect-trace-cleanup)
 
-### 两项暂时保留的改动
+[#196 显示清理](experiments.md#native-test-196)按下方原始 116 个路径逐一比对，有 **12 个** 已与高通基线一致或同为不存在，还有 104 个原始路径存在差异。另有 31 个后续新增或修改的路径，整棵树相对高通基线共 135 个差异文件。这个数量包括文档、构建工具和机型支持，不能用它计数故障。
+
+### 运行时依赖与显示组件
 
 - GPU 负载有明确调用方。[服务配置](../armada/device-config/90-opd2515-adreno.conf)检查 `/sys/class/devfreq/3d00000.gpu/load`，[监视器插件](../armada/system-monitor/AdrenoGpuPlugin.cpp)读取该值和频率。改为通用采样方案前，要同时验证空闲、负载和休眠后的显示，也要排除采样唤醒 GPU。
-- [显示组件匹配](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/blob/378ab7b763d177058c4a6f28c233898bbc04b40d/drivers/gpu/drm/msm/msm_drv.c#L992-L1036)会跳过未启用的接口。已核对 #188 启动包的 NativeRadio.dtb。DPU 含一条到已启用 DSI0 的链路，DSI1 关闭。本机正常显示路径预期能找到组件。仍未排除其他调用方或早期状态传入空匹配。核对实机绑定和日志前，保留通用框架里的兼容路径。
+- [显示组件匹配](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/blob/378ab7b763d177058c4a6f28c233898bbc04b40d/drivers/gpu/drm/msm/msm_drv.c#L992-L1036)会跳过未启用的接口。已核对 #188 启动包的 NativeRadio.dtb。DPU 含一条到已启用 DSI0 的链路，DSI1 关闭。本机正常显示路径预期能找到组件。#195 上显示控制器已绑定 DSI0 和 GPU。#196 恢复通用组件框架、命令模式编码器及两个头文件，移除诊断中断。设备树检查要求显示控制器、DSI 和内屏双向连接，单屏压缩及两项行号设置只对 OPD2515 生效。实机冷启和唤醒仍待确认。
 
 ## 以哪个版本为准
 
@@ -26,7 +28,7 @@
 - **无线。** 两版 Armada 都有 Wi-Fi 补丁 1157–1161 和 1183、蓝牙补丁 1166。比较文件，1157、1158、1159、1166 字节有变化，1160、1161、1183 一致。应比较应用后的代码和基线，不能单凭补丁名删掉 [stage-external.sh](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/blob/378ab7b763d177058c4a6f28c233898bbc04b40d/tools/opd2515/stage-external.sh) 生成的模块。
 - **板级差异。** [1166](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/packages/kernel/patches/1166-Bluetooth-qca-add-WCN7750-support.patch) 的供电表有 8 项，[本机驱动](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/blob/378ab7b763d177058c4a6f28c233898bbc04b40d/drivers/bluetooth/hci_qca.c#L2224-L2236)有 6 项。这里数的是驱动表项，实际走线还要核对设备树。保留[蓝牙休眠中断处理](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/6a01831b7fd7)。
 - **USB。** 上游 [0519](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/packages/kernel/patches/0519-usb-typec-ucsi-clear-USB-role.patch)处理只充电设备留下的旧数据角色。[本机 CID 重试](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/54b438a9cd117b42ba7206d1fce18083b9506f90)处理插头检测延迟。保留供电与温度判断。[模块加载脚本](../armada/device-config/opd2515-usb-otg-load)优先用新开关，旧参数供旧内核兼容。
-- **清理候选。** 四处仅空行变化。另有 `ufs-qcom.c` 接收时钟设置结果的 `setup_ret` 在 #188 没有后续读取。本轮已经对照编译并保留时钟调用。随后审查通用 `component.c` 对空匹配的处理，以及 `devfreq.c` 暴露负载的必要性。
+- **清理候选。** 四处仅空行变化。另有 `ufs-qcom.c` 接收时钟设置结果的 `setup_ret` 在 #188 没有后续读取。本轮已经对照编译并保留时钟调用。显示组件和 `devfreq.c` 的审查结果见上。
 
 ## 复查命令
 
