@@ -62,4 +62,13 @@ with tempfile.TemporaryDirectory() as tmp:
     assert hashlib.sha256((output / entry).read_bytes()).hexdigest() == (
         "fee9cc66adb2502c48fdc969d513522ef72b5adaa6cf1565b19dccaf479a5550")
     assert {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()} == set(inputs) | {entry}
+    output = root / "menu194"
+    (root / "NativeTest194.img").write_bytes(b"NativeTest193.img")
+    reject(candidate=194)
+    (root / "NativeTest194.img").write_bytes(b"NativeTest194.img")
+    for name in lab["PAIRS"][193]:
+        (root / name).unlink()
+    run(candidate=194)
+    assert (output / entry).read_text().splitlines() == [
+        "title Armada OPD2515 lab 194", "efi /EFI/Armada/NativeTest194.efi"]
 print("Offline EFI lab layout and refusal checks passed")
