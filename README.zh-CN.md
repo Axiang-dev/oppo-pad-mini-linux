@@ -1,6 +1,6 @@
 # OPPO Pad Mini 的 ArmadaOS
 
-> 本分支用于测试 #188 内核，一台平板唤醒后蓝牙鼠标可用，仍在测试多次休眠。日常安装请使用 Preview 2 的安装器和配套文件。
+> 本分支的默认构建仍用 #188。[实测 #191](docs/experiments.md#native-test-191) 已进桌面，[下一批改动 #193](docs/opd2515-kernel-config.zh-CN.md#193-合并测试) 待上机。日常安装请使用 Preview 2 的安装器和配套文件。
 
 [English](README.md) · [下载 Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [中文安装指南](docs/opd2515-user-install.zh-CN.md) · [上游适配计划与进度](docs/opd2515-upstream-plan.zh-CN.md)
 

@@ -121,6 +121,55 @@ reached KDE on #191. Select NativeTest188.efi for rollback.
   No #192 hardware test yet. Hub reconnects, suspend and gameplay need
   separate #191 checks.
 
+## Combined desktop candidate 193
+
+On #191 the serial journal reported missing modules iio_trig_hrtimer,
+rsinput, retroid and mangmi_pocket_max. Fedora's dist-alsa.conf chains
+snd-pcm to snd-seq. A dry run could not resolve snd-seq even though the
+owner confirmed speaker playback. These findings do not explain past USB
+or display faults.
+
+[Kernel 422660ee3](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/422660ee351659db108a4a017fee48026c821a2e)
+retains #192 RFCOMM. Five independent changes cover ALSA, the IIO trigger,
+RNDIS host, file-backed EROFS with Unicode, and SMB clients without legacy
+dialects. The [single combined build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52086306070)
+targets 7.4.0-rc1-opd2515-maint9. No #192 or #193 installation yet.
+
+Local Ubuntu x86_64, ARM64 GCC 13.3.0, KBUILD_BUILD_VERSION=193 and empty
+LOCALVERSION. Clear external firmware and initramfs settings as in build-ci.sh,
+run olddefconfig and tools/opd2515/check-armada-config.sh on the result.
+Individual removals of SND_SEQUENCER, IIO_HRTIMER_TRIGGER, USB_NET_RNDIS_HOST,
+EROFS_FS, EROFS_FS_BACKED_BY_FILE, UNICODE, CIFS, CIFS_ALLOW_INSECURE_LEGACY
+or BT_RFCOMM settings were all rejected. The following object build passed.
+
+```bash
+make -s -j8 O="$out" -o "$dtb" sound/core/seq/ sound/core/seq_device.o \
+    drivers/iio/industrialio-configfs.o drivers/iio/industrialio-sw-trigger.o \
+    drivers/iio/trigger/iio-trig-hrtimer.o drivers/net/usb/rndis_host.o \
+    fs/erofs/ fs/unicode/ fs/smb/client/
+```
+
+| Local input or output | SHA-256 |
+| --- | --- |
+| Board defconfig | `1ab49ab20522959a5bca34cbabdb174b4adb879d96204410bb7ab735c57eefc8` |
+| Effective compile config | `5c1c6593f2fe14c4485166164eee5a1c33baf39413131b61b91fe9b317d5d0f9` |
+| [Comparison](opd2515-armada-193.txt) | `0cbc8e25c7b5dac4d36a9e5fcdd4cfc66731b96d307c65a94ef1974f0ffdc366` |
+| Staged handheld list | `c0631e1043f36c2c10183a2fffc4d02217831f3f583df0bb0903fb7176331c74` |
+| Staged swap service | `3832bf28a4595b7eb1be596c83ce8a1712966c675a2d60582b6f4fb39e93f9ed` |
+
+System commits 59e8a79 and adaa5fe were tested separately. In an isolated
+copy of the locked Armada files, repeated profile staging kept the vendor
+file intact. systemd-analyze cat-config selected the tablet override with
+four external HID modules and cpufreq_conservative. InputPlumber retained
+its timer request. Six profile tests, four Gamescope presets and ten game
+launch cases passed offline. The swap test replaced stale units twice in
+a partial add-on and a complete fixture. Both the sample and the pinned
+tmp.mount graphs passed and detected the original cycle when reintroduced.
+
+On hardware check module lookup, actual input and playback, swap ordering,
+radio wake, hub reconnects and Steam separately. Retain #188 for rollback.
+The boot pair and modules alone cannot update files under /etc.
+
 ## Versioned radio EFI entries
 
 The [packaging command](../armada/early-boot/README.md#versioned-lab-entries)

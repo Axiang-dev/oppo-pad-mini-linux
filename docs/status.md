@@ -14,7 +14,11 @@ game scheduling, policy routing and the system swap unit. The
 both GuestOS mounts and SteamOS Manager active. Touch, Bluetooth mouse,
 speakers and the Steam store and community passed the first check. The
 system lock and ArmadaLab menu still point to #188. The swap service
-change has only been tested offline. The #192 RFCOMM change is separate.
+change has only been tested offline. [Candidate #193](experiments.md#combined-desktop-candidate-193)
+includes the #192 RFCOMM change, ALSA and IIO dependencies, RNDIS host,
+EROFS, Unicode and SMB support. The offline installer refreshes swap units
+and excludes three built-in controller modules from the tablet preload list.
+The tablet still runs #191 with the original system files.
 
 [Versioned test entries](experiments.md#versioned-radio-efi-entries)
 now share the verified radio DTB format. The #188 packaging comparison passed.

@@ -51,7 +51,7 @@
 
 ## 下次接着做
 
-[配置对照和验收清单](opd2515-kernel-config.zh-CN.md)已覆盖 #188 实机与 #190、#191 候选。#191 继承 #189 的无线修改和 #190 的 GuestOS 修正。[#191 实机记录](experiments.md#native-test-191)已确认从 BDS 直接启动成功，原菜单仍指向 #188。后续分别测试集线器、睡眠和游戏。#192 增加上游蓝牙 RFCOMM 模块，尚未上机。交换空间服务已通过离线顺序检查，需与内核分开验证。不要把系统锁指到尚未验收的内核。
+[配置对照和验收清单](opd2515-kernel-config.zh-CN.md)已覆盖 #188 实机与 #190、#191、#193 构建配置。#191 继承 #189 的无线修改和 #190 的 GuestOS 修正。[#191 实机记录](experiments.md#native-test-191)已确认从 BDS 直接启动成功，原菜单仍指向 #188。后续按功能分别提交，先做各自的离线检查，再集中编译一个候选上机。遇到回归时单独撤回对应提交，缩小范围。跳过单独刷入 #192，直接用包含 RFCOMM 的 [#193](experiments.md#combined-desktop-candidate-193) 检查声音、输入、网络、存储，再回归集线器、睡眠和游戏。旧底包的交换服务和手柄配置已修正打包流程，需另查实机文件是否同步。不要把系统锁指到尚未验收的内核。
 
 第 04A 项已从 ColorOS 只读核对，当前 #188 是唤醒修正版。保留现有默认入口和 UniXNU。已检查路径和更新服务，新增五个文件并在重新挂载后核对通过。已在 BDS 选 ArmadaLab.efi，用户看到官方菜单并按电源键确认，串口确认 #188 和 KDE 会话已启动。见[实机记录](experiments.md#first-armada-menu-boot)。下一步单独评估 EFI Stub 直接启动，保留 #188 回退。
 
@@ -63,7 +63,7 @@
 
 ## 第 01 项的边界
 
-[组装脚本](../armada/stage-opd2515-profile.py)只在离线系统副本上登记[机型](../armada/device-config/oppo-pad-mini.conf)。[实测方法和摘要](experiments.md#opd2515-profile-in-an-isolated-root)记录了这次的输入和输出。后续换底包要先核对两个上游文件及其调用者，不能只重填校验值。
+[组装脚本](../armada/stage-opd2515-profile.py)只在离线系统副本上登记[机型](../armada/device-config/oppo-pad-mini.conf)。[实测方法和摘要](experiments.md#opd2515-profile-in-an-isolated-root)记录了这次的输入和输出。后续换底包要先核对设备识别脚本、默认配置、手柄预加载清单及其调用者，不能只重填校验值。
 
 旧系统的 `desktop-rotation.done` 和 `desktop-scale.done` 含有旧设备 ID。直接替换旧系统的识别脚本，可能让上游桌面初始化重新设置旋转和缩放。保留数据升级前，要验证旧标记的迁移和用户自定义布局。此次没有修改已安装系统，也没有开启 OpenABL 更新。
 
