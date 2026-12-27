@@ -4,7 +4,9 @@
 import io
 from pathlib import Path
 import runpy
+import subprocess
 import tarfile
+from unittest.mock import patch
 import tempfile
 
 lab = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/stage-armada-update.py"))
@@ -71,4 +73,57 @@ with tempfile.TemporaryDirectory() as tmp:
     assert plan["required_sha256"]["esp/" + entry] == [digest(lab["menu"](950))]
     assert all(digest((out / p).read_bytes()) == d for p, d in plan["files"].items())
     reject()
-print("Offline lab delta checks passed")
+    reader = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/inspect-armada-update.py"))
+    reader["PLANS"][951] = digest((out / "plan.json").read_bytes())
+    verified, sizes = reader["verify_delta"](out, 951)
+    assert plan == verified and sizes["esp"] == len(lab["menu"](951)) + 6
+    assert sizes["root"] > 0
+
+    def refuse_read():
+        try:
+            reader["verify_delta"](out, 951)
+        except ValueError:
+            return
+        raise AssertionError("tampered update accepted")
+
+    image = out / "esp/EFI/Armada/test.img"
+    image.write_bytes(b"modified")
+    refuse_read()
+    image.unlink()
+    refuse_read()
+    image.symlink_to(path / "test.img")
+    refuse_read()
+    image.unlink()
+    image.write_bytes(b"img")
+    (out / "extra").touch()
+    refuse_read()
+    (out / "extra").unlink()
+    (out / "plan.json").write_bytes(b"{}")
+    refuse_read()
+
+    query = reader["probe"](plan)
+    subprocess.run(["sh", "-n"], input=query, text=True, check=True)
+    assert "mount -t ext4 -o ro,noload," in query and "mount -t vfat -o ro," in query
+    assert query.count("umount ") == 2
+    assert all(f"check_hash {name} " in query for name in plan["required_sha256"])
+    assert all("esp/EFI/Armada/" + name in query for name in reader["LAB"]["RADIO"])
+    assert all("test ! -e " + name in query for name in plan["must_be_absent"])
+
+    class Device:
+        def text(self, command):
+            assert command == query
+            return self.result
+
+    dev = Device()
+    with patch.dict(reader["COLOR"], require_coloros=lambda _: None, root_partition_uuid=lambda _: None):
+        dev.result = "100000\n200000\nUNMOUNTED"
+        assert reader["inspect"](dev, plan, sizes) == {"esp": 102400000, "root": 204800000}
+        for response in ("", "1\n1", "0\n200000\nUNMOUNTED", "100000\n0\nUNMOUNTED",
+                         "modified root/etc/opd2515/turnip-proton.py", "occupied esp/EFI/Armada/test.img"):
+            dev.result = response
+            try:
+                reader["inspect"](dev, plan, sizes)
+            except ValueError:
+                continue
+            raise AssertionError("incomplete or conflicting preflight accepted")
+print("Offline lab delta and read-only inspection checks passed")

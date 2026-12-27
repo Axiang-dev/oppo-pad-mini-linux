@@ -112,10 +112,23 @@ Verified all 1,790 staged files and the prior versions against offline
 artifacts. The update contains 1,785 files under the maint12 module tree,
 the EFI pair, one menu entry and two Turnip files. The plan digest is
 `cb6fe08c6b448aca91de71044a3d3bdfd608b0666f96d4c65b3ad4cb6d871b4e`.
-The tool records preconditions for the installer. It cannot inspect the
-tablet or authorize installation. Before any approved write, independently
-compare the current target files with the allowlist, check free space and
-require absent destination paths for the new pair and module tree.
+The [inspection tool](../scripts/inspect-armada-update.py) checks the pinned
+plan and every staged file offline. Add `--serial "$serial"` only for a
+connected, rooted ColorOS tablet. It uses temporary mount points, mounts
+both Armada partitions read-only, disables journal replay on ext4 and
+requires confirmation of both unmounts. It checks the previous pair,
+menu, Turnip files, module index, root identity, EFI components, radio
+file sizes and absence of the new paths.
+
+```sh
+python3 -B scripts/inspect-armada-update.py "$update" --candidate 196
+```
+
+The real offline payload passed this check. Device responses and error
+paths were simulated. The payload byte count is a lower bound. Allow
+additional space for filesystem overhead and any transfer staging.
+This check provides no permission to install. Repeat the preconditions
+immediately before an authorized write.
 Retain the local firmware, calibration, root config, other operating systems
 and game data. Normal Boot in BDS remains the ColorOS recovery path.
 For the remaining checks see the [tablet plan](opd2515-upstream-plan.zh-CN.md).

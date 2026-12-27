@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Verify an offline lab delta and optionally inspect its target without installing."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import runpy
+import shlex
+import subprocess
+
+HERE = Path(__file__).resolve().parent
+LAB = runpy.run_path(str(HERE / "stage-armada-efi-lab.py"))
+COLOR = runpy.run_path(str(HERE / "collect-opd2515-coloros.py"))
+# Pin the whole plan, including every module, old-file allowlist and absent path.
+PLANS = {196: "cb6fe08c6b448aca91de71044a3d3bdfd608b0666f96d4c65b3ad4cb6d871b4e"}
+
+
+def verify_delta(directory, candidate):
+    manifest = directory / "plan.json"
+    if directory.is_symlink() or manifest.is_symlink():
+        raise ValueError("linked update root or manifest")
+    raw = manifest.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != PLANS.get(candidate):
+        raise ValueError("unknown or modified update plan")
+    plan = json.loads(raw)
+    if plan["to"] != candidate:
+        raise ValueError("wrong update target")
+    remaining = set(plan["files"])
+    sizes = {"esp": 0, "root": 0}
+    for path in directory.rglob("*"):
+        name = path.relative_to(directory).as_posix()
+        if path.is_symlink():
+            raise ValueError(f"linked update path {name}")
+        if path == manifest or path.is_dir():
+            continue
+        if name not in remaining or not path.is_file():
+            raise ValueError(f"unexpected update object {name}")
+        LAB["verify"](path, plan["files"][name])
+        remaining.remove(name)
+        sizes[name.split("/", 1)[0]] += path.stat().st_size
+    if remaining:
+        raise ValueError(f"missing update file {min(remaining)}")
+    return plan, sizes
+
+
+MOUNT = r"""
+set -eu
+test "$(id -u)" = 0
+test "$(getprop ro.product.model)" = OPD2515
+test "$(getprop sys.boot_completed)" = 1
+for vol in sda16 sda17; do
+    case "$vol" in sda16) label=armada-esp;; sda17) label=armada-root;; esac
+    test -b "/dev/block/$vol"
+    test "$(readlink -f /dev/block/by-name/$label)" = "/dev/block/$vol"
+    grep -qx PARTNAME=$label /sys/class/block/$vol/uevent
+    num=$(cat /sys/class/block/$vol/dev)
+    awk -v n="$num" '$3==n {found=1} END {exit found ? 1 : 0}' /proc/1/mountinfo /proc/self/mountinfo
+    test -z "$(ls -A /sys/class/block/$vol/holders)"
+done
+test "$(blockdev --getsize64 /dev/block/sda16)" = 536870912
+tmp=$(mktemp -d /data/local/tmp/opd-lab-XXXXXXXX)
+m1=0
+m2=0
+cleanup() {
+    cd /
+    if test "$m2" = 1; then umount "$tmp/root" || return 1; m2=0; fi
+    if test "$m1" = 1; then umount "$tmp/esp" || return 1; m1=0; fi
+    rmdir "$tmp/root" "$tmp/esp" "$tmp"
+}
+trap cleanup EXIT
+mkdir "$tmp/root" "$tmp/esp"
+mount -t vfat -o ro,nosuid,nodev,noexec /dev/block/sda16 "$tmp/esp"
+m1=1
+mount -t ext4 -o ro,noload,nosuid,nodev,noexec /dev/block/sda17 "$tmp/root"
+m2=1
+cd "$tmp"
+for p in root/etc root/etc/opd2515 root/etc/systemd root/etc/systemd/system root/usr root/usr/lib root/usr/lib/modules; do
+    test -d "$p"
+    test ! -L "$p"
+done
+grep -qx ID=armada root/usr/lib/os-release
+cfg=esp/EFI/Armada/ArmadaRoot.cfg
+test "$(wc -c < "$cfg")" -eq 115
+grep -qx OPD2515_ARMADA_ROOT_V1 "$cfg"
+grep -Fixq "$(grep '^PARTUUID=' /sys/class/block/sda17/uevent)" "$cfg"
+uuid=$(sed -n 's/^ROOTUUID=//p' "$cfg")
+test -n "$uuid"
+blkid /dev/block/sda17 | grep -Fq " UUID=\"$uuid\""
+check_hash() {
+    test -f "$1" && test ! -L "$1" || { echo "missing $1"; exit 1; }
+    h=$(sha256sum "$1")
+    old=$1
+    shift
+    for allowed do
+        if test "${h%% *}" = "$allowed"; then return 0; fi
+    done
+    echo "modified $old"
+    exit 1
+}
+"""
+
+
+def probe(plan):
+    # All paths come from trusted source constants and a digest-pinned plan.
+    pins = dict(plan["required_sha256"])
+    pins.update({"esp/" + key: [sha] for key, sha in LAB["PIN"].items()})
+    pins.update({"esp/EFI/Armada/" + key: [sha] for key, sha in LAB["BASE"].items()})
+    lines = [MOUNT]
+    if plan["from"] == 195:
+        modules = "root/usr/lib/modules/7.4.0-rc1-opd2515-maint11"
+        lines += [f"test ! -L {modules}", f"test -s {modules}/modules.dep.bin"]
+    for path, allowed in pins.items():
+        lines.append(shlex.join(["check_hash", path, *allowed]))
+    for path in plan["must_be_absent"]:
+        p = shlex.quote(path)
+        lines.append(f'test ! -e {p} && test ! -L {p} || {{ echo "occupied "{p}; exit 1; }}')
+    for name, (minimum, maximum) in LAB["RADIO"].items():
+        path = shlex.quote("esp/EFI/Armada/" + name)
+        lines += [f'test -f {path}', f'n=$(wc -c < {path})',
+                  f'test "$n" -ge {minimum}', f'test "$n" -le {maximum}']
+    lines.append(r"""
+for dir in esp root; do
+    df -k "$dir" | tail -n 1 | awk '{print $4}'
+done
+cleanup
+trap - EXIT
+echo UNMOUNTED
+""")
+    return "\n".join(lines)
+
+
+def inspect(device, plan, sizes):
+    COLOR["require_coloros"](device)
+    COLOR["root_partition_uuid"](device)
+    result = device.text(probe(plan))
+    if re.fullmatch(r"(?:missing|modified|occupied) [a-zA-Z0-9._/-]+", result):
+        raise ValueError(result)
+    match = re.fullmatch(r"([0-9]+)\n([0-9]+)\nUNMOUNTED", result)
+    if not match:
+        raise ValueError("incomplete storage, firmware, root identity or unmount checks")
+    free = dict(zip(("esp", "root"), (int(n) * 1024 for n in match.groups())))
+    for key, size in sizes.items():
+        if free[key] < size:
+            raise ValueError(f"{key} has less space than the payload alone")
+    return free
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    parser.add_argument("--candidate", type=int, required=True, choices=sorted(PLANS))
+    parser.add_argument("--serial", help="opt into a read-only ColorOS check on this tablet")
+    parser.add_argument("--adb", default="adb")
+    args = parser.parse_args()
+    try:
+        plan, sizes = verify_delta(args.directory, args.candidate)
+        print(f"Verified {len(plan['files'])} files, #{plan['from']} to #{plan['to']}. Payload bytes {sizes}")
+        if args.serial:
+            free = inspect(COLOR["Device"](args.adb, args.serial), plan, sizes)
+            print(f"Read-only checks passed and volumes unmounted. Available bytes {free}")
+    except subprocess.SubprocessError:
+        parser.error("ColorOS ADB query failed")
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
