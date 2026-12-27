@@ -4,6 +4,10 @@
 
 ## Upstream alignment branch
 
+The [#190 config audit](opd2515-kernel-config.zh-CN.md) identified missing
+SquashFS Zstd support in #188. The [candidate checks](experiments.md#armada-kernel-configuration-audit)
+cover GuestOS, FEX, input and firmware. No #190 hardware results yet.
+
 The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
 for the existing #188 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
 to the installer, default boot path or published image.

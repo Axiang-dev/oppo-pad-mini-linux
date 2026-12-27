@@ -37,6 +37,32 @@ mouse and controller input during traffic. Toggle each radio while the other
 is active, then repeat after suspend. Keep device addresses out of logs.
 If either radio fails, return to the matching #188 boot entry and modules.
 
+## Armada kernel configuration audit
+
+The [comparison](opd2515-kernel-config.zh-CN.md) uses Armada 20261109.dfed5d6,
+the live #188 config read over serial and the resolved
+[#190 kernel source](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/e831a2f2ae393be779f021426f22bfeda3b25e7b)
+configuration. Local host ran Linux x86_64 with GCC 13.3.0 targeting ARM64.
+The original configs and device files stay local.
+
+| Input or report | SHA-256 |
+| --- | --- |
+| Linux 7.2.6 extracted config | `709b33848cd7a9e09c9cfac05a7a8adaaae0a980450880fbd100459df8906551` |
+| Running #188 uncompressed | `ed873a58d36991705306ec3110e7a715f9666def02e1596849ae7bb588757500` |
+| Local #190 CI settings | `ee01e5e60a947c4ef3645cea89ed17ae19e17a67702525878bfed719c3c94b16` |
+| #188 difference table | `49d6fdfa0d4f92ab0ddcb4ba8712d8c7e60a5abc9f6099c03f0f99b109a1907e` |
+| #190 difference table | `db595d2c25fa7f2ff7a7980ff981fd533cc2fc6216331c85476830beadf7f7a1` |
+
+On #188 the mount failed with unsupported Zstd compression. Local
+`unsquashfs -s` confirmed Zstd on both GuestOS images. On #190
+`make O="$out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- fs/squashfs/`
+included zstd_wrapper.o in built-in.a. Affected FEX, input, NT sync and
+firmware objects compiled. All 26 required options passed after olddefconfig.
+The check rejected #188 and a copy with just SQUASHFS_ZSTD disabled.
+The locked boot builder runs the source check when provided. The existing
+#188 lock remains unchanged. [Full compile job](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52057827329).
+The separate steamos-manager permission error remains unresolved.
+
 ## Armada EFI lab
 
 For offline staging, use [armada-boot-0.8.efi](https://github.com/armada-os/armada-efi/releases/tag/0.8)

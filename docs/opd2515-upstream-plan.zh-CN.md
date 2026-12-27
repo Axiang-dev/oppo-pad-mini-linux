@@ -34,7 +34,7 @@
 | 04 [无线候选已编译目标文件，待实测](experiments.md#wcn7750-driver-candidate) | 比较上游 WCN7750 蓝牙和 ath12k 支持与本机 UART、电源、固件和唤醒路径。 | 断线冷启、Wi-Fi 重连、蓝牙鼠标和手柄、反复睡眠唤醒。地址匹配只记录通过与否。失败退回 #188 的板级实现。 |
 | 04A [官方菜单手动启动 #188 已通过](experiments.md#armada-efi-lab) | 保留 GBL、BDS 和 ColorOS，先用官方菜单转交 #188，单独验证成功后再试标准 EFI Stub。 | 冷启、双系统往返、固件、内存和回退全部通过后才考虑移除本地加载器。 |
 | 05 待做 | 对照 [armada-game-launch](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/armada-game-launch) 与 Proton 容器的实际 ICD。核查 GPU、Mesa Turnip、DXVK 和 Steam。 | 《Alien Swarm》关卡能移动和开火，DXVK 选中 Adreno 829，游戏期间 GPU 时间增加。仅 630 使用其专用参数。没有等效证据就保留现有修复。 |
-| 06 待做 | 查 `armada-guestos` 和 `steamos-manager` 失败日志，分开复核 Steam 初次设置、商店及社区灰色菜单、Xwayland 与桌面会话。 | 从任务栏正常启动，首次和再次启动均能打开菜单，已有用户偏好得到保留。单独撤回有问题的服务改动，不清游戏库。 |
+| 06 [已定位 GuestOS 挂载问题，#190 待实测](opd2515-kernel-config.zh-CN.md) | 查 `armada-guestos` 和 `steamos-manager` 失败日志，分开复核 Steam 初次设置、商店及社区灰色菜单、Xwayland 与桌面会话。 | 从任务栏正常启动，首次和再次启动均能打开菜单，已有用户偏好得到保留。单独撤回有问题的服务改动，不清游戏库。 |
 | 07 待做 | 对照通用 UCSI 和本机 PMIC GLINK 的 USB 角色与供电事件。保留 CID 复查、超时和保护。 | 接集线器冷启、电脑直连、至少三次直接拔插及睡眠恢复。保留日志辨别自动恢复与手动干预。异常回退驱动，不强制供电。 |
 | 08 待做 | 逐项核对高通音频驱动、ADSP、本机校准和开机服务。保持 /usr 持久化。 | 启动和睡醒有声、音量键正常、已安装 RPM 重启仍在。录音和外设路由单测。失败还原对应驱动或服务，禁止恢复整棵 /usr 的临时覆盖。 |
 | 09 待做 | 解开触控与 KDE 启动顺序的依赖。复核屏幕唤醒、选框残留和 Game Mode 返回桌面。 | 拔线触控冷启，120/144 Hz 唤醒，锁屏、触摸与鼠标松手正常，游戏模式可进可退。有黑屏或无法操作时继续默认 KDE，偶发问题不能以单次成功关闭。 |
@@ -50,6 +50,8 @@
 4. **最后对齐更新。** 验证断线冷启动、重复重启、双系统往返、版本回退和升级后应用保留。当前没有验证 OSTree 部署或自动回退。确认所有功能由上游接管后再删对应本地代码，安装流程继续保留每台设备自己的固件。
 
 ## 下次接着做
+
+[配置对照和验收清单](opd2515-kernel-config.zh-CN.md)已覆盖 #188 实机与 #190 候选。#190 继承 #189 的无线修改。先检查 GitHub Actions 的内核和模块构建结果，再单独准备配套模块和启动入口。不要把系统锁指到尚未验收的内核。
 
 第 04A 项已从 ColorOS 只读核对，当前 #188 是唤醒修正版。保留现有默认入口和 UniXNU。已检查路径和更新服务，新增五个文件并在重新挂载后核对通过。已在 BDS 选 ArmadaLab.efi，用户看到官方菜单并按电源键确认，串口确认 #188 和 KDE 会话已启动。见[实机记录](experiments.md#first-armada-menu-boot)。下一步单独评估 EFI Stub 直接启动，保留 #188 回退。
 
