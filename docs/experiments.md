@@ -73,8 +73,24 @@ last. After unmount and read-only remount all five hashes matched. The
 default EFI executable, UniXNU executable, #188 resume pair, NativeRadio.dtb,
 five radio files and ArmadaRoot.cfg retained their hashes. The early boot
 script reads ArmadaRoot.cfg to bind the root partition. Keep all nine
-pre-existing Armada files for this stage. No rootfs writes. BDS selection,
-menu navigation and serial confirmation still require device testing.
+pre-existing Armada files for this stage. No rootfs writes. The first manual boot follows.
+
+### First Armada menu boot
+
+The owner selected ArmadaLab.efi in BDS, saw the official Armada menu
+and confirmed with the power button. COM20 then reported #188 maint4,
+the OPD2515 model and root on sda17. The Wayland session was active with
+KWin and Plasma running and DSI enabled. Wi-Fi was connected, Bluetooth
+powered, the speaker card registered and USB configured. Input and audio
+playback were not exercised. The configured BLS entry hands off to #188.
+This validates one manual menu boot. It does not establish direct EFI Stub
+boot, automatic selection, persistent EFI variables or #189 behavior.
+
+The default graphical.target was inactive despite the live session.
+GuestOS could not mount its zstd-compressed filesystem. steamos-manager
+reported operation not permitted. A tmp.mount and swap ordering cycle was
+logged, though tmpfs, the X11 socket directory and 8 GiB swap were present
+when inspected. Investigate separately from the EFI change.
 
 ## Armada device identification baseline
 

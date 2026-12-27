@@ -32,7 +32,7 @@
 | 02 [已分类，7 个文件回归基线，已清理互连调试输出](opd2515-kernel-delta.zh-CN.md) | 对 #188 的 116 个文件、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
 | 03 [核心分组离线通过，待上机](experiments.md#opd2515-cpu-presets) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
 | 04 [无线候选已编译目标文件，待实测](experiments.md#wcn7750-driver-candidate) | 比较上游 WCN7750 蓝牙和 ath12k 支持与本机 UART、电源、固件和唤醒路径。 | 断线冷启、Wi-Fi 重连、蓝牙鼠标和手柄、反复睡眠唤醒。地址匹配只记录通过与否。失败退回 #188 的板级实现。 |
-| 04A [官方 EFI 已写入，待验证启动](experiments.md#armada-efi-lab) | 保留 GBL、BDS 和 ColorOS，先用官方菜单转交 #188，单独验证成功后再试标准 EFI Stub。 | 冷启、双系统往返、固件、内存和回退全部通过后才考虑移除本地加载器。 |
+| 04A [官方菜单手动启动 #188 已通过](experiments.md#armada-efi-lab) | 保留 GBL、BDS 和 ColorOS，先用官方菜单转交 #188，单独验证成功后再试标准 EFI Stub。 | 冷启、双系统往返、固件、内存和回退全部通过后才考虑移除本地加载器。 |
 | 05 待做 | 对照 [armada-game-launch](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/armada-game-launch) 与 Proton 容器的实际 ICD。核查 GPU、Mesa Turnip、DXVK 和 Steam。 | 《Alien Swarm》关卡能移动和开火，DXVK 选中 Adreno 829，游戏期间 GPU 时间增加。仅 630 使用其专用参数。没有等效证据就保留现有修复。 |
 | 06 待做 | 查 `armada-guestos` 和 `steamos-manager` 失败日志，分开复核 Steam 初次设置、商店及社区灰色菜单、Xwayland 与桌面会话。 | 从任务栏正常启动，首次和再次启动均能打开菜单，已有用户偏好得到保留。单独撤回有问题的服务改动，不清游戏库。 |
 | 07 待做 | 对照通用 UCSI 和本机 PMIC GLINK 的 USB 角色与供电事件。保留 CID 复查、超时和保护。 | 接集线器冷启、电脑直连、至少三次直接拔插及睡眠恢复。保留日志辨别自动恢复与手动干预。异常回退驱动，不强制供电。 |
@@ -51,7 +51,7 @@
 
 ## 下次接着做
 
-第 04A 项已从 ColorOS 只读核对，当前 #188 是唤醒修正版。保留现有默认入口和 UniXNU。已检查路径和更新服务，新增五个文件并在重新挂载后核对通过。下一步在 BDS 选 ArmadaLab.efi，记录菜单和串口结果。
+第 04A 项已从 ColorOS 只读核对，当前 #188 是唤醒修正版。保留现有默认入口和 UniXNU。已检查路径和更新服务，新增五个文件并在重新挂载后核对通过。已在 BDS 选 ArmadaLab.efi，用户看到官方菜单并按电源键确认，串口确认 #188 和 KDE 会话已启动。见[实机记录](experiments.md#first-armada-menu-boot)。下一步单独评估 EFI Stub 直接启动，保留 #188 回退。
 
 第 02 项已完成两批可独立撤回的清理，尚需核对显示组件是否出现空匹配及高通基线依赖。第 03 项已按本机两组调频数据和上游规则填入 BIG=0-7、PRIME=6-7。默认不强制绑核。小核组留空，选择 little 时上游会用全部核心。下一步在实机临时副本核对 CPU 可用集合、powerd 和实际调度，单独检查已有游戏保存的 prime 选项。第 04 项已做出 [#189 无线候选](experiments.md#wcn7750-driver-candidate)。蓝牙沿用 Armada 的 WCN7750 通用处理，保留平板的 6 路供电、校准和关断顺序。Wi-Fi 先应用 Armada 的 25 个原始补丁，再适配本机供电和固件。两者共用 5 路供电，真机要检查单独开关一项时另一项是否仍能使用。系统构建锁仍在 #188，不能把新分支上的源码测试当成已安装的结果。
 
