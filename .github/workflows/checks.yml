@@ -44,6 +44,7 @@ jobs:
           python3 -B tests/test-device-profile.py
           python3 -B tests/test-opd2515-performance.py
           python3 -B tests/test-touch-start.py
+          python3 -B tests/test-speaker-hardware.py
           bash tests/test-armada-sessions.sh
           bash tests/test-armada-governors.sh
 
