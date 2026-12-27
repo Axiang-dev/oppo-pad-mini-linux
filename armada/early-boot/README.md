@@ -8,11 +8,21 @@ It writes one archive and does not access disks on the tablet.
 
 For an offline test alongside #188, package the **final** Image with its
 matching embedded initramfs and the separate module tree for that build.
-The kernel compile-check download omits the initramfs and module tree.
+The #191 compile check omitted both. Starting with #192, CI also packages
+the in-tree modules. The tablet still needs its own embedded initramfs
+with the matching device overrides before generating the boot pair.
+
+For the #193 batch, verify the unpacked module archive first. Run on a
+Linux host with kmod. The check reads the archive's indexes and module
+metadata without loading anything into the host kernel.
+
+```sh
+bash tests/check-armada-desktop-modules.sh UNPACKED_DIRECTORY 7.4.0-rc1-opd2515-maint9
+```
 
 ```sh
 python3 armada/early-boot/efi/build-boot-pair.py Image EDK2_MDEPKG_INCLUDE NEW_TEST_DIRECTORY \
-  --entry-name NativeTest191 --radio-dtb-template NativeMulti.dtb
+  --entry-name NativeTest193 --radio-dtb-template NativeMulti.dtb
 ```
 
 The name must include the positive build number. The loader embeds the
