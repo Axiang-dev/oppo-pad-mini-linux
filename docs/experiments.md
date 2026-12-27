@@ -8,6 +8,35 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Native test 195 desktop
+
+After the [incremental installation](#nativetest195-installation) the
+USB console reported OPPO Pad Mini OPD2515, #195 and
+`7.4.0-rc1-opd2515-maint11`. The owner confirmed a visible desktop and
+working touch. The calibrated HBP input device appeared with zero touch
+service restarts. Plasma, SDDM, GuestOS, SteamOS Manager and armada-powerd
+were active. No failed system units were listed. The user bus reported
+DeviceModel `("oppo_pad_mini", "OPD2515")`. The internal speaker sink
+appeared and Bluetooth was powered. Playback and pairing are separate tests.
+
+At login armada-power reported Balanced with automatic GPU control, but
+both CPU policies used schedutil. Powerd became active at 8.21 s and
+TuneD at 8.46 s. TuneD logged setting schedutil on all eight cores.
+Its balanced profile selects that governor. The GPU minimum was briefly
+390 MHz and returned to 195 MHz before manual switching. The source of
+that transient remains unknown.
+
+As the desktop user, `armada-power profile Eco` and then
+`armada-power profile Balanced` changed SteamOS Manager's performance
+property and both CPU governors to the requested settings. Eco capped
+policy0 and policy6 at 2016000 and 2227200 kHz and GPU at 975 MHz.
+Balanced restored 3321600 and 3436800 kHz with GPU at 195–1225 MHz.
+A later sample still showed conservative on both groups. The localized
+menu's status reader worked under the desktop account. No service was
+disabled. Resolve TuneD ownership before relying on profile persistence.
+The graphical selector, Performance, game load and suspend on this build
+remain to be tested.
+
 ## NativeTest195 installation
 
 After the owner confirmed the replacement, the ColorOS update used the

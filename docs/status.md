@@ -9,8 +9,12 @@ to the desktop application menu and registers OPD2515 in SteamOS Manager.
 The menu uses the existing Armada profiles and preserves a manual GPU clock
 until the user selects automatic control. It is independent of the KDE
 battery slider. The touch service now waits for the hardware and internal
-display. Plasma remains the default. On-device checks of these changes
-and Gamescope session switching are pending.
+display. Plasma remains the default. [On #195](experiments.md#native-test-195-desktop),
+the owner confirmed touch in KDE. SteamOS Manager detected OPD2515.
+Eco and Balanced matched kernel caps after explicit CLI selection.
+TuneD set both CPU governors to schedutil at boot despite Armada's
+Balanced selection. Startup policy coordination, the graphical selector,
+Performance under load and Gamescope session switching remain open.
 
 The [#190 config audit](opd2515-kernel-config.zh-CN.md) identified missing
 SquashFS Zstd support in #188. The [candidate checks](experiments.md#armada-kernel-configuration-audit)
