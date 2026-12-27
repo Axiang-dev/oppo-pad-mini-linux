@@ -14,6 +14,19 @@ SCRIPT = ROOT / "armada/early-boot/sources/speaker-root/usr/libexec/opd2515/opd2
 
 # Advance discovery and registration one event at a time instead of sleeping.
 MOCKS = r'''
+# Real remoteproc translates commands into states. A plain file would
+# instead return the literal word "stop" and abort before card discovery.
+echo() {
+    if [[ /dev/fd/1 -ef "$dsp/state" ]]; then
+        case "$1" in
+            stop) builtin echo offline ;;
+            start) builtin echo running ;;
+            *) exit 48 ;;
+        esac
+    else
+        builtin echo "$@"
+    fi
+}
 sleep() {
     echo tick
     if [[ ! -f $dsp/name && $scenario != missing ]]; then
