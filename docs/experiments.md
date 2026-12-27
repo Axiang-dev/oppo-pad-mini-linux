@@ -8,6 +8,35 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## WCN7750 driver candidate
+
+[Kernel #189 source](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/fe2945bfb7852435c71bcfe7ee9de3b93f9bbba5)
+uses a separate maint5 module directory. Keep #188 (maint4) as a complete
+fallback. Neither the system lock nor the tablet was updated for this test.
+
+- Bluetooth adapts [Armada patch 1166](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/packages/kernel/patches/1166-Bluetooth-qca-add-WCN7750-support.patch)
+  to the QCA UART driver. OPD2515 uses six supplies, board-specific NVM,
+  calibration and the existing power-down sequence. Leave the eight-supply
+  profile and HFP offload off this tablet.
+- Wi-Fi uses [the Linux 7.4 series](https://github.com/armada-os/armada/blob/5fe5bafb3743eef51ed72998622ef484412b497c/packages/kernel/patches/series)
+  because the older series conflicted with this tree. The selected patches
+  (0039–0041, 1140–1160 and 1183) are unchanged. Apply the tablet patch
+  last for five supplies, PAS calibration, PHY microcode, allocation size
+  and optional trace configuration. Patch 1183 limits 6 GHz to HE.
+  The rootfs revision and ColorOS collection steps stay unchanged.
+
+The Git index snapshot reproduced all 25 source patches byte for byte.
+Staging with zero fuzz reproduced the reviewed Wi-Fi sources. The board
+DTB passed the [supply check](#wcn7750-board-supplies). ARM64 object builds
+passed for btqca, hci_uart, ath12k and ath12k_wifi7 including AHB.
+Track the separate [kernel build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52055268123).
+
+Before switching the lock, boot the matching kernel and modules separately.
+Check unplugged cold boot, Wi-Fi reconnection, Bluetooth address match,
+mouse and controller input during traffic. Toggle each radio while the other
+is active, then repeat after suspend. Keep device addresses out of logs.
+If either radio fails, return to the matching #188 boot entry and modules.
+
 ## Armada device identification baseline
 
 Direct device evidence on #188, before the [alignment work](opd2515-upstream-plan.zh-CN.md).

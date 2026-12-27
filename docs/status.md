@@ -18,7 +18,9 @@ use only cores 6 and 7. Default game settings remain unrestricted by this change
 
 The [WCN7750 board check](experiments.md#wcn7750-board-supplies) now runs
 in the boot workflow. The local test checks device tree connections only.
-The wireless drivers and radio firmware remain unchanged.
+The [#189 wireless candidate](experiments.md#wcn7750-driver-candidate) changes
+drivers on the kernel alignment branch. The system still pins #188. Firmware
+collection and per-device Bluetooth address provisioning are unchanged.
 
 ## Preview 2 device results
 
