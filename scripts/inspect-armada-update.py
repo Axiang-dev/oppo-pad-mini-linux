@@ -9,6 +9,7 @@ import re
 import runpy
 import shlex
 import subprocess
+import time
 
 HERE = Path(__file__).resolve().parent
 LAB = runpy.run_path(str(HERE / "stage-armada-efi-lab.py"))
@@ -133,6 +134,34 @@ echo UNMOUNTED
     return "\n".join(lines)
 
 
+def wait_for_usb(device, seconds):
+    """Wait for this USB serial and normal boot before any privileged query."""
+    end = time.monotonic() + seconds
+
+    def adb(*args, max_time):
+        remaining = end - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("USB wait expired without a booted OPD2515")
+        return subprocess.run([*device.adb, *args], cwd=device.cwd, stdin=subprocess.DEVNULL,
+                              capture_output=True, timeout=min(max_time, remaining), check=True)
+
+    while True:
+        try:
+            adb("wait-for-usb-device", max_time=seconds)
+            state = adb("shell", "getprop ro.product.model; getprop sys.boot_completed",
+                        max_time=5).stdout.splitlines()
+            if state and state[0].strip() not in (b"", b"OPD2515"):
+                raise ValueError("unexpected model on selected USB serial")
+            if state == [b"OPD2515", b"1"]:
+                return
+        except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
+            pass  # Booting or briefly detached. Never retry a mounted inspection.
+        remaining = end - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("USB wait expired without a booted OPD2515")
+        time.sleep(min(2, remaining))
+
+
 def inspect(device, plan, sizes):
     COLOR["require_coloros"](device)
     COLOR["root_partition_uuid"](device)
@@ -155,12 +184,20 @@ if __name__ == "__main__":
     parser.add_argument("--candidate", type=int, required=True, choices=sorted(PLANS))
     parser.add_argument("--serial", help="opt into a read-only ColorOS check on this tablet")
     parser.add_argument("--adb", default="adb")
+    parser.add_argument("--wait-usb", type=int, metavar="SECONDS",
+                        help="wait once for the selected USB tablet to finish booting ColorOS")
     args = parser.parse_args()
+    if args.wait_usb is not None and (not args.serial or args.wait_usb <= 0):
+        parser.error("--wait-usb needs --serial and a positive timeout")
     try:
         plan, sizes = verify_delta(args.directory, args.candidate)
         print(f"Verified {len(plan['files'])} files, #{plan['from']} to #{plan['to']}. Payload bytes {sizes}")
         if args.serial:
-            free = inspect(COLOR["Device"](args.adb, args.serial), plan, sizes)
+            device = COLOR["Device"](args.adb, args.serial)
+            if args.wait_usb:
+                print(f"Waiting up to {args.wait_usb} seconds for the selected USB tablet", flush=True)
+                wait_for_usb(device, args.wait_usb)
+            free = inspect(device, plan, sizes)
             print(f"Read-only checks passed and volumes unmounted. Available bytes {free}")
     except subprocess.SubprocessError:
         parser.error("ColorOS ADB query failed")

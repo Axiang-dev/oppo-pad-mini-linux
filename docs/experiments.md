@@ -124,8 +124,21 @@ file sizes and absence of the new paths.
 python3 -B scripts/inspect-armada-update.py "$update" --candidate 196
 ```
 
+To wait for a specific USB tablet while it reboots into ColorOS, pass its
+serial and a timeout in seconds. The optional wait checks only the selected
+ADB transport and boot properties. It expires if the tablet stays offline
+and aborts on an unexpected model. After Android reports boot completion,
+the checker makes one read-only inspection. It has no install step and
+does not automatically retry after a mount or inspection failure.
+
+```sh
+python3 -B scripts/inspect-armada-update.py "$update" --candidate 196 \
+    --serial "$serial" --wait-usb 1800
+```
+
 The real offline payload passed this check. Device responses and error
-paths were simulated. The payload byte count is a lower bound. Allow
+paths were simulated. The Windows ADB client waited for an absent USB
+device. A successful USB reconnect and inspection still require a tablet. The payload byte count is a lower bound. Allow
 additional space for filesystem overhead and any transfer staging.
 This check provides no permission to install. Repeat the preconditions
 immediately before an authorized write.

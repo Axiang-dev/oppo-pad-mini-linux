@@ -132,6 +132,38 @@ with tempfile.TemporaryDirectory() as tmp:
                 valid.replace("\n", "\r\n"), valid.rstrip(), valid + "extra\n"):
         assert read_binding(bad).returncode != 0
 
+    # A reconnect during Android boot must not select another device or run
+    # a privileged command. Only a fully booted, matching tablet is ready.
+    usb = reader["COLOR"]["Device"]("adb", "fixture")
+    done = subprocess.CompletedProcess([], 0, b"")
+    booting = subprocess.CompletedProcess([], 0, b"OPD2515\n\n")
+    ready = subprocess.CompletedProcess([], 0, b"OPD2515\r\n1\r\n")
+    with patch("subprocess.run", side_effect=[done, booting, subprocess.CalledProcessError(1, []),
+                                              done, ready]) as commands, patch("time.sleep"):
+        reader["wait_for_usb"](usb, 10)
+        assert len(commands.call_args_list) == 5
+        for call in commands.call_args_list:
+            argv = call.args[0]
+            assert argv[:3] == ["adb", "-s", "fixture"]
+            assert argv[3:] in (["wait-for-usb-device"],
+                                ["shell", "getprop ro.product.model; getprop sys.boot_completed"])
+    other = subprocess.CompletedProcess([], 0, b"other\n1\n")
+    with patch("subprocess.run", side_effect=[done, other]):
+        try:
+            reader["wait_for_usb"](usb, 10)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("accepted the wrong model")
+    with patch("subprocess.run", side_effect=subprocess.TimeoutExpired([], 3)), \
+            patch("time.monotonic", side_effect=[0, 0, 3]):
+        try:
+            reader["wait_for_usb"](usb, 3)
+        except TimeoutError:
+            pass
+        else:
+            raise AssertionError("USB wait did not terminate")
+
     class Device:
         def text(self, command):
             assert command == query
