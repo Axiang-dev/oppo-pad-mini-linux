@@ -170,6 +170,21 @@ On hardware check module lookup, actual input and playback, swap ordering,
 radio wake, hub reconnects and Steam separately. Retain #188 for rollback.
 The boot pair and modules alone cannot update files under /etc.
 
+### GitHub build results for 192 and 193
+
+Both ARM64 builds passed on the alignment branch. The job logs show
+the expected release names without a trailing plus. GitHub supplied the
+following ZIP digests. They cover the CI downloads, not the local EFI files.
+
+| Build | Module directory | Modules | Artifact ID | GitHub SHA-256 |
+| --- | --- | ---: | --- | --- |
+| [#192](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52085420099/job/161051661397) | `7.4.0-rc1-opd2515-maint8` | 1,759 | 17968925266 | `1c796be58b253131889505624d2c21c05e48b2f83f5ea9d56826ba7c6f712926` |
+| [#193](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52086306070/job/161054453129) | `7.4.0-rc1-opd2515-maint9` | 1,772 | 17968447086 | `06fd284400341b3fa357d3c52d4110b2856dc20916a6db4ba6248f11889e266d` |
+
+The local #193 build uses the same kernel revision and matches the module
+count and release. It also contains the test initramfs and device overrides.
+Skip a separate #192 installation because #193 includes the RFCOMM change.
+
 ### Local #193 test package
 
 The local build reused #191's object directory with the same toolchain,

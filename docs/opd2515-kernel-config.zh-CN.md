@@ -31,7 +31,7 @@
 
 ## #193 合并测试
 
-[这批内核](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/422660ee351659db108a4a017fee48026c821a2e) 使用独立目录 `7.4.0-rc1-opd2515-maint9`，包含 #192 的蓝牙 RFCOMM。[本地启动包](experiments.md#local-193-test-package)已完成编译和离线检查。17 项模块请求共涉及 41 个文件，版本均匹配。[GitHub 编译](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52086306070)独立运行，#193 尚未上机。
+[这批内核](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/422660ee351659db108a4a017fee48026c821a2e) 使用独立目录 `7.4.0-rc1-opd2515-maint9`，包含 #192 的蓝牙 RFCOMM。[本地启动包](experiments.md#local-193-test-package)已完成编译和离线检查。17 项模块请求共涉及 41 个文件，版本均匹配。[GitHub 编译](experiments.md#github-build-results-for-192-and-193)也已通过。两边的内核版本和 1772 个模块的数量一致。平板测试使用带早期启动环境的本地包，#193 尚未上机。
 
 | 项目 | 实机依据与验收 |
 | --- | --- |

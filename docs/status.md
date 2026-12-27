@@ -18,7 +18,8 @@ change has only been tested offline. [Candidate #193](experiments.md#combined-de
 includes the #192 RFCOMM change, ALSA and IIO dependencies, RNDIS host,
 EROFS, Unicode and SMB support. The offline installer refreshes swap units
 and excludes three built-in controller modules from the tablet preload list.
-The [local #193 boot package](experiments.md#local-193-test-package)
+[Both kernel CI runs](experiments.md#github-build-results-for-192-and-193)
+passed. The [local #193 boot package](experiments.md#local-193-test-package)
 passed archive and dependency checks. The last verified tablet boot was #191
 with the original system files.
 
