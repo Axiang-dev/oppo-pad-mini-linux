@@ -46,6 +46,11 @@ jobs:
           bash -n armada/build-opd2515-ci-boot.sh
           shellcheck armada/build-opd2515-ci-boot.sh armada/early-boot/build-locked-kernel.sh
 
+      - name: Check the pinned board's shared Wi-Fi and Bluetooth supplies
+        run: |
+          dtc -q -I dts -O dtb -o "$RUNNER_TEMP/opd-board.dtb" kernel-source/tools/opd2515/verified-board.dts
+          bash tests/check-opd2515-radio.sh "$RUNNER_TEMP/opd-board.dtb"
+
       - name: Prepare the pinned FastRPC package sources
         run: |
           apt_dir="$RUNNER_TEMP/opd2515-apt"

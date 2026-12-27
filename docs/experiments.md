@@ -166,6 +166,35 @@ COM20 was unavailable. On-device checks should include previously saved
 prime profiles. Selecting all clears a restrictive core preset. Revert the
 CPU profile commit and rebuild from a clean base to restore identity only.
 
+## WCN7750 board supplies
+
+Source and compiled DTB check at kernel 378ab7b763d177058c4a6f28c233898bbc04b40d.
+With ARM64_BUILTIN_FDT the kernel imports the bootloader memory layout
+into the built-in tree. Use [verified-board.dts](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/blob/378ab7b763d177058c4a6f28c233898bbc04b40d/tools/opd2515/verified-board.dts)
+to check wireless nodes. The external NativeRadio.dtb alone lacks these nodes.
+The six supply names match the board entry in hci_qca.c.
+
+| Bluetooth | Wi-Fi | Regulator provider |
+| --- | --- | --- |
+| vddio | vdd-1.2-io | d/ldo3 |
+| vddaon | vdd-1.8-io | d/ldo2 |
+| vdddig | vdd-cx-mx | d/smps2 |
+| vddrfa1 | vdd-1.8-xo | d/smps4 |
+| vddrfa2 | vdd-1.3-rfa | f/smps4 |
+| vddipa | No Wi-Fi reference | d/smps3 |
+
+```bash
+dtc -q -I dts -O dtb -o "$work/board.dtb" "$kernel/tools/opd2515/verified-board.dts"
+bash tests/check-opd2515-radio.sh "$work/board.dtb"
+```
+
+DTC 1.7.0 produced SHA-256 `91e42c47b51c7e12d86aee67d7235e5d8f7a11d7cdcf88ab8a814830130cfbf3`.
+The check resolves regulator references by node path.
+Local negative tests rejected a missing supply, a misdirected Wi-Fi reference,
+an extra BT supply, disabled Wi-Fi and the EFI template. This does not prove
+physical voltage, sequencing or suspend behavior. No changes to the radio
+driver, regulators or installed device were made.
+
 ## Evidence classes
 
 Every statement must identify one of these classes:

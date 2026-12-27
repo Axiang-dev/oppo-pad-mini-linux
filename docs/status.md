@@ -16,6 +16,10 @@ The development profile now exposes BIG 0–7 and PRIME 6–7 to Armada.
 and Proton settings offline. Existing games explicitly set to prime may now
 use only cores 6 and 7. Default game settings remain unrestricted by this change.
 
+The [WCN7750 board check](experiments.md#wcn7750-board-supplies) now runs
+in the boot workflow. The local test checks device tree connections only.
+The wireless drivers and radio firmware remain unchanged.
+
 ## Preview 2 device results
 
 On one OPD2515, installation verified the full 32 GiB root image before applying the per-device files. It then verified the firmware overlay and the EFI files. The owner confirmed the following at the desktop. [Installation and boot evidence](experiments.md#armadaos-installer-build-verification)
