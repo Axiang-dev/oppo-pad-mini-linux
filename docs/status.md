@@ -5,7 +5,7 @@
 ## Upstream alignment branch
 
 The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
-for the existing #188 test loader. Only offline staging has passed. No change
+for the existing #188 test loader. Five additions passed ESP readback. Boot remains unverified. No change
 to the installer, default boot path or published image.
 
 The offline rootfs builders now add an exact OPD2515 model entry. A temporary

@@ -39,7 +39,7 @@ If either radio fails, return to the matching #188 boot entry and modules.
 
 ## Armada EFI lab
 
-Offline only. Use [armada-boot-0.8.efi](https://github.com/armada-os/armada-efi/releases/tag/0.8)
+For offline staging, use [armada-boot-0.8.efi](https://github.com/armada-os/armada-efi/releases/tag/0.8)
 from [686f700](https://github.com/armada-os/armada-efi/blob/686f700db2f7ee9cd9ae31649b390ba111e74e42/src/main.rs),
 the dtbloader and systemd-boot binaries in Armada 20261109.dfed5d6,
 the [compiled board DTB](#wcn7750-board-supplies), and the existing #188
@@ -63,6 +63,18 @@ presence only. No firmware or debug loader is copied into the delta.
 This test cannot establish GBL protocol compatibility, variable persistence,
 actual systemd-boot selection or direct Linux EFI handoff. Follow the
 [staged plan](opd2515-upstream-plan.zh-CN.md#官方-efi-重构) before device work.
+
+### Lab ESP readback
+
+On OPD2515 in ColorOS the five target paths were absent. The installed
+bootloader-update service and bootc update timer were masked. After owner
+approval the five staged files were added to armada-esp, with ArmadaLab.efi
+last. After unmount and read-only remount all five hashes matched. The
+default EFI executable, UniXNU executable, #188 resume pair, NativeRadio.dtb,
+five radio files and ArmadaRoot.cfg retained their hashes. The early boot
+script reads ArmadaRoot.cfg to bind the root partition. Keep all nine
+pre-existing Armada files for this stage. No rootfs writes. BDS selection,
+menu navigation and serial confirmation still require device testing.
 
 ## Armada device identification baseline
 
