@@ -8,6 +8,35 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## NativeTest195 installation
+
+After the owner confirmed the replacement, the ColorOS update used the
+[local #195 candidate](#native-test-195) and the menu pin in 3e05d57.
+The resolved config SHA-256 was
+`d5b459d48177a21f94b21afb2c9a56d0b8979a9066563cf980d16e9546e49349`.
+The diagnostic initramfs SHA-256 was
+`1733e022c9f4327f1012331a315727e303c1a3ca8baf699d51425c98abff3454`.
+
+An ADB interruption left a partial temporary transfer before any partition
+write. Six individually verified chunks reconstructed the complete archive.
+The transfer SHA-256 was
+`a40de855fcefa28790f6b053482a7c45619a1b83553f056d9b2c531a6ed41a5a`.
+The temporary upload was removed after verification.
+
+- Added the maint11 module directory, SteamOS Manager mapping and two
+  desktop menu files on armada-root (sda17). All 1,785 module tree files
+  and three additions matched after unmount and read-only remount.
+  The previous modules remain in place.
+- Added the #195 pair on armada-esp (sda16), checked both files after a
+  remount, switched the ArmadaLab entry, verified it again and removed
+  only the #194 EFI and IMG files. Final readback confirmed the new pair
+  and menu. All 16 macOS files, five radio files, root config, radio DTB
+  and ArmadaLab executable matched their pre-write hashes. Free space was
+  113,204 KiB. No partition resizing or root image replacement occurred.
+- The installation result covers stored files only. In case of boot
+  failure select Normal Boot in BDS for ColorOS. Restoring #194 would
+  require its matching EFI pair and menu entry.
+
 ## Native test 195
 
 This diagnostic candidate bundles the performance menu, SteamOS Manager

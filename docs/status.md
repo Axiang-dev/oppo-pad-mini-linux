@@ -21,8 +21,8 @@ game scheduling, policy routing and the system swap unit. The
 [#191 hardware test](experiments.md#native-test-191) reached KDE with
 both GuestOS mounts and SteamOS Manager active. Touch, Bluetooth mouse,
 speakers and the Steam store and community passed the first check. The
-system build lock stays at #188. The [tablet installation](experiments.md#nativetest194-installation)
-now points the ArmadaLab menu at #194. It is the only Armada EFI pair.
+system build lock stays at #188. The [#195 installation](experiments.md#nativetest195-installation)
+now points the ArmadaLab menu at #195. It is the only Armada EFI pair.
 [Direct boot](experiments.md#native-test-194) showed BFQ on all six UFS
 logical disks. With simulated Proton settings in the ARM Steam runtime,
 Vulkan detected Adreno 829 with Devel and WinNative. The tested Stable
@@ -58,10 +58,10 @@ The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
 for a verified #188, #193, #194 or #195 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
 to the installer, default boot path or published image.
 
-The offline rootfs builders now add an exact OPD2515 model entry. A temporary
-copy on the tablet identified the device and SM8845. The installed system was
-unchanged. Full image boot, user setting migration and performance tuning
-remain unverified. [Isolated test](experiments.md#opd2515-profile-in-an-isolated-root)
+The offline rootfs builders now add an exact OPD2515 model entry. After the isolated
+trial, the installed #194 profile identified the tablet and SM8845. A fresh
+image boot, migration of existing settings and power profiles under load
+still need hardware checks. [Isolated test](experiments.md#opd2515-profile-in-an-isolated-root)
 
 The [kernel inventory](opd2515-kernel-delta.zh-CN.md) covers all 116 paths between the Qualcomm base and #188. The [first five files](experiments.md#first-kernel-cleanup-on-the-alignment-branch) now match the Qualcomm baseline in the kernel work branch. Only affected objects were compiled. A [second cleanup](experiments.md#interconnect-trace-cleanup) removed the temporary ICC and RPMh screen messages. Seven paths in total now match the base. Cross-checking the other dependencies is still in progress.
 
