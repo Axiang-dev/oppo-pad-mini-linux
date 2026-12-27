@@ -46,7 +46,9 @@ with tempfile.TemporaryDirectory() as tmp:
     stable.write_text(json.dumps({"ICD": {"library_path": "/usr/lib64/libvulkan_freedreno.so"}}))
     original = Path.is_file
     with patch.object(Path, "is_file", lambda p: str(p) == "/usr/lib64/libvulkan_freedreno.so" or original(p)):
-        install(base, turnip, choices, stable)
+        read = Path.read_bytes
+        with patch.object(Path, "read_bytes", lambda p: b"future" if str(p) == "/usr/lib64/libvulkan_freedreno.so" else read(p)):
+            install(base, turnip, choices, stable)
     prefix = "/usr/lib/pressure-vessel/overrides/share/vulkan/icd.d/"
     default = prefix + "lvp_icd.aarch64.json:" + prefix + "freedreno_icd.aarch64.json"
     for app, inherited, target in (
@@ -63,3 +65,10 @@ with tempfile.TemporaryDirectory() as tmp:
     settings.write_text("custom")
     install(base, turnip, choices, base / "missing")
     assert settings.read_text() == "custom"
+
+resolve = helper["supported_choices"]
+with patch.object(Path, "read_bytes", return_value=b"test"), patch("hashlib.sha256") as digest:
+    digest.return_value.hexdigest.return_value = helper["UNSUPPORTED_STABLE"]
+    assert resolve(choices, {"stable", "winnative", "devel"}) == {**choices, "125": "devel"}
+    assert resolve(choices, {"stable"})["125"] == "stable"
+    assert resolve(choices, {"devel"})["125"] is None

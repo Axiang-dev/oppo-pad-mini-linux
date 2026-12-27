@@ -47,7 +47,10 @@ watches the two upstream configuration files. Explicit Vulkan overrides
 and selections passed through by the launcher take priority. Steam's
 multi-driver discovery list is distinguished from a selected manifest.
 Use stable, devel or winnative when available. An unspecified selection
-keeps the tested devel fallback. For user drivers use the Armada launcher.
+keeps the tested devel fallback. The system Stable library in the tested
+26.2.6 image rejected Adreno 829. The helper maps Stable to Devel on
+that exact library digest when Devel is available. Explicit Vulkan
+environment overrides still win. For user drivers use the Armada launcher.
 Unknown or unavailable selections leave driver discovery alone.
 
 Set Steam launch options to `OPD2515_TURNIP=0 %command%` to bypass the

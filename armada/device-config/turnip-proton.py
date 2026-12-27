@@ -92,6 +92,21 @@ def write_atomic(path, content):
         staged.unlink(missing_ok=True)
 
 
+# #194 vulkaninfo under SteamLinuxRuntime_4-arm64 rejected this exact
+# system Mesa 26.2.6 library. Re-evaluate Stable when the package changes.
+UNSUPPORTED_STABLE = "57af6f7906b117d8ddf3b6605db8e46ac1afd7b13e0dffd19906c0b4deeb17c1"
+
+
+def supported_choices(choices, available):
+    resolved = {k: v if v in available else None for k, v in choices.items()}
+    if "stable" in resolved.values() and "devel" in available:
+        library = Path("/usr/lib64/libvulkan_freedreno.so")
+        if hashlib.sha256(library.read_bytes()).hexdigest() == UNSUPPORTED_STABLE:
+            print("OPD2515: installed Stable cannot enumerate Adreno 829, using Devel")
+            return {k: "devel" if v == "stable" else v for k, v in resolved.items()}
+    return resolved
+
+
 def install(proton, turnip, choices, stable=Path("/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json")):
     settings = proton / "user_settings.py"
     if not (proton / "proton").is_file():
@@ -130,7 +145,7 @@ def install(proton, turnip, choices, stable=Path("/usr/share/vulkan/icd.d/freedr
     policy = proton / "opd2515-turnip.json"
     if policy.is_symlink() or (policy.exists() and not policy.is_file()):
         return
-    write_atomic(policy, json.dumps({k: v if v in available else None for k, v in choices.items()}))
+    write_atomic(policy, json.dumps(supported_choices(choices, available)))
     if current:
         return
     with tempfile.NamedTemporaryFile(mode="w", dir=proton, delete=False) as stream:
