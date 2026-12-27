@@ -40,7 +40,9 @@ jobs:
         run: python3 -B tests/test-steam-setup.py
 
       - name: Test OPD2515 device identification
-        run: python3 -B tests/test-device-profile.py
+        run: |
+          python3 -B tests/test-device-profile.py
+          python3 -B tests/test-opd2515-performance.py
 
       - name: Test device service staging
         run: |

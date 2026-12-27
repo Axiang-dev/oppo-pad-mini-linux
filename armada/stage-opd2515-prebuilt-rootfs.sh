@@ -20,6 +20,7 @@ fi
 tar -xJf "$assets/opd2515-system-addon.tar.xz" -C "$root" --numeric-owner --same-permissions
 
 python3 "$here/stage-opd2515-profile.py" "$root"
+python3 "$here/stage-opd2515-performance.py" "$root"
 bash "$here/stage-opd2515-services.sh" "$root"
 bash "$here/stage-opd2515-swap.sh" "$root"
 rpm_target="$root/var/lib/opd2515/fcitx-rpms"

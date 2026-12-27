@@ -1,0 +1,10 @@
+# SteamOS Manager uses the DT compatible rather than the model string.
+[[device]]
+dt.compatible = "oppo,opd2515"
+device = "oppo_pad_mini"
+variant = "OPD2515"
+friendly_name = "OPPO Pad Mini"
+
+# Armada's remotes.d forwards CpuScaling1 to armada-powerd.
+[cpu_scaling]
+driver = "none"
