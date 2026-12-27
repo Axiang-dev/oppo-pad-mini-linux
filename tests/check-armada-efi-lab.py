@@ -16,19 +16,21 @@ with tempfile.TemporaryDirectory() as tmp:
         "EFI/systemd/systemd-bootaa64.efi": "usr/lib/systemd/boot/efi/systemd-bootaa64.efi",
         "dtbloader/dtbs/qcom/molokai-oppo-ivy.dtb": "board",
     }
-    for pins, paths in [(lab["BASE"], {k: k for k in lab["BASE"]}), (lab["PIN"], inputs)]:
+    groups = [lab["BASE"], *lab["PAIRS"].values()]
+    fixtures = [(pins, {k: k for k in pins}) for pins in groups]
+    for pins, paths in [*fixtures, (lab["PIN"], inputs)]:
         for name, source in paths.items():
             path = root / source
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(name.encode())
             pins[name] = hashlib.sha256(path.read_bytes()).hexdigest()
 
-    def run():
-        lab["stage"](root / "manager", root, root / "board", root, root, output)
+    def run(**options):
+        lab["stage"](root / "manager", root, root / "board", root, root, output, **options)
 
-    def reject():
+    def reject(**options):
         try:
-            run()
+            run(**options)
         except (ValueError, FileExistsError):
             return
         raise AssertionError("invalid lab input accepted")
@@ -48,4 +50,16 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (output / entry).read_text().splitlines()[-1] == "efi /EFI/Armada/NativeTest188.efi"
     for name, source in inputs.items():
         assert (output / name).read_bytes() == (root / source).read_bytes()
+    output = root / "new-menu"
+    reject(candidate=192)
+    (root / "NativeTest193.img").write_bytes(b"NativeTest188.img")
+    reject(candidate=193)
+    assert not output.exists()
+    (root / "NativeTest193.img").write_bytes(b"NativeTest193.img")
+    for name in lab["PAIRS"][188]:
+        (root / name).unlink()
+    run(candidate=193)
+    assert hashlib.sha256((output / entry).read_bytes()).hexdigest() == (
+        "fee9cc66adb2502c48fdc969d513522ef72b5adaa6cf1565b19dccaf479a5550")
+    assert {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()} == set(inputs) | {entry}
 print("Offline EFI lab layout and refusal checks passed")

@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""Stage an offline, additive Armada EFI 0.8 experiment for the #188 lab boot."""
+"""Stage one Armada EFI 0.8 menu entry for a verified offline lab pair."""
 import argparse
 import hashlib
 import tempfile
 from pathlib import Path
 
 # Exact local test baseline. Never ship the debug loader or device firmware.
+PAIRS = {
+    193: {
+        "NativeTest193.efi": "228e1d45f352c9a67e3223c11fbb839f28ce87656c3d4b99cacd5a6965e2f6bf",
+        "NativeTest193.img": "42d3cd8cad054aa390fe48138b1bd13e3f0ad2b81872f26f01ccbbf3877c96ba",
+    },
+    188: {
+        "NativeTest188.efi": "a9ebae1b3747a7ad22f0f8dba4929c45024c1540a1269856eb3d4e5aa8aee895",
+        "NativeTest188.img": "ae5aed7542380bb61fe398676376ab4895923bdb68fd6a91e795e30c930c153e",
+    },
+}
 BASE = {
-    "NativeTest188.efi": "a9ebae1b3747a7ad22f0f8dba4929c45024c1540a1269856eb3d4e5aa8aee895",
-    "NativeTest188.img": "ae5aed7542380bb61fe398676376ab4895923bdb68fd6a91e795e30c930c153e",
     "NativeRadio.dtb": "ff9bd9c76ed3e63fb4957e2641d4c5425027bc5da4113742f3c3e6bf3d61dc7f",
 }
 RADIO = {
@@ -30,7 +38,6 @@ PIN = {
     BOARD: "91e42c47b51c7e12d86aee67d7235e5d8f7a11d7cdcf88ab8a814830130cfbf3",
 }
 ENTRY = "loader/entries/armada-opd2515-lab.conf"
-BLS = b"title Armada OPD2515 lab 188\nefi /EFI/Armada/NativeTest188.efi\n"
 
 
 def verify(path, digest):
@@ -42,10 +49,12 @@ def verify(path, digest):
         raise ValueError(f"unexpected SHA-256 for {path.name}")
 
 
-def stage(manager, rootfs, board, native, radio, output):
+def stage(manager, rootfs, board, native, radio, output, *, candidate=188):
+    if candidate not in PAIRS:
+        raise ValueError("unverified lab version")
     if output.exists() or output.is_symlink():
         raise FileExistsError("choose a new offline output directory")
-    for name, digest in BASE.items():
+    for name, digest in (BASE | PAIRS[candidate]).items():
         verify(native / name, digest)
     for name, (minimum, maximum) in RADIO.items():
         path = radio / name
@@ -68,7 +77,8 @@ def stage(manager, rootfs, board, native, radio, output):
             verify(dst, PIN[name])
         entry = tree / ENTRY
         entry.parent.mkdir(parents=True)
-        entry.write_bytes(BLS)
+        entry.write_bytes(f"title Armada OPD2515 lab {candidate}\n"
+                          f"efi /EFI/Armada/NativeTest{candidate}.efi\n".encode("ascii"))
         tree.rename(output)
 
 
@@ -76,8 +86,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("manager", "rootfs", "board", "native", "radio", "output"):
         parser.add_argument("--" + arg, type=Path, required=True)
+    parser.add_argument("--candidate", type=int, choices=sorted(PAIRS), default=188)
+    args = parser.parse_args()
     try:
-        stage(**vars(parser.parse_args()))
+        stage(**vars(args))
     except (OSError, ValueError) as error:
         parser.error(str(error))
-    print("Staged five offline files. Requires the existing #188 ESP files.")
+    print(f"Staged five offline files. Requires the existing #{args.candidate} ESP files.")
