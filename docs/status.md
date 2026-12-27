@@ -11,6 +11,11 @@ remain unverified. [Isolated test](experiments.md#opd2515-profile-in-an-isolated
 
 The [kernel inventory](opd2515-kernel-delta.zh-CN.md) covers all 116 paths between the Qualcomm base and #188. The [first five files](experiments.md#first-kernel-cleanup-on-the-alignment-branch) now match the Qualcomm baseline in the kernel work branch. Only affected objects were compiled. A [second cleanup](experiments.md#interconnect-trace-cleanup) removed the temporary ICC and RPMh screen messages. Seven paths in total now match the base. Cross-checking the other dependencies is still in progress.
 
+The development profile now exposes BIG 0–7 and PRIME 6–7 to Armada.
+[CPU preset tests](experiments.md#opd2515-cpu-presets) cover upstream selection
+and Proton settings offline. Existing games explicitly set to prime may now
+use only cores 6 and 7. Default game settings remain unrestricted by this change.
+
 ## Preview 2 device results
 
 On one OPD2515, installation verified the full 32 GiB root image before applying the per-device files. It then verified the firmware overlay and the EFI files. The owner confirmed the following at the desktop. [Installation and boot evidence](experiments.md#armadaos-installer-build-verification)

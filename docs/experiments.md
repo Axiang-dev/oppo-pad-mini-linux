@@ -126,6 +126,46 @@ DSI controller at 9ac0000. The second controller at 9ac3000 was disabled.
 A runtime component trace was unavailable after COM20 disconnected.
 The component fallback and the GPU load sensor remain in place.
 
+## OPD2515 CPU presets
+
+Inputs are the alignment branch at d46b828, desktop kernel #188, and
+[Armada dfed5d6](https://github.com/armada-os/armada/tree/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files).
+The earlier tablet reading showed policy0 covering 0–5 and policy6 covering
+6–7, with reported maxima of 3321600 and 3436800 kHz respectively.
+The board tree describes eight Oryon cores in two groups. The kernel reported
+capacity 1024 for all eight. The policy maxima are observations, never tuning
+inputs. The profile follows the locked device-env convention that BIG includes
+PRIME. LITTLE, IRQ affinity and the GPU limit stay empty.
+
+Run on Linux with an unmodified upstream system_files checkout. Only the
+four exact files pinned in [the test](../tests/test-armada-cpu.py) are required.
+Use an ordinary user. The script copies them into a temporary fixture.
+
+```bash
+python3 -B tests/test-device-profile.py
+python3 -IB tests/test-armada-cpu.py "$armada_checkout/system_files"
+```
+
+Offline verification on Ubuntu, Python 3.12.3. The profile SHA-256 was
+`406f4a037fa41e5594882ef7bfc21b758c9e861b1ad8fb83bcf596c0ccfd3de7`
+and the staging helper SHA-256 was
+`fe32bfc04c6aaa574f941acf5cd7541d5815ec93c2e0d65c3978b7f7e426e51f`.
+Only the exact identity-only profile from d7fc96c may be upgraded in a cache.
+A conflicting profile still stops staging.
+
+The real device-env, armada_perf and launcher apply_perf functions ran with
+a simulated eight-core host, mocked affinity writes and a mocked session socket.
+All four Gamescope preset checks and ten game cases passed. Default settings
+set no new Wine topology. BIG and ALL select 0–7. Empty LITTLE falls back to
+all eight. PRIME selects 6–7 and requests `2:6,7` for Wine and Proton unless
+overridden. Cosmos leaves the hard mask unrestricted. The test also covers
+an explicit CPU list, a nonexistent core, disabling topology and a user override.
+
+No Steam game, hardware performance or power measurements were made.
+COM20 was unavailable. On-device checks should include previously saved
+prime profiles. Selecting all clears a restrictive core preset. Revert the
+CPU profile commit and rebuild from a clean base to restore identity only.
+
 ## Evidence classes
 
 Every statement must identify one of these classes:

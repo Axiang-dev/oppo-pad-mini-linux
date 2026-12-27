@@ -85,6 +85,23 @@ class DeviceProfile(unittest.TestCase):
         self.assertEqual(self.target.stat().st_mode & 0o777, 0o644)
         self.assertEqual(self.env.stat().st_mode & 0o777, 0o755)
 
+    def test_cpu_presets_and_identity_only_cache(self):
+        old = stage.PROFILE.read_bytes().split(b"\n\n", 1)[0] + b"\n"
+        self.assertEqual(hashlib.sha256(old).hexdigest(), stage.IDENTITY_SHA256)
+        self.target.write_bytes(old)
+        stage.stage(self.root)
+        self.assertEqual(self.target.read_bytes(), stage.PROFILE.read_bytes())
+        values = subprocess.check_output([
+            "bash", "-eu", "-c",
+            'source "$1"; echo "$ARMADA_BIG_CORES|$ARMADA_PRIME_CORES|'
+            '${ARMADA_LITTLE_CORES-}|${ARMADA_IRQ_CORES-}|${ARMADA_GPU_STOCK_MAX_MHZ-}"',
+            "test", str(self.target),
+        ], env={"PATH": os.defpath}, text=True)
+        self.assertEqual(values.strip(), "0-7|6-7|||")
+        self.target.write_bytes(old + b"ARMADA_IRQ_CORES=2\n")
+        with self.assertRaises(ValueError):
+            stage.stage(self.root)
+
     def test_unreviewed_inputs_stop_before_writing(self):
         for path in (self.env, self.defaults, self.release, self.target):
             with self.subTest(path=path):

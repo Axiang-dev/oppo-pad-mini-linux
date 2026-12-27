@@ -11,6 +11,8 @@ from tempfile import NamedTemporaryFile
 # armada-os/armada dfed5d6. Review consumers and defaults on a base update.
 ENV_SHA256 = "71794e9fda1455932e9026d8443eaf8fbf84c45eb3bd7f63560564495de5422e"
 DEFAULTS_SHA256 = "3e195ac299bfcb19ae6d09b13a456709052fdc9a981aa93c940494ca18e95f63"
+# Exact identity-only profile from d7fc96c, for offline base cache reuse.
+IDENTITY_SHA256 = "00769d39c7beba2fa457a7d0bfadf3cb884b07db7381743eb9715204a731e596"
 FALLBACK = b"    *) profile= ;;\nesac\n"
 ENTRY = b'    "OPPO Pad Mini OPD2515") profile=oppo-pad-mini ;;\n'
 PROFILE = Path(__file__).parent / "device-config/oppo-pad-mini.conf"
@@ -52,8 +54,10 @@ def stage(root: Path) -> None:
             or hashlib.sha256(defaults.read_bytes()).hexdigest() != DEFAULTS_SHA256):
         raise ValueError("Armada device detection changed; review the pinned base before staging")
     profile = PROFILE.read_bytes()
-    if target.exists() and target.read_bytes() != profile:
-        raise ValueError("conflicting OPD2515 profile; inspect the rootfs or rebuild the cached base")
+    if target.exists():
+        existing = target.read_bytes()
+        if existing != profile and hashlib.sha256(existing).hexdigest() != IDENTITY_SHA256:
+            raise ValueError("conflicting OPD2515 profile; inspect the rootfs or rebuild the cached base")
 
     # Publish the case entry last. Stock devices and their profiles stay intact.
     install(target, profile, 0o644)
