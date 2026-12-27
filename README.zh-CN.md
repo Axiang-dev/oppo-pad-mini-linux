@@ -1,6 +1,6 @@
 # OPPO Pad Mini 的 ArmadaOS
 
-> 本分支的默认构建仍用 #188。[实测 #193](docs/experiments.md#native-test-193) 已进入 KDE，触控、蓝牙鼠标和内置扬声器可用。日常安装请使用 Preview 2 的安装器和配套文件。
+> 本分支的默认构建仍用 #188。[测试版 #194](docs/experiments.md#native-test-194) 已进入 KDE，睡眠唤醒正常，实测《Alien Swarm》使用 Turnip Devel 渲染。日常安装请使用 Preview 2 的安装器和配套文件。
 
 [English](README.md) · [下载 Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [中文安装指南](docs/opd2515-user-install.zh-CN.md) · [上游适配计划与进度](docs/opd2515-upstream-plan.zh-CN.md)
 

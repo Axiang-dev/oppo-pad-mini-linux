@@ -1,6 +1,6 @@
 # ArmadaOS for OPPO Pad Mini
 
-> This branch keeps #188 as the build default. [Kernel #193 reached KDE](docs/experiments.md#native-test-193) with working touch, Bluetooth mouse input and speaker playback. For installation, use the Preview 2 installer and its matching assets.
+> This branch keeps #188 as the build default. [Test build #194](docs/experiments.md#native-test-194) reached KDE, resumed from sleep and ran Alien Swarm with Turnip Devel. For installation, use the Preview 2 installer and its matching assets.
 
 [简体中文](README.zh-CN.md) · [Download Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) · [Installation guide](docs/installation.md) · [Upstream alignment plan (Chinese)](docs/opd2515-upstream-plan.zh-CN.md)
 

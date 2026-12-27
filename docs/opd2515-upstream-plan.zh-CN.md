@@ -30,10 +30,10 @@
 | --- | --- | --- |
 | 01 已接入构建，实机副本通过，整镜像待验 | 在上游的设备表和配置目录加入 OPD2515。覆盖云端镜像、本地全新构建和缓存复用。 | 核对实机的型号、ID、SoC，其他设备和未知机型输出不变，重复组装一致。脚本漂移时停止构建，回退到原始识别脚本。 |
 | 02 [已分类，7 个文件回归基线，已清理互连调试输出](opd2515-kernel-delta.zh-CN.md) | 对 #188 的 116 个文件、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
-| 03 [核心分组离线通过，待上机](experiments.md#opd2515-cpu-presets) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
+| 03 [平板临时副本确认核心分组](experiments.md#native-test-194-profile-rehearsal) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
 | 04 [继承 #189 的 #191 已连上 Wi-Fi 和蓝牙鼠标](experiments.md#wcn7750-driver-candidate) | 比较上游 WCN7750 蓝牙和 ath12k 支持与本机 UART、电源、固件和唤醒路径。 | 断线冷启、Wi-Fi 重连、蓝牙鼠标和手柄、反复睡眠唤醒。地址匹配只记录通过与否。失败退回 #188 的板级实现。 |
 | 04A [官方菜单手动启动 #188 已通过](experiments.md#armada-efi-lab) | 保留 GBL、BDS 和 ColorOS，先用官方菜单转交 #188，单独验证成功后再试标准 EFI Stub。 | 冷启、双系统往返、固件、内存和回退全部通过后才考虑移除本地加载器。 |
-| 05 [已接入上游选项，待实测游戏](experiments.md#native-test-194) | 对照 [armada-game-launch](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/armada-game-launch) 与 Proton 容器的实际 ICD。核查 GPU、Mesa Turnip、DXVK 和 Steam。 | 《Alien Swarm》关卡能移动和开火，DXVK 选中 Adreno 829，游戏期间 GPU 时间增加。仅 630 使用其专用参数。没有等效证据就保留现有修复。 |
+| 05 [上游选项已接入，《Alien Swarm》默认 Devel 实测通过](experiments.md#native-test-194-alien-swarm) | 对照 [armada-game-launch](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/armada-game-launch) 与 Proton 容器的实际 ICD。核查 GPU、Mesa Turnip、DXVK 和 Steam。 | 《Alien Swarm》关卡能移动和开火，DXVK 选中 Adreno 829，游戏期间 GPU 时间增加。仅 630 使用其专用参数。没有等效证据就保留现有修复。 |
 | 06 [GuestOS 和 Manager 已在 #191 启动](opd2515-kernel-config.zh-CN.md) | 查 `armada-guestos` 和 `steamos-manager` 失败日志，分开复核 Steam 初次设置、商店及社区灰色菜单、Xwayland 与桌面会话。 | 从任务栏正常启动，首次和再次启动均能打开菜单，已有用户偏好得到保留。单独撤回有问题的服务改动，不清游戏库。 |
 | 07 [三种手柄模式和一次集线器重接通过，手柄端口仍有重试](experiments.md#native-test-194-usb-hotplug) | 对照通用 UCSI 和本机 PMIC GLINK 的 USB 角色与供电事件。保留 CID 复查、超时和保护。 | 接集线器冷启、电脑直连、至少三次直接拔插及睡眠恢复。保留日志辨别自动恢复与手动干预。异常回退驱动，不强制供电。 |
 | 08 待做 | 逐项核对高通音频驱动、ADSP、本机校准和开机服务。保持 /usr 持久化。 | 启动和睡醒有声、音量键正常、已安装 RPM 重启仍在。录音和外设路由单测。失败还原对应驱动或服务，禁止恢复整棵 /usr 的临时覆盖。 |
@@ -65,7 +65,7 @@
 
 [组装脚本](../armada/stage-opd2515-profile.py)只在离线系统副本上登记[机型](../armada/device-config/oppo-pad-mini.conf)。[实测方法和摘要](experiments.md#opd2515-profile-in-an-isolated-root)记录了这次的输入和输出。后续换底包要先核对设备识别脚本、默认配置、手柄预加载清单及其调用者，不能只重填校验值。
 
-旧系统的 `desktop-rotation.done` 和 `desktop-scale.done` 含有旧设备 ID。直接替换旧系统的识别脚本，可能让上游桌面初始化重新设置旋转和缩放。保留数据升级前，要验证旧标记的迁移和用户自定义布局。此次没有修改已安装系统，也没有开启 OpenABL 更新。
+旧系统的旋转、缩放、双屏初始化标记都含旧设备 ID。直接切换机型会触发上游桌面重新初始化。组装脚本会迁移三份已知格式的标记，保留权限和所有者，遇到不认识的格式就停止。[平板临时副本测试](experiments.md#native-test-194-profile-rehearsal)已通过。仍需实测下次登录能否保留用户布局。未开启 OpenABL 更新。
 
 ## 交接与撤回
 

@@ -160,6 +160,52 @@ The running #194 ramdisk is unchanged.
 | Console disabled | b8b8faeeac9ef2d2dce42e6af04f36246bcc14084b4828ea81f08801b9b328af |
 | Local diagnostic | 8f238f2892127fd1e5676df60a8ce727184e4d21a86a84117d5b926bb89a0333 |
 
+## Native test 194 Alien Swarm
+
+After the s2idle cycle the owner launched Alien Swarm through desktop
+Steam and reported normal play in the mission. Steam spent around 46 s
+checking the shader depot manifest before proceeding to installation
+scripts and cloud sync. This was a single launch.
+
+The installed policy had Devel as its default and no dedicated driver
+entry for game 630. During play the game process used the generated
+Adreno manifest, TU_DEBUG=sysmem and 1280 by 720 launch arguments.
+Its memory map included the host Armada Turnip Devel library and
+`syswow64/d3d9.dll`. The mapped DLL matched Proton 11 ARM64's i386
+DXVK copy byte for byte by SHA-256. In two separate four-second samples,
+the same MSM DRM client of `swarm.exe` accumulated 1.33 s and 1.59 s
+of GPU time. Count each DRM client once even when multiple file
+descriptors refer to it. The desktop compositor was excluded.
+
+This verifies actual GPU execution under the default driver policy.
+There was no new DXVK log naming the GPU for this launch. The device
+identification comes from the separate Vulkan probe above. This test
+does not measure FPS or validate other games or a Steam driver switch.
+
+## Native test 194 profile rehearsal
+
+The kernel device tree identified the OPPO Pad Mini. The existing
+rootfs still returned unknown because the incremental #194 installation
+did not include the branch's offline profile stage. The active CPU
+policies covered cores 0 to 5 and 6 to 7. The unmodified launcher
+resolved the prime preset to all eight cores.
+
+On the tablet, a temporary root with copies of the installed inputs
+and three desktop completion files was staged twice with a519bc6.
+The real device-env read the device tree without a model override.
+Armada reported oppo-pad-mini and SM8845. Its installed armada_perf
+resolved prime to 6 and 7, big and all to 0 through 7. No live CPU
+affinity, regulator, power or frequency setting changed.
+
+With the new profile and old signatures, desktop-bootstrap-lib reported
+all three steps incomplete. With the migrated copies it reported all
+complete. The migration updates only the device field of exactly known
+markers and preserves owner and mode. No KScreen layout is edited.
+Eight tests passed under both root and an ordinary account using
+`python3 -B tests/test-device-profile.py`. Also verified on the running
+desktop that /usr/bin used the persistent ext4 root, the installed Clash
+RPM and executable were present and the speaker service was running.
+
 ## NativeTest193 installation
 
 The tablet owner requested one Armada version alongside macOS. This
