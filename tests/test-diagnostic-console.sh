@@ -26,8 +26,45 @@ for variant in public debug; do
         test "$units/opd2515-armada-probe.target.wants/$unit" -ef "$units/$unit"
         grep -qx 'ConditionPathExists=/run/opd2515-armada/diagnostic-console' "$units/$unit"
         grep -qx 'Restart=always' "$units/$unit"
+        grep -qx 'KillSignal=SIGHUP' "$units/$unit"
+        # Run Fedora's sh equivalent on a private pseudo-terminal. No USB required.
+        python3 - "$units/$unit" <<'PY'
+import os
+import pathlib
+import pty
+import select
+import signal
+import sys
+import time
+
+unit = pathlib.Path(sys.argv[1]).read_text().splitlines()
+stop = next(line.split("=", 1)[1] for line in unit if line.startswith("KillSignal="))
+pid, fd = pty.fork()
+if not pid:
+    os.execve("/bin/bash", ["/bin/sh", "-i"], {"PATH": os.defpath, "HOME": "/nonexistent"})
+try:
+    os.write(fd, b"echo READY_$((10+3))\n")
+    output = b""
+    deadline = time.monotonic() + 5
+    while b"READY_13" not in output:
+        if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
+            raise TimeoutError("interactive shell did not start")
+        output += os.read(fd, 4096)
+    os.kill(pid, getattr(signal, stop))
+    deadline = time.monotonic() + 3
+    while not os.waitpid(pid, os.WNOHANG)[0]:
+        if time.monotonic() >= deadline:
+            raise TimeoutError("interactive shell ignored the service stop signal")
+        time.sleep(.02)
+    pid = 0
+finally:
+    os.close(fd)
+    if pid:
+        os.kill(pid, signal.SIGKILL)
+        os.waitpid(pid, 0)
+PY
         grep -Fxq "ExecStartPost=-/usr/bin/systemctl --no-block try-restart $unit" "$hook"
         SYSTEMD_UNIT_PATH="$units:" systemd-analyze verify "$units/$unit" systemd-suspend.service
     fi
 done
-echo 'Public mask and diagnostic resume rule passed'
+echo 'Public mask, diagnostic shell shutdown and resume rule passed'

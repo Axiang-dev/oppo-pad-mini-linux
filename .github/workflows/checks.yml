@@ -45,9 +45,10 @@ jobs:
       - name: Test device service staging
         run: bash tests/test-device-services.sh
 
-      - name: Check swap ordering and kernel comparison reports
+      - name: Check swap ordering, the diagnostic console and kernel comparison reports
         run: |
           bash tests/check-opd2515-swap-order.sh
+          bash tests/test-diagnostic-console.sh
           python3 -B tests/check-armada-config-audit.py
 
       - name: Test offline EFI entry checks

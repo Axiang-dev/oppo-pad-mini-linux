@@ -214,6 +214,9 @@ StandardInput=tty
 StandardOutput=tty
 StandardError=tty
 TTYPath=/dev/ttyGS0
+# Fedora's interactive sh ignores SIGTERM. Close the terminal session on
+# shutdown and on the explicit post-resume restart instead of waiting 45s.
+KillSignal=SIGHUP
 Restart=always
 RestartSec=3s
 SERVICE
