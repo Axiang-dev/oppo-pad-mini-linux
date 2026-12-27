@@ -8,6 +8,63 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Native test 195
+
+This diagnostic candidate bundles the performance menu, SteamOS Manager
+device mapping and touch startup change. Local ARM64 cross-build from
+[kernel c18a97484](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/c18a974843710d76f3065cb030ae0ce8fd62eb9d)
+and system 54887d4 using the [#194 procedure](#nativetest194-installation),
+build number 195, maint11 and `--entry-name NativeTest195`. The
+administrator USB console is for local testing only. Do not distribute
+the diagnostic image. Keep the public lock unchanged.
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| NativeTest195.efi | 12800 | 18b22d5a0dc15b2e4f788b24a471bfd14ff175e18f2f2f95f71b1d9cd9438837 |
+| NativeTest195.img | 87764992 | c84cae3bdc3bcba6645e28896beef32d82939834b021977d32d95b88532f43a3 |
+| kernel-modules.tar.xz | 18136940 | f39dc4faabe51617d43df6283a391e8e2e095ff030be407201a911245132dae6 |
+
+The built-in DTB occurred once in the kernel. It and NativeRadio.dtb
+matched #194 byte for byte. Only LOCALVERSION and INITRAMFS_SOURCE
+changed in the embedded config. The new check rejected copies missing the
+conservative governor, userspace GPU governor or Qualcomm temperature
+sensor support. Module ABI, aliases and 17 dependency lookups passed
+with 41 distinct objects. The embedded boot script matched the source
+after expansion of the two empty disk identity fields for EFI handoff.
+
+On #194 the installed profile resolved both CPU groups. Powerd reported
+Balanced and automatic GPU control. SteamOS Manager exposed the three
+profiles but still reported an unknown model. The device tree contains
+`oppo,opd2515`. The [additional table](../armada/device-config/sm8845.toml)
+matches that identifier and leaves policy with the Armada remote. The
+four [pinned policy inputs](../armada/stage-opd2515-performance.py)
+matched the installed files in a read-only check. The tablet desktop
+user belongs to the wheel group permitted by the stock power service.
+
+[Offline policy test](../tests/check-armada-power.py) with the locked
+Armada root and #194 frequency tables exercised the shipped daemon against
+temporary files. The [stock profile file](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/share/armada/power-profiles.conf)
+has no dedicated SM8845 underclock table. The generic ratios selected
+these requests after simulated suspend and resume.
+
+| Profile | CPUs 0–5 cap in MHz | CPUs 6–7 cap in MHz | Automatic GPU range in MHz |
+| --- | ---: | ---: | ---: |
+| Eco | 2016 | 2227.2 | 195–975 |
+| Balanced | 3321.6 | 3436.8 | 195–1225 |
+| Performance | 3321.6 | 3436.8 | 1225–1225 |
+
+A simulated manual 590 MHz request resolved to 589 MHz. These numbers
+are requests. Measure limits and actual clocks separately on hardware.
+The desktop menu calls the original CLI. The existing tuned slider uses
+a separate interface. No voltage, cooling, charging or per-game Turnip
+settings changed.
+
+The touch gate rejected absent input, a disabled panel and an external
+display, then accepted an enabled internal DSI display on card2 without
+KWin. SDDM starts independently and still selects Plasma. Check first
+login, touch, Steam model, governor readback, sleep and game load on
+hardware. Gamescope session transitions remain open.
+
 ## NativeTest194 installation
 
 [Kernel 5ea4e6710](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/5ea4e671085ee4073ab5c55cc08cd35ed340b3fb)

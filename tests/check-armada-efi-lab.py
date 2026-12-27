@@ -71,4 +71,13 @@ with tempfile.TemporaryDirectory() as tmp:
     run(candidate=194)
     assert (output / entry).read_text().splitlines() == [
         "title Armada OPD2515 lab 194", "efi /EFI/Armada/NativeTest194.efi"]
+    output = root / "menu195"
+    (root / "NativeTest195.img").write_bytes(b"NativeTest194.img")
+    reject(candidate=195)
+    (root / "NativeTest195.img").write_bytes(b"NativeTest195.img")
+    for name in lab["PAIRS"][194]:
+        (root / name).unlink()
+    run(candidate=195)
+    assert (output / entry).read_text().splitlines() == [
+        "title Armada OPD2515 lab 195", "efi /EFI/Armada/NativeTest195.efi"]
 print("Offline EFI lab layout and refusal checks passed")

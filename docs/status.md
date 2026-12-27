@@ -4,6 +4,14 @@
 
 ## Upstream alignment branch
 
+[Candidate #195](experiments.md#native-test-195) adds **Armada Performance**
+to the desktop application menu and registers OPD2515 in SteamOS Manager.
+The menu uses the existing Armada profiles and preserves a manual GPU clock
+until the user selects automatic control. It is independent of the KDE
+battery slider. The touch service now waits for the hardware and internal
+display. Plasma remains the default. On-device checks of these changes
+and Gamescope session switching are pending.
+
 The [#190 config audit](opd2515-kernel-config.zh-CN.md) identified missing
 SquashFS Zstd support in #188. The [candidate checks](experiments.md#armada-kernel-configuration-audit)
 cover GuestOS, FEX, input and firmware. The #189 wireless build passed.
@@ -47,7 +55,7 @@ is included in #194 and awaits a timed restart.
 now share the verified radio DTB format. The #188 packaging comparison passed.
 
 The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
-for a verified #188, #193 or #194 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
+for a verified #188, #193, #194 or #195 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
 to the installer, default boot path or published image.
 
 The offline rootfs builders now add an exact OPD2515 model entry. A temporary
