@@ -31,7 +31,7 @@
 
 ## #193 合并测试
 
-[这批内核](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/422660ee351659db108a4a017fee48026c821a2e) 使用独立目录 `7.4.0-rc1-opd2515-maint9`，包含 #192 的蓝牙 RFCOMM。[本地启动包](experiments.md#local-193-test-package)已完成编译和离线检查。17 项模块请求共涉及 41 个文件，版本均匹配。[GitHub 编译](experiments.md#github-build-results-for-192-and-193)也已通过。两边的内核版本和 1772 个模块的数量一致。平板测试使用带早期启动环境的本地包，#193 尚未上机。
+[这批内核](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/422660ee351659db108a4a017fee48026c821a2e) 使用独立目录 `7.4.0-rc1-opd2515-maint9`，包含 #192 的蓝牙 RFCOMM。[本地启动包](experiments.md#local-193-test-package)已完成编译和离线检查。17 项模块请求共涉及 41 个文件，版本均匹配。[GitHub 编译](experiments.md#github-build-results-for-192-and-193)也已通过。两边的内核版本和 1772 个模块的数量一致。平板已[写入带早期启动环境的本地包](experiments.md#nativetest193-installation)，启动结果另记。
 
 | 项目 | 实机依据与验收 |
 | --- | --- |
@@ -81,6 +81,6 @@ python3 tests/check-armada-config-audit.py
 
 ## 上机验收
 
-使用匹配的 #191 内核、initramfs 和 maint7 模块，保留 #188 的完整入口。冷启动后检查 `systemctl status armada-guestos`、两份只读挂载及 `/usr/share/guestos/fex-mesa` 的 OverlayFS。查看 FEX 注册、`/dev/ntsync` 和实际手柄输入，再测 Steam 启动、游戏进关、触控、Wi-Fi、蓝牙和休眠唤醒。只更新内核文件会遗漏新增模块。
+平板现用 #193 启动文件、配套 initramfs 和 maint9 模块。旧版入口已移除，恢复时从 BDS 选择 Normal Boot 回 ColorOS。冷启动后检查 `systemctl status armada-guestos`、两份只读挂载及 `/usr/share/guestos/fex-mesa` 的 OverlayFS。查看 FEX 注册、`/dev/ntsync` 和实际手柄输入，再测 Steam 启动、游戏进关、触控、Wi-Fi、蓝牙和休眠唤醒。只更新内核文件会遗漏新增模块。
 
 再核对 `findmnt -t tracefs`、`systemctl status steamos-manager` 和日志实例。用 `cat /proc/pressure/memory`、`/sys/kernel/sched_ext/state` 和游戏控制组的 `cpu.uclamp.min` 检查实际接口。核对 `ip rule`、`ip -6 rule` 与现有代理。单独更新交换服务后查 `swapon --show`、`findmnt /tmp` 和本次启动的依赖循环日志。

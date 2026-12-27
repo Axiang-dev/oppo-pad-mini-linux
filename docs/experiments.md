@@ -8,6 +8,35 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## NativeTest193 installation
+
+The tablet owner requested one Armada version alongside macOS. This
+supersedes earlier instructions to select #188 for rollback. The tablet
+now has a single native Armada pair. BDS Normal Boot still leads to
+ColorOS for recovery. Neither older pair is selectable on this ESP.
+
+From a running #191 desktop, the OPD2515 serial console verified sda16
+(armada-esp, mounted at /boot) and sda17 (armada-root, mounted at /).
+The [local #193 package](#local-193-test-package) was verified in tmpfs.
+All 1,785 module and index files matched after installation in maint9.
+The staged swap service and controller preload file matched their
+[expected digests](#combined-desktop-candidate-193). No existing kernel
+module directory was deleted. No partition changes or rootfs replacement.
+
+The ESP had 47,869,952 bytes free. Remove the verified #191 pair first
+while #188 remains available. Install #193, sync and verify both files
+with direct reads. Switch the single menu entry to #193. Its SHA-256 is
+`fee9cc66adb2502c48fdc969d513522ef72b5adaa6cf1565b19dccaf479a5550`.
+Only then remove the #188 pair and repeat readback. The 16 UniXNU files
+matched their prior content, as did the manager, radio DTB, five firmware
+files and root configuration. Free space increased to 115,920,896 bytes.
+
+For offline menu reproduction use the [lab script](../scripts/stage-armada-efi-lab.py)
+with `--candidate 193` and the exact verified local pair. The historical
+default is 188. `python3 -B tests/check-armada-efi-lab.py` checks the new
+menu digest, wrong image refusal and staging without the older files.
+Installation and readback alone do not verify boot or the new service order.
+
 ## WCN7750 driver candidate
 
 [Kernel #189 source](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/fe2945bfb7852435c71bcfe7ee9de3b93f9bbba5)
@@ -103,7 +132,7 @@ After owner approval, added only the two boot files on sda16 and
 `/usr/lib/modules/7.4.0-rc1-opd2515-maint7` on sda17. Read-only remount
 verified both boot files and all 1,771 module and index files. The #188
 pair, shared DTB and device inputs stayed in place. Direct BDS boot
-reached KDE on #191. Select NativeTest188.efi for rollback.
+reached KDE on #191. At that point #188 was still available. See the [later cleanup](#nativetest193-installation).
 
 - Serial showed both GuestOS SquashFS mounts and their merged FEX Mesa
   overlay. Both FEX registrations were enabled and /dev/ntsync existed.
@@ -133,7 +162,7 @@ or display faults.
 retains #192 RFCOMM. Five independent changes cover ALSA, the IIO trigger,
 RNDIS host, file-backed EROFS with Unicode, and SMB clients without legacy
 dialects. The [single combined build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52086306070)
-targets 7.4.0-rc1-opd2515-maint9. No #192 or #193 installation yet.
+targets 7.4.0-rc1-opd2515-maint9. The tablet skipped #192. See the [#193 installation](#nativetest193-installation).
 
 Local Ubuntu x86_64, ARM64 GCC 13.3.0, KBUILD_BUILD_VERSION=193 and empty
 LOCALVERSION. Clear external firmware and initramfs settings as in build-ci.sh,
@@ -167,8 +196,7 @@ a partial add-on and a complete fixture. Both the sample and the pinned
 tmp.mount graphs passed and detected the original cycle when reintroduced.
 
 On hardware check module lookup, actual input and playback, swap ordering,
-radio wake, hub reconnects and Steam separately. Retain #188 for rollback.
-The boot pair and modules alone cannot update files under /etc.
+radio wake, hub reconnects and Steam separately. The boot pair and modules alone cannot update files under /etc.
 
 ### GitHub build results for 192 and 193
 

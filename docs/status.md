@@ -13,8 +13,9 @@ game scheduling, policy routing and the system swap unit. The
 [#191 hardware test](experiments.md#native-test-191) reached KDE with
 both GuestOS mounts and SteamOS Manager active. Touch, Bluetooth mouse,
 speakers and the Steam store and community passed the first check. The
-system lock and ArmadaLab menu still point to #188. The swap service
-change has only been tested offline. [Candidate #193](experiments.md#combined-desktop-candidate-193)
+system build lock stays at #188. The [tablet installation](experiments.md#nativetest193-installation)
+now points the ArmadaLab menu at #193. No #188 or #191 entry remains.
+The new swap order awaits a boot check. [Candidate #193](experiments.md#combined-desktop-candidate-193)
 includes the #192 RFCOMM change, ALSA and IIO dependencies, RNDIS host,
 EROFS, Unicode and SMB support. The offline installer refreshes swap units
 and excludes three built-in controller modules from the tablet preload list.
@@ -27,7 +28,7 @@ with the original system files.
 now share the verified radio DTB format. The #188 packaging comparison passed.
 
 The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
-for the existing #188 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
+for a verified #188 or #193 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
 to the installer, default boot path or published image.
 
 The offline rootfs builders now add an exact OPD2515 model entry. A temporary

@@ -44,16 +44,16 @@
 
 [Armada EFI 0.8](https://github.com/armada-os/armada-efi/releases/tag/0.8) 是启动菜单。它尝试加载设备树驱动，扫描 `dtbloader/dtbs/qcom`，随后调用 `EFI/systemd/systemd-bootaa64.efi`。平板仍从 GBL 的 BDS 选择启动文件。不要把另一条路线的 [OpenABL 更新脚本](https://github.com/armada-os/armada/blob/fdc6f924ebd16b64755ea4af5fd219053e85a9ea/system_files/usr/libexec/armada/armada-efi-update) 用在这里，它会删除这条路线需要的 systemd-boot。
 
-1. **先验证菜单和接力。** 用[离线组装脚本](../scripts/stage-armada-efi-lab.py)生成五个增量文件。测试路径为 BDS → `EFI/Armada/ArmadaLab.efi` → systemd-boot → `NativeTest188.efi`。菜单读取完整的板级 DTB，#188 仍使用独立的 `NativeRadio.dtb`、配套 img 和五个无线文件。保留直接点选 #188 的路径。这一步与 #189 无线测试分开。
-2. **上机前先只读核对。** 检查实际 EFI 卷、可用容量、#188 文件哈希和固件大小。核对已有同名路径、其他启动条目、默认选择和自动更新服务。有冲突先停。确认写入范围后只添加测试文件，不替换默认入口。首次选机可能写入 EFI 变量 `ArmadaDevice`。记录菜单显示、按键、设备树选择、进入桌面、直接启动 #188 和 Normal Boot 回 ColorOS 的结果。失败时直接选原入口，不清空 EFI。
+1. **先验证菜单和接力。** 用[离线组装脚本](../scripts/stage-armada-efi-lab.py)生成五个增量文件。首次验证使用 #188。现用 `--candidate 193` 生成单一菜单项，路径为 BDS → `EFI/Armada/ArmadaLab.efi` → systemd-boot → `NativeTest193.efi`。菜单读取完整板级 DTB。直接选择 #193 也需要 `NativeRadio.dtb`、配套 img、根分区配置和五个无线文件。
+2. **上机前先只读核对。** 检查实际 EFI 卷、可用容量、目标版本文件哈希和固件大小。核对已有同名路径、其他启动条目、默认选择和自动更新服务。有冲突先停。确认写入范围后只添加测试文件，不替换默认入口。首次选机可能写入 EFI 变量 `ArmadaDevice`。记录菜单显示、按键、设备树选择、进入桌面、直接启动目标版本和 Normal Boot 回 ColorOS 的结果。当前设备从 Normal Boot 恢复，不清空 EFI。
 3. **再验证直接启动。** 单独准备标准内核和 initramfs，逐项核对早期无线固件、启动参数、内置设备树与外部内存布局、保留区和低地址需求。只在独立测试条目里尝试 EFI Stub。要用串口确认进入 Linux，验证根分区、屏幕、触控和无线。菜单出现不代表这些已通过。
 4. **最后对齐更新。** 验证断线冷启动、重复重启、双系统往返、版本回退和升级后应用保留。当前没有验证 OSTree 部署或自动回退。确认所有功能由上游接管后再删对应本地代码，安装流程继续保留每台设备自己的固件。
 
 ## 下次接着做
 
-[配置对照和验收清单](opd2515-kernel-config.zh-CN.md)已覆盖 #188 实机与 #190、#191、#193 构建配置。#191 继承 #189 的无线修改和 #190 的 GuestOS 修正。[#191 实机记录](experiments.md#native-test-191)已确认从 BDS 直接启动成功，原菜单仍指向 #188。后续按功能分别提交，先做各自的离线检查，再集中编译一个候选上机。遇到回归时单独撤回对应提交，缩小范围。跳过单独刷入 #192，直接用包含 RFCOMM 的 [#193](experiments.md#combined-desktop-candidate-193) 检查声音、输入、网络、存储，再回归集线器、睡眠和游戏。旧底包的交换服务和手柄配置已修正打包流程，需另查实机文件是否同步。不要把系统锁指到尚未验收的内核。
+[配置对照和验收清单](opd2515-kernel-config.zh-CN.md)已覆盖 #188 实机与 #190、#191、#193 构建配置。#191 继承 #189 的无线修改和 #190 的 GuestOS 修正。[#191 实机记录](experiments.md#native-test-191)已确认从 BDS 直接启动成功，当时菜单指向 #188。按机主要求，[平板现仅保留 #193 和 macOS](experiments.md#nativetest193-installation)，官方菜单已指向 #193。后续按功能分别提交，先做各自的离线检查，再集中编译一个候选上机。遇到回归时单独撤回对应提交，缩小范围。跳过单独刷入 #192，直接用包含 RFCOMM 的 [#193](experiments.md#combined-desktop-candidate-193) 检查声音、输入、网络、存储，再回归集线器、睡眠和游戏。旧底包的交换服务和手柄配置已修正打包流程，两份文件已在平板上读回核对。不要把系统锁指到尚未验收的内核。
 
-第 04A 项已从 ColorOS 只读核对，当前 #188 是唤醒修正版。保留现有默认入口和 UniXNU。已检查路径和更新服务，新增五个文件并在重新挂载后核对通过。已在 BDS 选 ArmadaLab.efi，用户看到官方菜单并按电源键确认，串口确认 #188 和 KDE 会话已启动。见[实机记录](experiments.md#first-armada-menu-boot)。下一步单独评估 EFI Stub 直接启动，保留 #188 回退。
+第 04A 项已从 ColorOS 只读核对，最早使用的 #188 是唤醒修正版。保留现有默认入口和 UniXNU。已检查路径和更新服务，新增五个文件并在重新挂载后核对通过。已在 BDS 选 ArmadaLab.efi，用户看到官方菜单并按电源键确认，串口确认 #188 和 KDE 会话已启动。见[实机记录](experiments.md#first-armada-menu-boot)。下一步单独评估 EFI Stub 直接启动。#188 仅作历史基线，平板不再保留此入口。
 
 第 02 项已完成两批可独立撤回的清理，尚需核对显示组件是否出现空匹配及高通基线依赖。第 03 项已按本机两组调频数据和上游规则填入 BIG=0-7、PRIME=6-7。默认不强制绑核。小核组留空，选择 little 时上游会用全部核心。下一步在实机临时副本核对 CPU 可用集合、powerd 和实际调度，单独检查已有游戏保存的 prime 选项。第 04 项已做出 [#189 无线候选](experiments.md#wcn7750-driver-candidate)。蓝牙沿用 Armada 的 WCN7750 通用处理，保留平板的 6 路供电、校准和关断顺序。Wi-Fi 先应用 Armada 的 25 个原始补丁，再适配本机供电和固件。两者共用 5 路供电，真机要检查单独开关一项时另一项是否仍能使用。系统构建锁仍在 #188，不能把新分支上的源码测试当成已安装的结果。
 
