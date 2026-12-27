@@ -43,15 +43,26 @@ Vulkan require separate functional tests.
 
 On this branch the host service uses Armada's `armada_game_tweaks` to
 merge global and per-game settings for Proton 11.0 (ARM64). The service
-watches the two upstream configuration files. Explicit Vulkan overrides
-and selections passed through by the launcher take priority. Steam's
-multi-driver discovery list is distinguished from a selected manifest.
-Use stable, devel or winnative when available. An unspecified selection
-keeps the tested devel fallback. The system Stable library in the tested
-26.2.6 image rejected Adreno 829. The helper maps Stable to Devel on
-that exact library digest when Devel is available. Explicit Vulkan
-environment overrides still win. For user drivers use the Armada launcher.
-Unknown or unavailable selections leave driver discovery alone.
+watches both upstream settings files, Proton and the three drivers' libraries
+and manifests. As in Armada's `armada-game-launch`, the first nonzero numeric
+ID in `STEAM_COMPAT_APP_ID`, `SteamAppId`, `SteamGameId` selects the game.
+An explicit Vulkan manifest takes priority over Steam's multi-driver
+discovery list. For a custom driver, use Armada's launcher.
+
+An available per-game or global selection wins. The system Stable library
+in the tested 26.2.6 image rejected Adreno 829. The helper excludes that
+exact digest and rechecks the library on package changes. If a built-in
+selection is absent, unreadable or incompatible, the helper prefers
+Devel, then WinNative. Both enumerated the GPU on #194. An unspecified
+selection follows the same order. Unknown selections and systems with no
+eligible driver retain loader discovery, which can expose software rendering.
+An explicit manifest bypasses these checks.
+
+When the helper selects a driver, it uses Armada's per-driver vkd3d-proton
+cache layout under `STEAM_COMPAT_SHADER_PATH`. It respects a custom cache
+path. A broken manifest skips only that driver. The service records the
+digests of its generated manifests in `opd2515-turnip.json` so a package
+upgrade can refresh unchanged files while leaving local edits alone.
 
 Set Steam launch options to `OPD2515_TURNIP=0 %command%` to bypass the
 tablet helper. Only Alien Swarm (630) has device gameplay evidence and

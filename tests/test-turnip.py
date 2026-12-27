@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-only
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -62,6 +63,58 @@ with tempfile.TemporaryDirectory() as tmp:
             assert g_session.env["VK_DRIVER_FILES"] == g_session.env["VK_ICD_FILENAMES"] == str(base / target)
         else:
             assert g_session.env == {"VK_DRIVER_FILES": inherited}
+
+    # Mirror the official launcher's ID precedence, including non-Steam
+    # shortcuts. An old SteamAppId must not leak 630's workarounds.
+    for ids, target in (
+            ({"STEAM_COMPAT_APP_ID": " 124 ", "SteamAppId": "630"}, "adreno829-winnative.json"),
+            ({"STEAM_COMPAT_APP_ID": "0", "SteamAppId": "125", "SteamGameId": "630"}, "adreno829-stable.json"),
+            ({"SteamAppId": "unknown", "SteamGameId": "123"}, "adreno829.json"),
+            ({"STEAM_COMPAT_APP_ID": "0", "SteamGameId": "0"}, None)):
+        g_session = SimpleNamespace(env={})
+        with patch.dict(os.environ, ids, clear=True), patch("os.path.isfile", return_value=True):
+            config = {"__file__": str(settings)}
+            exec(settings.read_text(), config)
+            assert not config["user_settings"]
+            assert g_session.env.get("VK_DRIVER_FILES") == (str(base / target) if target else None)
+    g_session = SimpleNamespace(env={"VK_DRIVER_FILES": default, "VK_ICD_FILENAMES": default})
+    with patch.dict(os.environ, clear=True, SteamAppId="123", VK_ICD_FILENAMES="/mine.json"):
+        exec(settings.read_text(), {"__file__": str(settings)})
+    assert g_session.env == {"VK_DRIVER_FILES": "/mine.json", "VK_ICD_FILENAMES": "/mine.json"}
+
+    # The Armada launcher sets a per-driver vkd3d cache. Keep custom paths
+    # and still select Turnip if a new cache directory cannot be created.
+    for app, driver in (("123", "devel"), ("124", "winnative")):
+        g_session = SimpleNamespace(env={"STEAM_COMPAT_SHADER_PATH": str(base)})
+        with patch.dict(os.environ, clear=True, SteamAppId=app), patch("os.path.isfile", return_value=True):
+            exec(settings.read_text(), {"__file__": str(settings)})
+        cache = base / ("vkd3d-" + hashlib.sha256(driver.encode()).hexdigest()[:16])
+        assert g_session.env["VKD3D_SHADER_CACHE_PATH"] == str(cache) and cache.is_dir()
+    for override in ({}, {"VKD3D_SHADER_CACHE_PATH": "/custom"}):
+        g_session = SimpleNamespace(env={"STEAM_COMPAT_SHADER_PATH": str(base), **override})
+        with patch.dict(os.environ, clear=True, SteamAppId="124"), patch("os.path.isfile", return_value=True), \
+                patch("os.makedirs", side_effect=PermissionError):
+            exec(settings.read_text(), {"__file__": str(settings)})
+        assert g_session.env.get("VKD3D_SHADER_CACHE_PATH") == override.get("VKD3D_SHADER_CACHE_PATH")
+        assert g_session.env["VK_DRIVER_FILES"] == str(base / "adreno829-winnative.json")
+
+    policy = base / "opd2515-turnip.json"
+    manifest = turnip / "icd.aarch64.json"
+    original_data = json.loads(manifest.read_text())
+    for broken in ("{", "{}", '{"ICD":{"library_path":"/wrong"}}'):
+        manifest.write_text(broken)
+        install(base, turnip, choices, base / "missing")
+        result = json.loads(policy.read_text())
+        assert result["default"] == result["124"] == result["125"] == "winnative"
+        assert result["126"] is None
+    original_data["ICD"]["api_version"] = "1.4.400"
+    manifest.write_text(json.dumps(original_data))
+    install(base, turnip, choices, base / "missing")
+    assert json.loads(icd.read_text())["ICD"]["api_version"] == "1.4.400"
+    assert json.loads(policy.read_text())["default"] == "devel"
+    icd.write_text("custom")
+    install(base, turnip, choices, base / "missing")
+    assert icd.read_text() == "custom" and json.loads(policy.read_text())["default"] == "winnative"
     settings.write_text("custom")
     install(base, turnip, choices, base / "missing")
     assert settings.read_text() == "custom"
@@ -70,5 +123,7 @@ resolve = helper["supported_choices"]
 with patch.object(Path, "read_bytes", return_value=b"test"), patch("hashlib.sha256") as digest:
     digest.return_value.hexdigest.return_value = helper["UNSUPPORTED_STABLE"]
     assert resolve(choices, {"stable", "winnative", "devel"}) == {**choices, "125": "devel"}
-    assert resolve(choices, {"stable"})["125"] == "stable"
-    assert resolve(choices, {"devel"})["125"] is None
+    assert resolve(choices, {"stable"})["125"] is None
+    assert resolve(choices, {"stable", "winnative"})["125"] == "winnative"
+    assert resolve(choices, {"devel"})["125"] == "devel"
+    assert resolve({"default": "user:mine"}, {"devel"}) == {"default": None}

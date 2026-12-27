@@ -1,9 +1,15 @@
 [Unit]
-Description=Detect Steam installation of ARM Proton
+Description=Watch ARM Proton, Turnip packages and Armada game settings
 
 [Path]
 PathChanged=/etc/armada/game-tweaks.json
 PathChanged=/usr/share/armada/game-tweaks.json
+PathChanged=/usr/lib64/libvulkan_freedreno.so
+PathChanged=/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
+PathChanged=/usr/share/armada/turnip/devel/icd.aarch64.json
+PathChanged=/usr/share/armada/turnip/devel/aarch64/libvulkan_freedreno.so
+PathChanged=/usr/share/armada/turnip/winnative/icd.aarch64.json
+PathChanged=/usr/share/armada/turnip/winnative/aarch64/libvulkan_freedreno.so
 PathChanged=/var/home/armada/.local/share/Steam/steamapps/common/Proton 11.0 (ARM64)/proton
 PathChanged=/var/home/armada/.local/share/Steam/steamapps/common
 
