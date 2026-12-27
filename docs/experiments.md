@@ -65,6 +65,62 @@ The locked boot builder runs the source check when provided. The existing
 #188 lock remains unchanged. [Full compile job](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52057827329).
 The separate steamos-manager error was investigated below.
 
+## Native test 191
+
+The [kernel CI job](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52059499326)
+passed in 60 minutes 28 seconds with 1,758 in-tree modules. Artifact
+17958615882 had SHA-256 `d7daa0174dfe299c137bc9c60aed4f0ef31a799d17597e4e50f2834efe918011`.
+The image's embedded config matched the archived config. The CI image had
+a trailing plus in its kernel release and omitted both the module archive
+and the device initramfs. The tablet uses a local build of the same
+[kernel revision](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/eb9ed880841de3d5cb6b3a071ecc426b6b6197e1)
+and [boot builder](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/8001ba442836b0cf0365a798678ea1cb8bac5682).
+The system build lock stayed at #188.
+
+On Ubuntu x86_64 with GCC 13.3.0 targeting ARM64, set
+`KBUILD_BUILD_VERSION=191 LOCALVERSION=` in the build environment. Use the
+verified board DTB, clear external firmware and initramfs config paths for
+the first pass and run `make O="$out" -j8 -o "$dtb" Image modules`.
+Install with `INSTALL_MOD_STRIP=1`. Stage the Wi-Fi and calibrated speaker
+overrides as in [the locked builder](../armada/early-boot/build-locked-kernel.sh).
+Build the private initramfs with `--efi-root-config --external-firmware
+--external-speaker-calibration --diagnostic-console`, set INITRAMFS_SOURCE,
+run olddefconfig and relink Image. Verify the embedded archive and follow
+the [numbered entry procedure](../armada/early-boot/README.md#versioned-lab-entries).
+This local diagnostic image exposes an administrator console over USB.
+Keep it out of published assets.
+
+| Local output | SHA-256 |
+| --- | --- |
+| Embedded config | `a77de17e1836b862c7327eed6a4480f257850266f96031e3f268b2f921a5c5a4` |
+| Embedded initramfs | `02add0c7556b2947029a5d6b7e271ecd33d46835db8f98ed2a68998fe6dd5c98` |
+| Final Image | `2917abbb45821bb9dfbad5fef354a9f1ff15fe352fe55b2d80dd125eaae539a4` |
+| NativeTest191.efi, 12,800 bytes | `b50aa709fdc0506300bfc0c1fb538e430863aee51be2c4029ed0e79919203044` |
+| NativeTest191.img, 87,699,456 bytes | `014da918f253da9f3f2b1b5cf790e57db6971ab7ed2ec48b5ae5fb460dfd92f5` |
+| kernel-modules.tar.xz | `e5d2d6f46c6ce543fd91387a8d10e6fa7db3acf439092461f1eb951026004c7a` |
+
+After owner approval, added only the two boot files on sda16 and
+`/usr/lib/modules/7.4.0-rc1-opd2515-maint7` on sda17. Read-only remount
+verified both boot files and all 1,771 module and index files. The #188
+pair, shared DTB and device inputs stayed in place. Direct BDS boot
+reached KDE on #191. Select NativeTest188.efi for rollback.
+
+- Serial showed both GuestOS SquashFS mounts and their merged FEX Mesa
+  overlay. Both FEX registrations were enabled and /dev/ntsync existed.
+  SteamOS Manager was running with its tracefs instance and OOM event enabled.
+- Powerd was running, PSI and child cgroup clamps were present, sched_ext
+  showed disabled. Wi-Fi was up and one Bluetooth device connected. The
+  owner confirmed touch, Bluetooth mouse, speakers and Steam store/community.
+- The old swap service is still installed. Swap was active at 8 GiB and
+  /tmp mounted. Ordering cycles were logged. Systemd reported degraded with
+  zero failed units. The cause of that state has not been isolated.
+- BlueZ reported unsupported RFCOMM sockets for file and message profiles.
+  [#192](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/878c05fcd3d7c5ef927669ef1baabd22b836ef3d)
+  matches the Armada module setting. Its object compiled locally.
+  [Full build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52085420099).
+  No #192 hardware test yet. Hub reconnects, suspend and gameplay need
+  separate #191 checks.
+
 ## Versioned radio EFI entries
 
 The [packaging command](../armada/early-boot/README.md#versioned-lab-entries)

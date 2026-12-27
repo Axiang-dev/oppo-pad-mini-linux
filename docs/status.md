@@ -9,9 +9,12 @@ SquashFS Zstd support in #188. The [candidate checks](experiments.md#armada-kern
 cover GuestOS, FEX, input and firmware. The #189 wireless build passed.
 [#191 and swap ordering](experiments.md#armada-desktop-kernel-and-swap-order)
 address tracefs for SteamOS Manager, removable storage, memory pressure,
-game scheduling, policy routing and the system swap unit. Validation so
-far covers local object builds and offline tests. The tablet and system
-lock remain on #188. No #189–191 hardware results yet.
+game scheduling, policy routing and the system swap unit. The
+[#191 hardware test](experiments.md#native-test-191) reached KDE with
+both GuestOS mounts and SteamOS Manager active. Touch, Bluetooth mouse,
+speakers and the Steam store and community passed the first check. The
+system lock and ArmadaLab menu still point to #188. The swap service
+change has only been tested offline. The #192 RFCOMM change is separate.
 
 [Versioned test entries](experiments.md#versioned-radio-efi-entries)
 now share the verified radio DTB format. The #188 packaging comparison passed.
