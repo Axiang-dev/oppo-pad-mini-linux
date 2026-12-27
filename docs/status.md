@@ -6,7 +6,12 @@
 
 The [#190 config audit](opd2515-kernel-config.zh-CN.md) identified missing
 SquashFS Zstd support in #188. The [candidate checks](experiments.md#armada-kernel-configuration-audit)
-cover GuestOS, FEX, input and firmware. No #190 hardware results yet.
+cover GuestOS, FEX, input and firmware. The #189 wireless build passed.
+[#191 and swap ordering](experiments.md#armada-desktop-kernel-and-swap-order)
+address tracefs for SteamOS Manager, removable storage, memory pressure,
+game scheduling, policy routing and the system swap unit. Validation so
+far covers local object builds and offline tests. The tablet and system
+lock remain on #188. No #189–191 hardware results yet.
 
 The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
 for the existing #188 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change

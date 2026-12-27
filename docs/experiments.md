@@ -29,7 +29,9 @@ The Git index snapshot reproduced all 25 source patches byte for byte.
 Staging with zero fuzz reproduced the reviewed Wi-Fi sources. The board
 DTB passed the [supply check](#wcn7750-board-supplies). ARM64 object builds
 passed for btqca, hci_uart, ath12k and ath12k_wifi7 including AHB.
-Track the separate [kernel build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52055268123).
+The [#189 kernel build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52055268123)
+passed. GitHub reports artifact 17955402080 with archive SHA-256
+`10631a1460dcbe36a87f07619f7196de3458f32e87817466cf1d5fc8131b9b3e`.
 
 Before switching the lock, boot the matching kernel and modules separately.
 Check unplugged cold boot, Wi-Fi reconnection, Bluetooth address match,
@@ -61,7 +63,54 @@ firmware objects compiled. All 26 required options passed after olddefconfig.
 The check rejected #188 and a copy with just SQUASHFS_ZSTD disabled.
 The locked boot builder runs the source check when provided. The existing
 #188 lock remains unchanged. [Full compile job](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52057827329).
-The separate steamos-manager permission error remains unresolved.
+The separate steamos-manager error was investigated below.
+
+## Armada desktop kernel and swap order
+
+On the #188 KDE session, a short file syscall trace of steamos-manager
+26.4.1 in root mode showed ENOENT creating
+`/sys/kernel/tracing/instances/steamos-log-submitter` followed by EPERM
+creating `/sys/kernel/tracing`. The running kernel had no tracefs in
+`/proc/filesystems` and FTRACE was disabled. This was independent of
+GuestOS compression. The transient tracer was removed. The
+[#191 source](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/eb9ed880841de3d5cb6b3a071ecc426b6b6197e1)
+enables tracefs and event support without relaxing service permissions.
+Local `aarch64-linux-gnu-nm` on `mm/oom_kill.o` showed both
+`event_mark_victim` and `__tracepoint_mark_victim`. Confirm the mount,
+OOM event files and manager startup on hardware before closing this issue.
+
+The same host and upstream inputs as the #190 audit were used with
+pahole 1.25 and KBUILD_BUILD_VERSION=191. Resolve the board config with
+the input clearing commands in `tools/opd2515/build-ci.sh` followed by
+`make O="$out" ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig`.
+The [comparison procedure](opd2515-kernel-config.zh-CN.md) produced the
+[local report](opd2515-armada-191.txt).
+
+| Local input or output | SHA-256 |
+| --- | --- |
+| #191 resolved CI settings | `38e10f4132fe655d0eff4897b4054462eab0d302b49a5e5d7eb5678c67622907` |
+| #191 difference table | `6161590089998b22f45d1ab80a975f37d20a4304ce9823f6aa489abf04b07a9f` |
+
+`tools/opd2515/check-armada-config.sh "$out/.config"` passed 79 option
+checks and the forced command line check for `psi=1`. Removing tracing,
+UTF-8, BTF, group clamps, nft_ct, IPv4 policy routing or the PSI argument
+in separate config copies triggered the intended failures. Targeted ARM64
+builds passed for tracefs, SquashFS, exFAT, NTFS3, UTF-8, scheduling,
+BTF, memory reclaim, huge pages, dual-stack rules, WireGuard and netfilter.
+See the [full build job](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52059499326).
+A compile artifact lacks the device initramfs and installed module tree.
+Use a separate maint7 module directory with a matching boot pair. Keep
+the working #188 boot path and the system lock unchanged.
+
+The #188 journal also showed a cycle from local-fs.target through tmp.mount,
+swap.target and the tablet swap preparation service back to local-fs.target.
+[The service change](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/c6b01e1)
+keeps the path mount requirement and waits for root remount. Run
+`bash tests/check-opd2515-swap-order.sh "$root/usr/lib/systemd/system/tmp.mount"`.
+The isolated graph passed with both the fixture and Armada's unit, then
+failed as expected with the old ordering. The check substitutes a no-op
+for swap creation. Verify 8 GiB active swap and /tmp on the next staged
+system separately from the kernel test. No partition changes were made.
 
 ## Armada EFI lab
 
