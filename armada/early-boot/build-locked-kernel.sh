@@ -91,6 +91,11 @@ if [[ "$external_radio" == 1 ]]; then
     "${config[@]}" --set-str EXTRA_FIRMWARE "" --set-str EXTRA_FIRMWARE_DIR ""
 fi
 "${make_out[@]}" olddefconfig
+# Kernels starting with the #190 candidate carry a resolved-config check.
+# Older pinned sources retain their original build requirements.
+if [[ -f "$src/tools/opd2515/check-armada-config.sh" ]]; then
+    bash "$src/tools/opd2515/check-armada-config.sh" "$out/.config"
+fi
 grep -Fxq 'CONFIG_OPD2515_ICC_BOOT_QUIRKS=y' "$out/.config"
 grep -Fxq '# CONFIG_OPD2515_VISUAL_ENTRY is not set' "$out/.config"
 "${make_out[@]}" -o "$dtb" -j"$jobs" Image modules
