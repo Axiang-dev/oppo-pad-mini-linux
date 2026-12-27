@@ -43,7 +43,10 @@ Offline only. Use [armada-boot-0.8.efi](https://github.com/armada-os/armada-efi/
 from [686f700](https://github.com/armada-os/armada-efi/blob/686f700db2f7ee9cd9ae31649b390ba111e74e42/src/main.rs),
 the dtbloader and systemd-boot binaries in Armada 20261109.dfed5d6,
 the [compiled board DTB](#wcn7750-board-supplies), and the existing #188
-serial lab files. Use a fresh local directory. Never point this at a mounted ESP.
+resume lab files. Read-only ColorOS inspection matched the EFI, img and
+NativeRadio.dtb hashes to the resume build. The earlier serial build uses
+the same filenames but different hashes. The five radio file sizes passed.
+The ESP contained a default EFI path and another OS tree. Preserve both. Use a fresh local directory. Never point this at a mounted ESP.
 
 ```bash
 python3 tests/check-armada-efi-lab.py

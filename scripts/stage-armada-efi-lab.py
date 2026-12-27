@@ -7,8 +7,8 @@ from pathlib import Path
 
 # Exact local test baseline. Never ship the debug loader or device firmware.
 BASE = {
-    "NativeTest188.efi": "e84bae015e6df4765c10fced6557175ee295b0546c98eb2e7cc3cc725a108a1b",
-    "NativeTest188.img": "e6160b1c75486577868246faccb6936c30be884f00dfb13dad4755e0dd49139f",
+    "NativeTest188.efi": "a9ebae1b3747a7ad22f0f8dba4929c45024c1540a1269856eb3d4e5aa8aee895",
+    "NativeTest188.img": "ae5aed7542380bb61fe398676376ab4895923bdb68fd6a91e795e30c930c153e",
     "NativeRadio.dtb": "ff9bd9c76ed3e63fb4957e2641d4c5425027bc5da4113742f3c3e6bf3d61dc7f",
 }
 RADIO = {
