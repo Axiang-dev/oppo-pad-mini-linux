@@ -133,6 +133,25 @@ Retain the local firmware, calibration, root config, other operating systems
 and game data. Normal Boot in BDS remains the ColorOS recovery path.
 For the remaining checks see the [tablet plan](opd2515-upstream-plan.zh-CN.md).
 
+### Offline rehearsal of the 195 to 196 update
+
+A local rehearsal used temporary directories, saved #195 boot and
+Turnip files, dummy radio inputs and a synthetic disk identity. BusyBox
+ran the file checks with block-device reads stubbed out. The original
+probe accepted a config with the correct UUIDs in the wrong order. The
+boot reader would reject it. The probe now embeds the [same parser as
+the initramfs](../armada/early-boot/sources/bin/read-armada-root-config).
+The [regression cases](../tests/check-armada-update.py) cover swapped
+lines, uppercase UUIDs, a zero UUID, CRLF, a missing newline and extra data.
+
+Three of four chunks failed the archive digest without changing the old
+menu. Adding the missing chunk restored the archive. A single-byte
+change in the staged IMG failed verification before switching the menu.
+After restoring the IMG, all 1,790 files matched in the temporary tree.
+The old pair and a stand-in for another OS remained intact. This exercise
+did not test ADB transfer, actual partition mounts, a physical disconnect
+during writes, or boot on the tablet.
+
 ## Native test 195 desktop
 
 After the [incremental installation](#nativetest195-installation) the

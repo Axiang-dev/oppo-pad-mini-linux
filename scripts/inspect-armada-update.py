@@ -82,11 +82,12 @@ for p in root/etc root/etc/opd2515 root/etc/systemd root/etc/systemd/system root
 done
 grep -qx ID=armada root/usr/lib/os-release
 cfg=esp/EFI/Armada/ArmadaRoot.cfg
-test "$(wc -c < "$cfg")" -eq 115
-grep -qx OPD2515_ARMADA_ROOT_V1 "$cfg"
-grep -Fixq "$(grep '^PARTUUID=' /sys/class/block/sda17/uevent)" "$cfg"
-uuid=$(sed -n 's/^ROOTUUID=//p' "$cfg")
-test -n "$uuid"
+# Use ColorOS's shell utilities with the same parser as boot-armada.
+bb=command
+__READ_ROOT_CONFIG__
+read_armada_root_config "$cfg"
+grep -Fixq "PARTUUID=$armada_partuuid" /sys/class/block/sda17/uevent
+uuid=$armada_uuid
 blkid /dev/block/sda17 | grep -Fq " UUID=\"$uuid\""
 check_hash() {
     test -f "$1" && test ! -L "$1" || { echo "missing $1"; exit 1; }
@@ -107,7 +108,8 @@ def probe(plan):
     pins = dict(plan["required_sha256"])
     pins.update({"esp/" + key: [sha] for key, sha in LAB["PIN"].items()})
     pins.update({"esp/EFI/Armada/" + key: [sha] for key, sha in LAB["BASE"].items()})
-    lines = [MOUNT]
+    parser = HERE.parent / "armada/early-boot/sources/bin/read-armada-root-config"
+    lines = [MOUNT.replace("__READ_ROOT_CONFIG__", parser.read_text(encoding="utf-8"))]
     if plan["from"] == 195:
         modules = "root/usr/lib/modules/7.4.0-rc1-opd2515-maint11"
         lines += [f"test ! -L {modules}", f"test -s {modules}/modules.dep.bin"]

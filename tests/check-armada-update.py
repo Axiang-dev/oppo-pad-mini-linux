@@ -109,6 +109,29 @@ with tempfile.TemporaryDirectory() as tmp:
     assert all("esp/EFI/Armada/" + name in query for name in reader["LAB"]["RADIO"])
     assert all("test ! -e " + name in query for name in plan["must_be_absent"])
 
+    # Run the exact configuration parser shipped in the initramfs.
+    # Identity checks against block devices are outside this isolated section.
+    cfg = path / "esp/EFI/Armada/ArmadaRoot.cfg"
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    first = "12345678-1234-1234-1234-123456789abc"
+    second = "abcdefab-cdef-abcd-efab-cdefabcdefab"
+    part = "PARTUUID=" + first
+    fs = "ROOTUUID=" + second
+    header = "OPD2515_ARMADA_ROOT_V1"
+    valid = f"{header}\n{part}\n{fs}\n"
+    parser = query[query.index("cfg=esp/"):query.index('grep -Fixq "PARTUUID=')]
+    parser += 'printf "%s %s" "$armada_partuuid" "$armada_uuid"\n'
+
+    def read_binding(data):
+        cfg.write_bytes(data.encode())
+        return subprocess.run(["sh", "-eu", "-c", parser], cwd=path, capture_output=True, text=True)
+
+    assert read_binding(valid).stdout == f"{first} {second}"
+    for bad in (f"{header}\n{fs}\n{part}\n", valid.replace(first, first.upper()),
+                valid.replace(second, "00000000-0000-0000-0000-000000000000"),
+                valid.replace("\n", "\r\n"), valid.rstrip(), valid + "extra\n"):
+        assert read_binding(bad).returncode != 0
+
     class Device:
         def text(self, command):
             assert command == query
