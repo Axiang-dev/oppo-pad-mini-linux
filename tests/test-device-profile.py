@@ -38,6 +38,10 @@ ARMADA_GAMEPAD_QUIRK=none
 """
 
 
+HANDHELD = (b"hid_steam\nhid_nintendo\nhid_playstation\nhid_sony\n"
+            b"# Built-in controllers\nrsinput\nretroid\nmangmi_pocket_max\n\ncpufreq_conservative\n")
+
+
 class DeviceProfile(unittest.TestCase):
     def setUp(self):
         temp = TemporaryDirectory()
@@ -55,7 +59,13 @@ class DeviceProfile(unittest.TestCase):
         self.target = self.devices / "oppo-pad-mini.conf"
         (self.devices / "retroid-pocket-duo.conf").write_bytes(
             b"ARMADA_DEVICE_ID=retroid-pocket-duo\nARMADA_SOC_CLASS=SM7750\n")
+        self.handheld = self.root / "usr/lib/modules-load.d/armada-handheld.conf"
+        self.override = self.root / "etc/modules-load.d/armada-handheld.conf"
+        self.handheld.parent.mkdir(parents=True)
+        self.override.parent.mkdir(parents=True)
+        self.handheld.write_bytes(HANDHELD)
         pins = patch.multiple(stage, ENV_SHA256=hashlib.sha256(ENV).hexdigest(),
+                              HANDHELD_SHA256=hashlib.sha256(HANDHELD).hexdigest(),
                               DEFAULTS_SHA256=hashlib.sha256(DEFAULTS).hexdigest())
         pins.start()
         self.addCleanup(pins.stop)
@@ -85,6 +95,29 @@ class DeviceProfile(unittest.TestCase):
         self.assertEqual(self.target.stat().st_mode & 0o777, 0o644)
         self.assertEqual(self.env.stat().st_mode & 0o777, 0o755)
 
+    def test_keep_external_controllers_and_governor(self):
+        timer = self.handheld.with_name("inputplumber-hrtimer.conf")
+        timer.write_bytes(b"iio_trig_hrtimer\n")
+        stage.stage(self.root)
+        stage.stage(self.root)
+        self.assertEqual(self.override.read_bytes(),
+                         b"hid_steam\nhid_nintendo\nhid_playstation\nhid_sony\ncpufreq_conservative\n")
+        self.assertEqual(self.override.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(self.handheld.read_bytes(), HANDHELD)
+        self.assertEqual(timer.read_bytes(), b"iio_trig_hrtimer\n")
+
+    def test_protect_existing_module_override(self):
+        self.override.write_bytes(b"local_module\n")
+        with self.assertRaises(ValueError):
+            stage.stage(self.root)
+        self.assertEqual(self.override.read_bytes(), b"local_module\n")
+        self.override.unlink()
+        self.override.symlink_to(self.handheld)
+        with self.assertRaises(ValueError):
+            stage.stage(self.root)
+        self.assertEqual(self.handheld.read_bytes(), HANDHELD)
+        self.assertFalse(self.target.exists())
+
     def test_cpu_presets_and_identity_only_cache(self):
         old = stage.PROFILE.read_bytes().split(b"\n\n", 1)[0] + b"\n"
         self.assertEqual(hashlib.sha256(old).hexdigest(), stage.IDENTITY_SHA256)
@@ -103,7 +136,7 @@ class DeviceProfile(unittest.TestCase):
             stage.stage(self.root)
 
     def test_unreviewed_inputs_stop_before_writing(self):
-        for path in (self.env, self.defaults, self.release, self.target):
+        for path in (self.env, self.defaults, self.release, self.handheld, self.target):
             with self.subTest(path=path):
                 original = path.read_bytes() if path.exists() else None
                 path.write_bytes(b"changed\n")

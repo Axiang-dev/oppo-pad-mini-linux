@@ -15,6 +15,7 @@ from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 PINS = {
+    "lib/modules-load.d/armada-handheld.conf": "9186fa528b6873a9563a8b94d51bd1df2e059f7bf044fca127025afbd4c919d9",
     "lib/armada/armada_perf.py": "dfde400e2fc96ca7e93bd40b6b6c686d0bd34a2081ef0600169eb8b2c45bf9af",
     "libexec/armada/armada-game-launch": "a29f6a0a07fc48366072997b57931a15f1d971172c0e0f89b5f37a3e6ca68102",
     "libexec/armada/device-env": "71794e9fda1455932e9026d8443eaf8fbf84c45eb3bd7f63560564495de5422e",
@@ -31,6 +32,7 @@ def stage(source, root):
         target = root / "usr" / relative
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    (root / "etc/modules-load.d").mkdir(parents=True)
     (root / "usr/lib/os-release").write_text("ID=armada\n")
     subprocess.run([sys.executable, ROOT / "armada/stage-opd2515-profile.py", root], check=True)
 
