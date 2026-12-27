@@ -4,7 +4,6 @@ diagnostic_console=@OPD2515_DIAGNOSTIC_CONSOLE@
 mount -t devtmpfs devtmpfs /dev
 mount -t proc proc /proc
 mount -t sysfs sysfs /sys
-mount -t tmpfs tmpfs /run
 exec </dev/null >/dev/kmsg 2>&1
 echo 'OPD2515 ivy pure-initramfs init started' >/dev/kmsg
 
@@ -19,8 +18,10 @@ recovery_shell() {
     exec /bin/busybox sleep 2147483647
 }
 
-# No userdata, no overlay, no switch_root: this image is self-contained so the
-# display bring-up can be exercised with userdata wiped to a stock state.
+# boot-armada moves this mount into the desktop. Keep its top level
+# root-owned and writable only by root from the first staging operation.
+mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run || recovery_shell run_mount_failed
+
 mount -t configfs configfs /sys/kernel/config || recovery_shell configfs_mount_failed
 g=/sys/kernel/config/usb_gadget/opd2515
 mkdir -p "$g" || recovery_shell gadget_directory_failed

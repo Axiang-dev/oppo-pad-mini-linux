@@ -46,7 +46,9 @@ if files & private:
 if not {"bin/early-firmware.paths", "bin/read-armada-root-config"} <= files:
     sys.exit("Public boot image is missing its device input helpers")
 PY
-cpio -i --quiet --to-stdout -F "$ramdisk" init | grep -qx 'diagnostic_console=0'
+cpio -i --quiet --to-stdout -F "$ramdisk" init > "$scratch/init"
+grep -Fxq 'diagnostic_console=0' "$scratch/init"
+grep -Fxq 'mount -t tmpfs -o mode=0755,nosuid,nodev tmpfs /run || recovery_shell run_mount_failed' "$scratch/init"
 cpio -i --quiet --to-stdout -F "$ramdisk" bin/boot-armada > "$scratch/boot-armada"
 grep -Fxq 'armada_uuid=' "$scratch/boot-armada"
 grep -Fxq 'armada_partuuid=' "$scratch/boot-armada"
