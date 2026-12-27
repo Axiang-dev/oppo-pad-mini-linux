@@ -32,6 +32,7 @@
 | 02 [已分类，7 个文件回归基线，已清理互连调试输出](opd2515-kernel-delta.zh-CN.md) | 对 #188 的 116 个文件、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
 | 03 [核心分组离线通过，待上机](experiments.md#opd2515-cpu-presets) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
 | 04 [无线候选已编译目标文件，待实测](experiments.md#wcn7750-driver-candidate) | 比较上游 WCN7750 蓝牙和 ath12k 支持与本机 UART、电源、固件和唤醒路径。 | 断线冷启、Wi-Fi 重连、蓝牙鼠标和手柄、反复睡眠唤醒。地址匹配只记录通过与否。失败退回 #188 的板级实现。 |
+| 04A [官方 EFI 已离线组装](experiments.md#armada-efi-lab) | 保留 GBL、BDS 和 ColorOS，先用官方菜单转交 #188，单独验证成功后再试标准 EFI Stub。 | 冷启、双系统往返、固件、内存和回退全部通过后才考虑移除本地加载器。 |
 | 05 待做 | 对照 [armada-game-launch](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/armada-game-launch) 与 Proton 容器的实际 ICD。核查 GPU、Mesa Turnip、DXVK 和 Steam。 | 《Alien Swarm》关卡能移动和开火，DXVK 选中 Adreno 829，游戏期间 GPU 时间增加。仅 630 使用其专用参数。没有等效证据就保留现有修复。 |
 | 06 待做 | 查 `armada-guestos` 和 `steamos-manager` 失败日志，分开复核 Steam 初次设置、商店及社区灰色菜单、Xwayland 与桌面会话。 | 从任务栏正常启动，首次和再次启动均能打开菜单，已有用户偏好得到保留。单独撤回有问题的服务改动，不清游戏库。 |
 | 07 待做 | 对照通用 UCSI 和本机 PMIC GLINK 的 USB 角色与供电事件。保留 CID 复查、超时和保护。 | 接集线器冷启、电脑直连、至少三次直接拔插及睡眠恢复。保留日志辨别自动恢复与手动干预。异常回退驱动，不强制供电。 |
@@ -39,7 +40,18 @@
 | 09 待做 | 解开触控与 KDE 启动顺序的依赖。复核屏幕唤醒、选框残留和 Game Mode 返回桌面。 | 拔线触控冷启，120/144 Hz 唤醒，锁屏、触摸与鼠标松手正常，游戏模式可进可退。有黑屏或无法操作时继续默认 KDE，偶发问题不能以单次成功关闭。 |
 | 10 待做，启动附件需更新 | 核对 Actions、分段镜像、Agent、首启扩容和后续保留数据更新。合并重复的构建步骤，保留可复查的输入和摘要。 | 通用包不含个人数据和默认调试 Shell。对照可回退的安装、首次启动、重启、软件持久性和外设结果。只扩大现有文件系统，不更改 GPT。异常停止发版，继续使用原公开版。 |
 
+## 官方 EFI 重构
+
+[Armada EFI 0.8](https://github.com/armada-os/armada-efi/releases/tag/0.8) 是启动菜单。它尝试加载设备树驱动，扫描 `dtbloader/dtbs/qcom`，随后调用 `EFI/systemd/systemd-bootaa64.efi`。平板仍从 GBL 的 BDS 选择启动文件。不要把另一条路线的 [OpenABL 更新脚本](https://github.com/armada-os/armada/blob/fdc6f924ebd16b64755ea4af5fd219053e85a9ea/system_files/usr/libexec/armada/armada-efi-update) 用在这里，它会删除这条路线需要的 systemd-boot。
+
+1. **先验证菜单和接力。** 用[离线组装脚本](../scripts/stage-armada-efi-lab.py)生成五个增量文件。测试路径为 BDS → `EFI/Armada/ArmadaLab.efi` → systemd-boot → `NativeTest188.efi`。菜单读取完整的板级 DTB，#188 仍使用独立的 `NativeRadio.dtb`、配套 img 和五个无线文件。保留直接点选 #188 的路径。这一步与 #189 无线测试分开。
+2. **上机前先只读核对。** 检查实际 EFI 卷、可用容量、#188 文件哈希和固件大小。核对已有同名路径、其他启动条目、默认选择和自动更新服务。有冲突先停。确认写入范围后只添加测试文件，不替换默认入口。首次选机可能写入 EFI 变量 `ArmadaDevice`。记录菜单显示、按键、设备树选择、进入桌面、直接启动 #188 和 Normal Boot 回 ColorOS 的结果。失败时直接选原入口，不清空 EFI。
+3. **再验证直接启动。** 单独准备标准内核和 initramfs，逐项核对早期无线固件、启动参数、内置设备树与外部内存布局、保留区和低地址需求。只在独立测试条目里尝试 EFI Stub。要用串口确认进入 Linux，验证根分区、屏幕、触控和无线。菜单出现不代表这些已通过。
+4. **最后对齐更新。** 验证断线冷启动、重复重启、双系统往返、版本回退和升级后应用保留。当前没有验证 OSTree 部署或自动回退。确认所有功能由上游接管后再删对应本地代码，安装流程继续保留每台设备自己的固件。
+
 ## 下次接着做
+
+第 04A 项下一步从 ColorOS 只读核对 EFI 内容，按上面的顺序单独测试。
 
 第 02 项已完成两批可独立撤回的清理，尚需核对显示组件是否出现空匹配及高通基线依赖。第 03 项已按本机两组调频数据和上游规则填入 BIG=0-7、PRIME=6-7。默认不强制绑核。小核组留空，选择 little 时上游会用全部核心。下一步在实机临时副本核对 CPU 可用集合、powerd 和实际调度，单独检查已有游戏保存的 prime 选项。第 04 项已做出 [#189 无线候选](experiments.md#wcn7750-driver-candidate)。蓝牙沿用 Armada 的 WCN7750 通用处理，保留平板的 6 路供电、校准和关断顺序。Wi-Fi 先应用 Armada 的 25 个原始补丁，再适配本机供电和固件。两者共用 5 路供电，真机要检查单独开关一项时另一项是否仍能使用。系统构建锁仍在 #188，不能把新分支上的源码测试当成已安装的结果。
 

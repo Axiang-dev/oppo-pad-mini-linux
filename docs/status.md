@@ -4,6 +4,10 @@
 
 ## Upstream alignment branch
 
+The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
+for the existing #188 test loader. Only offline staging has passed. No change
+to the installer, default boot path or published image.
+
 The offline rootfs builders now add an exact OPD2515 model entry. A temporary
 copy on the tablet identified the device and SM8845. The installed system was
 unchanged. Full image boot, user setting migration and performance tuning

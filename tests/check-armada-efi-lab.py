@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""Exercise offline staging with dummy data, without ARM firmware or a device."""
+import hashlib
+import runpy
+import tempfile
+from pathlib import Path
+
+script = Path(__file__).resolve().parents[1] / "scripts/stage-armada-efi-lab.py"
+lab = runpy.run_path(str(script))
+with tempfile.TemporaryDirectory() as tmp:
+    root = Path(tmp)
+    output = root / "delta"
+    inputs = {
+        "EFI/Armada/ArmadaLab.efi": "manager",
+        "EFI/BOOT/drivers_aa64/adtbloaderaa64.efi": "usr/lib/dtbloader/dtbloaderaa64.efi",
+        "EFI/systemd/systemd-bootaa64.efi": "usr/lib/systemd/boot/efi/systemd-bootaa64.efi",
+        "dtbloader/dtbs/qcom/molokai-oppo-ivy.dtb": "board",
+    }
+    for pins, paths in [(lab["BASE"], {k: k for k in lab["BASE"]}), (lab["PIN"], inputs)]:
+        for name, source in paths.items():
+            path = root / source
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(name.encode())
+            pins[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+
+    def run():
+        lab["stage"](root / "manager", root, root / "board", root, root, output)
+
+    def reject():
+        try:
+            run()
+        except (ValueError, FileExistsError):
+            return
+        raise AssertionError("invalid lab input accepted")
+
+    assert len(lab["RADIO"]) == 5
+    for name, (minimum, _) in lab["RADIO"].items():
+        reject()
+        (root / name).write_bytes(bytes(minimum))
+    (root / "board").write_bytes(b"wrong")
+    reject()
+    assert not output.exists()
+    (root / "board").write_bytes(lab["BOARD"].encode())
+    run()
+    reject()
+    entry = "loader/entries/armada-opd2515-lab.conf"
+    assert {p.relative_to(output).as_posix() for p in output.rglob("*") if p.is_file()} == set(inputs) | {entry}
+    assert (output / entry).read_text().splitlines()[-1] == "efi /EFI/Armada/NativeTest188.efi"
+    for name, source in inputs.items():
+        assert (output / name).read_bytes() == (root / source).read_bytes()
+print("Offline EFI lab layout and refusal checks passed")

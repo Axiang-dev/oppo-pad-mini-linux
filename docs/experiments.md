@@ -37,6 +37,30 @@ mouse and controller input during traffic. Toggle each radio while the other
 is active, then repeat after suspend. Keep device addresses out of logs.
 If either radio fails, return to the matching #188 boot entry and modules.
 
+## Armada EFI lab
+
+Offline only. Use [armada-boot-0.8.efi](https://github.com/armada-os/armada-efi/releases/tag/0.8)
+from [686f700](https://github.com/armada-os/armada-efi/blob/686f700db2f7ee9cd9ae31649b390ba111e74e42/src/main.rs),
+the dtbloader and systemd-boot binaries in Armada 20261109.dfed5d6,
+the [compiled board DTB](#wcn7750-board-supplies), and the existing #188
+serial lab files. Use a fresh local directory. Never point this at a mounted ESP.
+
+```bash
+python3 tests/check-armada-efi-lab.py
+python3 scripts/stage-armada-efi-lab.py --manager "$manager" --rootfs "$rootfs" \
+    --board "$board_dtb" --native "$native_dir" --radio "$radio_dir" --output "$new_dir"
+```
+
+The [script](../scripts/stage-armada-efi-lab.py) pins SHA-256 for the three
+native inputs and four copied files. The BLS entry hashes to
+`8a36c2e14e7b2e4f85fa74b9ab0bed16b1a0f875ffd3112bc563bb4d047e3082`.
+Two Linux host runs produced identical trees. Wrong DTB, missing local
+firmware and existing output were rejected. Radio checks cover size and
+presence only. No firmware or debug loader is copied into the delta.
+This test cannot establish GBL protocol compatibility, variable persistence,
+actual systemd-boot selection or direct Linux EFI handoff. Follow the
+[staged plan](opd2515-upstream-plan.zh-CN.md#官方-efi-重构) before device work.
+
 ## Armada device identification baseline
 
 Direct device evidence on #188, before the [alignment work](opd2515-upstream-plan.zh-CN.md).
