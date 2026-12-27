@@ -19,7 +19,10 @@ now points the ArmadaLab menu at #194. It is the only Armada EFI pair.
 logical disks. With simulated Proton settings in the ARM Steam runtime,
 Vulkan detected Adreno 829 with Devel and WinNative. The tested Stable
 library rejected this GPU. The helper now falls back to Devel for that
-specific Stable build. In-game rendering on #194 still needs testing.
+specific Stable build. [Alien Swarm on #194](experiments.md#native-test-194-alien-swarm)
+used DXVK and Turnip Devel with advancing game GPU time. The owner
+reported normal play. [Profile migration](experiments.md#native-test-194-profile-rehearsal)
+passed on a temporary copy of the installed OPD2515 configuration.
 The [#193 boot](experiments.md#native-test-193) had active 8 GiB swap and no ordering cycle. [Candidate #193](experiments.md#combined-desktop-candidate-193)
 includes the #192 RFCOMM change, ALSA and IIO dependencies, RNDIS host,
 EROFS, Unicode and SMB support. The offline installer refreshes swap units
