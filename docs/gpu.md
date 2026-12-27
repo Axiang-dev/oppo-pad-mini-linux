@@ -41,11 +41,17 @@ Vulkan require separate functional tests.
 
 ## Maintenance branch ARM Proton defaults
 
-The default library's Proton 11.0 (ARM64) uses the host devel Turnip driver
-when the container can see both the ICD and the driver. Set Steam launch
-options to `OPD2515_TURNIP=0 %command%` to skip the override for one game.
-Only Alien Swarm (630) has device gameplay evidence and receives the sysmem
-and 720p workarounds. Other titles still need gameplay testing. Native Linux
-games, OpenGL and other Proton versions retain their existing settings.
-The installer migrates the two known unmodified Alien Swarm configurations
-and leaves custom settings alone.
+On this branch the host service uses Armada's `armada_game_tweaks` to
+merge global and per-game settings for Proton 11.0 (ARM64). The service
+watches the two upstream configuration files. Explicit Vulkan overrides
+and selections passed through by the launcher take priority. Steam's
+multi-driver discovery list is distinguished from a selected manifest.
+Use stable, devel or winnative when available. An unspecified selection
+keeps the tested devel fallback. For user drivers use the Armada launcher.
+Unknown or unavailable selections leave driver discovery alone.
+
+Set Steam launch options to `OPD2515_TURNIP=0 %command%` to bypass the
+tablet helper. Only Alien Swarm (630) has device gameplay evidence and
+receives the sysmem and 720p workarounds. Other titles need gameplay
+testing. Native Linux games and other Proton versions keep their settings.
+The installer migrates known unchanged helpers and preserves custom scripts.
