@@ -80,4 +80,13 @@ with tempfile.TemporaryDirectory() as tmp:
     run(candidate=195)
     assert (output / entry).read_text().splitlines() == [
         "title Armada OPD2515 lab 195", "efi /EFI/Armada/NativeTest195.efi"]
+    for version in sorted(v for v in lab["PAIRS"] if v > 195):
+        output = root / f"menu{version}"
+        image = root / f"NativeTest{version}.img"
+        image.write_bytes(b"wrong")
+        reject(candidate=version)
+        image.write_bytes(image.name.encode())
+        run(candidate=version)
+        assert (output / entry).read_text().splitlines() == [
+            f"title Armada OPD2515 lab {version}", f"efi /EFI/Armada/NativeTest{version}.efi"]
 print("Offline EFI lab layout and refusal checks passed")

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-only
+"""Prepare a private offline update for an existing OPD2515 lab installation."""
+
+import argparse
+import hashlib
+import json
+from pathlib import Path, PurePosixPath
+import runpy
+import shutil
+import tarfile
+import tempfile
+
+REPO = Path(__file__).resolve().parents[1]
+LAB = runpy.run_path(str(REPO / "scripts/stage-armada-efi-lab.py"))
+ENTRY = LAB["ENTRY"]
+# Only add an edge after the matching local kernel and modules pass the build.
+UPDATES = {}
+TURNIP = {
+    "etc/opd2515/turnip-proton.py": [
+        "15c2d207b3dd1d53feb337b0000595ec5ba95356f13e5871061f965a5eadd111",
+        "47990c1b1b0ccb0d507d699c527e284512e27d18c77c0a215d1fca6bc190c2f2",
+    ],
+    "etc/systemd/system/opd2515-turnip.path": [
+        "ad1056b2fd248dc04a49e9c3d21d6fae1898ab2dc5dfc7b48494b28792d505ca",
+    ],
+}
+
+
+def menu(version):
+    return (f"title Armada OPD2515 lab {version}\n"
+            f"efi /EFI/Armada/NativeTest{version}.efi\n").encode("ascii")
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def modules(archive, root, release):
+    prefix = PurePosixPath("lib/modules", release)
+    seen = set()
+    with tarfile.open(archive, "r:xz") as package:
+        for member in package:
+            path = PurePosixPath(member.name)
+            if (path in seen or ".." in path.parts or not path.is_relative_to(prefix)
+                    or not (member.isdir() or member.isreg()) or "\\" in member.name):
+                raise ValueError("unexpected object in the module archive")
+            seen.add(path)
+            target = root / "usr" / path
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with package.extractfile(member) as src, target.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+    tree = root / "usr" / prefix
+    if not (tree / "modules.dep.bin").is_file() or not any(tree.rglob("*.ko")):
+        raise ValueError("missing kernel modules or dependency index")
+
+
+def stage(native, prepared, output, candidate):
+    if candidate not in UPDATES:
+        raise ValueError("no verified update for this candidate")
+    if output.exists() or output.is_symlink():
+        raise FileExistsError("choose a new offline directory")
+    previous, release, archive_sha = UPDATES[candidate]
+    archive = native / "kernel-modules.tar.xz"
+    LAB["verify"](archive, archive_sha)
+    for name, pin in LAB["PIN"].items():
+        LAB["verify"](prepared / name, pin)
+    if (prepared / ENTRY).read_bytes() != menu(candidate):
+        raise ValueError("unexpected lab menu target")
+    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+        delta = Path(tmp) / "delta"
+        boot, root = delta / "esp", delta / "root"
+        modules(archive, root, release)
+        before = {"esp/" + ENTRY: [digest(menu(previous))]}
+        absent = [f"root/usr/lib/modules/{release}"]
+        for name, pin in LAB["PAIRS"][previous].items():
+            before["esp/EFI/Armada/" + name] = [pin]
+        for name, pin in LAB["PAIRS"][candidate].items():
+            target = boot / "EFI/Armada" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(native / name, target)
+            LAB["verify"](target, pin)
+            absent.append("esp/EFI/Armada/" + name)
+        (boot / ENTRY).parent.mkdir(parents=True)
+        (boot / ENTRY).write_bytes(menu(candidate))
+        for name, accepted in TURNIP.items():
+            before["root/" + name] = accepted
+            target = root / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO / "armada/device-config" / target.name, target)
+        files = sorted(p for p in delta.rglob("*") if p.is_file())
+        for p in delta.rglob("*"):
+            p.chmod(0o755 if p.is_dir() else 0o644)
+        # These are constraints for a later, independently authorized install.
+        # This tool never mounts a partition or writes to a tablet.
+        plan = {"from": previous, "to": candidate, "release": release,
+                "required_sha256": before, "must_be_absent": absent,
+                "files": {p.relative_to(delta).as_posix(): digest(p.read_bytes()) for p in files}}
+        (delta / "plan.json").write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n")
+        delta.chmod(0o700)
+        delta.rename(output)
+    return plan
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    for arg in ("native", "prepared", "output"):
+        parser.add_argument("--" + arg, type=Path, required=True)
+    parser.add_argument("--candidate", type=int, required=True, choices=sorted(UPDATES))
+    try:
+        result = stage(**vars(parser.parse_args()))
+    except (OSError, ValueError, tarfile.TarError) as exc:
+        parser.error(str(exc))
+    print(f"Staged {len(result['files'])} files offline. No device access.")
