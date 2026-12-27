@@ -1,0 +1,31 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Give only TuneD a view without competing governor assignments. Keep all
+# other profile settings, the KDE battery controls and the RPM files intact.
+set -eu
+root=$1
+base=$2
+units=$3
+bb=$4
+test -x "$root/usr/libexec/armada/armada-powerd" || exit 0
+test -f "$root/usr/lib/armada/devices/oppo-pad-mini.conf" || exit 0
+want=$root/etc/systemd/system/multi-user.target.wants/armada-powerd.service
+test -e "$want" || test -L "$want" || exit 0
+test ! -L "$root/etc/systemd/system/armada-powerd.service" || exit 0
+test ! -L "$want" || test "$("$bb" readlink "$want")" != /dev/null || exit 0
+out=$base/tuned
+"$bb" mkdir -p "$out"
+echo '[Service]' >"$out/view.conf"
+for profile in balanced powersave throughput-performance; do
+    path=/usr/lib/tuned/profiles/$profile/tuned.conf
+    input=$root$path
+    test -f "$input" || exit 0
+    # A local TuneD override has priority over the packaged profile.
+    test ! -e "$root/etc/tuned/profiles/$profile/tuned.conf" || continue
+    dest=$out/$profile.conf
+    "$bb" sed '/^\[cpu\]/,/^\[/ { /^governor=/d; }' "$input" >"$dest"
+    "$bb" cmp -s "$input" "$dest" && continue
+    printf 'BindReadOnlyPaths=%s:%s\n' "$dest" "$path" >>"$out/view.conf"
+done
+"$bb" mkdir -p "$units/tuned.service.d"
+"$bb" mv "$out/view.conf" "$units/tuned.service.d/50-opd2515-governors.conf"

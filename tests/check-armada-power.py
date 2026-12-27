@@ -86,7 +86,12 @@ def check(source, root):
         assert tuple(int((d.gpu / k).read_text()) // 1000000 for k in ("min_freq", "max_freq")) == gpu
         assert (d.gpu / "governor").read_text() == "simple_ondemand"
         print(name, caps, gpu, "resume OK")
-    d.gpu_level, d.manual_gpu_clock = "manual", 590
+    g["STATE_FILE"] = root / "var/lib/armada/powerd.state"
+    d.profile, d.gpu_level, d.manual_gpu_clock = "eco", "manual", 590
+    d.save_state()
+    d.profile, d.gpu_level, d.manual_gpu_clock = "balanced", "auto", 0
+    d.load_state()
+    assert (d.profile, d.gpu_level, d.manual_gpu_clock) == ("eco", "manual", 590)
     d.apply_profile()
     assert (d.gpu / "governor").read_text() == "userspace"
     assert int((d.gpu / "max_freq").read_text()) == 589000000
