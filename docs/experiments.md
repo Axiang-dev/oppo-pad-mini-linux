@@ -170,6 +170,35 @@ On hardware check module lookup, actual input and playback, swap ordering,
 radio wake, hub reconnects and Steam separately. Retain #188 for rollback.
 The boot pair and modules alone cannot update files under /etc.
 
+### Local #193 test package
+
+The local build reused #191's object directory with the same toolchain,
+the #193 configuration above and the unchanged board DTB. After building
+Image and modules, run modules_install with INSTALL_MOD_STRIP=1. Apply the
+runtime speaker calibration patch to the staged sources and rebuild the
+external modules. Follow the [#191 initramfs recipe](#native-test-191)
+with a new output directory and entry name NativeTest193. The device
+initramfs includes the private diagnostic console. Do not publish it.
+
+| Verified local file | SHA-256 |
+| --- | --- |
+| Final Image | `8418694751722a033243d52a73dd67a9e534ac51089597617351d62cd9d3e600` |
+| Embedded configuration | `4a6c9f02cddd518d29bf8ac2bd69685b388f81892bec71cd2ebf155cc8005857` |
+| Embedded initramfs, uncompressed | `fa9ef7129ac361f446b8dbca65b16840a5cf1cce385627401be48525e347dd4d` |
+| NativeTest193.efi, 12,800 bytes | `228e1d45f352c9a67e3223c11fbb839f28ce87656c3d4b99cacd5a6965e2f6bf` |
+| NativeTest193.img, 87,764,992 bytes | `42d3cd8cad054aa390fe48138b1bd13e3f0ad2b81872f26f01ccbbf3877c96ba` |
+| Shared NativeRadio.dtb | `ff9bd9c76ed3e63fb4957e2641d4c5425027bc5da4113742f3c3e6bf3d61dc7f` |
+| kernel-modules.tar.xz, 18,137,292 bytes | `5f4de15654f43cd97e494c20bbc9d2540e783835ac1fc117725c765692cebc33` |
+
+The embedded config and decompressed initramfs matched their inputs.
+The shared DTB matched #191. Unpacking yielded 1,772 modules and 1,785
+regular files including indexes. All matched staging. The [offline check](../tests/check-armada-desktop-modules.sh)
+resolved 17 requests to 41 distinct objects with matching vermagic. #191
+failed seven requests. A test copy with a missing IIO dependency exposed
+a kmod diagnostic with zero exit status. The check now rejects that case
+and a copy containing an object from maint7. No tablet writes or boot tests
+were part of this build.
+
 ## Versioned radio EFI entries
 
 The [packaging command](../armada/early-boot/README.md#versioned-lab-entries)
