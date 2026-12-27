@@ -24,8 +24,39 @@ install -m 0644 "$assets/steam-setup.py" "$root/etc/opd2515/steam-setup.py"
 install -m 0644 "$assets/opd2515-steam-setup.service" "$root/etc/systemd/system/opd2515-steam-setup.service"
 units=(opd2515-steam-setup.path opd2515-grow.service opd2515-turnip.service opd2515-turnip.path
        opd2515-otg-sleep-inhibit.service opd2515-power-telemetry.service
-       opd2515-xpad.service opd2515-playstation.service opd2515-bluetooth-address.service)
+       opd2515-bluetooth-address.service)
 for unit in "${units[@]}"; do
     install -D -m 0644 "$assets/$unit" "$root/etc/systemd/system/$unit"
 done
 systemctl --root="$root" enable "${units[@]}"
+
+# Armada preloads hid_playstation. udev resolves xpad from the USB interface.
+# Old add-ons may still enable both units. Respect local overrides and masks.
+retire_preload() {
+    local file=opd2515-$1.service dir="$root/etc/systemd/system" path wants digest
+    path="$dir/$file"
+    wants="$dir/$2.wants"
+    [[ -f "$path" && ! -L "$path" ]] || return 0
+    digest=$(sha256sum < "$path")
+    [[ ${digest%% *} == "$3" || ${digest%% *} == "$4" ]] || return 0
+    [[ ! -L "$wants" ]] || return 1
+    if [[ -L "$wants/$file" ]]; then
+        case $(readlink "$wants/$file") in
+            ../"$file"|/etc/systemd/system/"$file") unlink "$wants/$file" ;;
+            *) return 0 ;;
+        esac
+    elif [[ -e "$wants/$file" ]]; then
+        return 0
+    fi
+    unlink "$path"
+}
+
+# xpad (maintenance and Preview 2)
+retire_preload xpad multi-user.target \
+    1baa5b66ff087268ec4092ed1879e2003e7acaf7888d1d29dc160bb57479ce86 \
+    62217317fff21cc2f71c8de2e0839556203c84240752bb8133bc710965bc8151
+
+# playstation (maintenance and Preview 2)
+retire_preload playstation bluetooth.service \
+    954821a5f384e0904610c40e3394860f91f461d3a40c628c3da55d35c02f30fe \
+    87f86ee4e3b4bbe200f771aa1b06fc8aa148ab12dbb24ae69566b003ea56d39a

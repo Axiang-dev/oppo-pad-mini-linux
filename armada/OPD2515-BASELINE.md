@@ -50,12 +50,16 @@ Provide a separate copy of the unpacked filesystem and the artifact directory fr
 sudo bash armada/stage-opd2515-modules.sh ROOTFS_COPY KERNEL_ARTIFACT_DIR
 ```
 
-The script installs the distribution-layout module tree, regenerates its dependency metadata and enables the OPD2515 power telemetry, OTG sleep inhibitor and controller services. The OTG loader checks the connector description and probes the temperature provider before enabling the tested UCSI mode. This staging step selects the newly built modules through modprobe. The [deployment record](../docs/armada-deployment-checklist.zh-CN.md) distinguishes earlier tests from the cloud image.
+The script installs the distribution-layout module tree, regenerates its dependency metadata and enables the OPD2515 power telemetry and OTG sleep inhibitor. The OTG loader checks the connector description and probes the temperature provider before enabling the tested UCSI mode. This staging step selects the newly built modules through modprobe. The [deployment record](../docs/armada-deployment-checklist.zh-CN.md) distinguishes earlier tests from the cloud image.
 
 The module stage also skips boot-time controller-type selection on OPD2515.
 The tablet has no integrated gamepad, and the upstream service otherwise waits
 for an InputPlumber composite device ahead of the display manager. InputPlumber
-and the external controller drivers remain available.
+and the external controller drivers remain available. Armada preloads
+hid_steam, hid_nintendo, hid_playstation and hid_sony. Standard udev
+modalias matching loads xpad when a supported USB interface appears.
+The USB core handles disconnects. Drivers may stay loaded after removal.
+Do not unload shared modules or restart InputPlumber on hub removal.
 
 ## Stage the bilingual input configuration
 
