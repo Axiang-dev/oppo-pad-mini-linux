@@ -35,7 +35,7 @@ python3 "$repo/scripts/collect-opd2515-coloros.py" --adb "$OPD2515_ADB" --serial
 dependencies=(
     ca-certificates curl git python3 cpio device-tree-compiler kmod systemd clang lld patch
     gcc-aarch64-linux-gnu g++-aarch64-linux-gnu binutils-aarch64-linux-gnu
-    make bc bison flex libssl-dev libelf-dev libc6-dev-arm64-cross
+    make bc bison flex libssl-dev libelf-dev libc6-dev-arm64-cross pahole
     autoconf automake libtool pkg-config m4 alsa-utils
     umoci skopeo libarchive-tools qemu-user-static e2fsprogs xz-utils zstd rsync
 )

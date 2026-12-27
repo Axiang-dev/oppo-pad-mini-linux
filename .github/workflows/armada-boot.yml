@@ -42,7 +42,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             alsa-utils autoconf automake bc bison build-essential clang cpio \
             device-tree-compiler flex gcc-aarch64-linux-gnu git kmod libelf-dev \
-            libssl-dev libtool libc6-dev-arm64-cross lld m4 shellcheck skopeo umoci xz-utils
+            libssl-dev libtool libc6-dev-arm64-cross lld m4 pahole shellcheck skopeo umoci xz-utils
           bash -n armada/build-opd2515-ci-boot.sh
           shellcheck armada/build-opd2515-ci-boot.sh armada/early-boot/build-locked-kernel.sh
 
