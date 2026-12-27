@@ -151,6 +151,60 @@ class DeviceProfile(unittest.TestCase):
                     self.assertFalse(self.target.exists())
                     path.write_bytes(original)
 
+    def marker_fixture(self):
+        lib = self.root / "usr/lib/armada/desktop-bootstrap-lib"
+        lib.write_bytes(b"fixture")
+        pin = patch.object(stage, "BOOTSTRAP_SHA256", hashlib.sha256(lib.read_bytes()).hexdigest())
+        pin.start()
+        self.addCleanup(pin.stop)
+        d = self.root / "var/home/armada/.config/armada"
+        d.mkdir(parents=True)
+        for name, value in (("rotation", "normal"), ("scale", "1.5"),
+                            ("dual-screen", "|||normal|1.5")):
+            path = d / f"desktop-{name}.done"
+            path.write_bytes(f"v1|unknown|DSI-1|{value}\n".encode())
+            path.chmod(0o600)
+            if os.geteuid() == 0:
+                os.chown(path, 1000, 1000)
+        return d
+
+    def test_existing_desktop_keeps_layout_and_ownership(self):
+        d = self.marker_fixture()
+        layout = d.parent / "kwinoutputconfig.json"
+        layout.write_bytes(b"custom rotation and scale")
+        before = {p: (p.read_bytes(), p.stat()) for p in d.iterdir()}
+        stage.stage(self.root)
+        written = {p: p.stat().st_ino for p in d.iterdir()}
+        stage.stage(self.root)
+        self.assertEqual(layout.read_bytes(), b"custom rotation and scale")
+        for p, (data, old) in before.items():
+            self.assertEqual(p.read_bytes(), data.replace(b"|unknown|", b"|oppo-pad-mini|"))
+            now = p.stat()
+            self.assertEqual(now.st_ino, written[p])
+            self.assertEqual((now.st_uid, now.st_gid, now.st_mode),
+                             (old.st_uid, old.st_gid, old.st_mode))
+
+    def test_marker_conflicts_do_not_partially_upgrade(self):
+        d = self.marker_fixture()
+        last = d / "desktop-dual-screen.done"
+        original = last.read_bytes()
+        last.write_bytes(b"custom")
+        for case in ("custom", "link", "library"):
+            with self.subTest(case=case):
+                if case == "link":
+                    last.unlink()
+                    last.symlink_to(self.env)
+                if case == "library":
+                    last.unlink()
+                    last.write_bytes(original)
+                    (self.root / "usr/lib/armada/desktop-bootstrap-lib").write_bytes(b"drift")
+                with self.assertRaises(ValueError):
+                    stage.stage(self.root)
+                self.assertIn(b"|unknown|", (d / "desktop-scale.done").read_bytes())
+                self.assertEqual(self.env.read_bytes(), ENV)
+                self.assertFalse(self.target.exists())
+                self.assertFalse(self.override.exists())
+
     def test_reject_symlinks_and_live_root(self):
         with self.assertRaises(ValueError):
             stage.stage(Path("/"))

@@ -29,13 +29,54 @@ def checked_file(root: Path, relative: str, *, optional=False) -> Path:
     return path
 
 
-def install(path: Path, content: bytes, mode: int) -> None:
+# Signatures written by the pinned single-panel desktop-bootstrap-lib.
+# These record completed setup, not the user's current KScreen preferences.
+DESKTOP_MARKERS = {
+    "desktop-rotation.done": "normal",
+    "desktop-scale.done": "1.5",
+    "desktop-dual-screen.done": "|||normal|1.5",
+}
+BOOTSTRAP_SHA256 = "988e2d474ba892f9a897012dde97c6faf2ffa0956b48b3def61f129744f1e415"
+
+
+def desktop_changes(root):
+    directory = root / "var/home/armada/.config/armada"
+    if directory.resolve() != directory:
+        raise ValueError("unexpected desktop configuration path")
+    changes = []
+    for name, tail in DESKTOP_MARKERS.items():
+        path = directory / name
+        if path.is_symlink():
+            raise ValueError(f"unexpected desktop marker link: {name}")
+        if not path.exists():
+            continue
+        info = path.stat()
+        if not path.is_file() or info.st_nlink != 1 or info.st_size > 256:
+            raise ValueError(f"unexpected desktop marker: {name}")
+        old = f"v1|unknown|DSI-1|{tail}\n".encode()
+        new = old.replace(b"|unknown|", b"|oppo-pad-mini|")
+        content = path.read_bytes()
+        if content == new:
+            continue
+        if content != old:
+            raise ValueError(f"unrecognized desktop marker: {name}")
+        changes.append((path, new, info.st_mode & 0o777, (info.st_uid, info.st_gid)))
+    if changes:
+        lib = checked_file(root, "usr/lib/armada/desktop-bootstrap-lib")
+        if hashlib.sha256(lib.read_bytes()).hexdigest() != BOOTSTRAP_SHA256:
+            raise ValueError("desktop setup changed, review existing markers")
+    return changes
+
+
+def install(path: Path, content: bytes, mode: int, owner=None) -> None:
     if path.exists() and path.read_bytes() == content and path.stat().st_mode & 0o7777 == mode:
         return
     with NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
         try:
             tmp.write(content)
             tmp.flush()
+            if owner is not None:
+                os.fchown(tmp.fileno(), *owner)
             os.fchmod(tmp.fileno(), mode)
             os.replace(tmp.name, path)
         finally:
@@ -73,6 +114,9 @@ def stage(root: Path) -> None:
     if override.exists() and override.read_bytes() != content:
         raise ValueError("conflicting handheld module override in the offline rootfs")
 
+    # Validate all markers before writes. Fresh roots need no user files.
+    for change in desktop_changes(root):
+        install(*change)
     install(override, content, 0o644)
     # Publish the case entry last. Stock devices and their profiles stay intact.
     install(target, profile, 0o644)
