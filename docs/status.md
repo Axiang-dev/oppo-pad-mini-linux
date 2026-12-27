@@ -27,8 +27,11 @@ and excluded three built-in controller modules on #193. On #194 the two
 local controller services were removed. Armada's standard HID preloads and
 USB hotplug now handle controller driver loading. [One hub reconnect and
 three controller modes](experiments.md#native-test-194-usb-hotplug) worked.
-The controller port needed retries. Cold boot with the hub and resume
-on #194 remain unverified.
+The controller port needed retries. [One desktop s2idle cycle](experiments.md#native-test-194-suspend)
+restored the display, mouse, touch, audio, Wi-Fi and USB console.
+Cold boot and suspend with a hub remain unverified. The next ramdisk
+includes a [runtime directory fix](experiments.md#runtime-directory-handoff)
+tested offline.
 [Both kernel CI runs](experiments.md#github-build-results-for-192-and-193)
 passed. The [local #193 boot package](experiments.md#local-193-test-package)
 passed archive and dependency checks. The tablet reached KDE with zero failed
@@ -106,7 +109,9 @@ The first boot service grows a stock 32 GiB ext4 root within the existing
 armada-root partition. See [storage](storage.zh-CN.md). The Turnip service
 runs as armada at boot and on Steam library changes. It targets Proton 11.0
 (ARM64) in the default library and preserves custom user_settings.py files.
-Steam games using this Proton get the devel ICD. Only Alien Swarm (630) gets sysmem and 720p launch options.
+[Turnip selection](gpu.md#maintenance-branch-arm-proton-defaults) follows
+Armada's global and per-game settings, defaulting to Devel. Only Alien
+Swarm (630) gets sysmem and 720p launch options.
 For a late install, restart opd2515-turnip.service before relaunching the game.
 Neither service has been verified on a fresh tablet installation.
 

@@ -93,7 +93,7 @@ Remaining observations include a PMIC GLINK to ADC link warning, a later
 Type-C port link to that ADC, one Bluetooth reassembly error, QPC0 and
 QUP4 interconnect lookup messages, ADSP diagnostics and a KDE I2C access
 warning. Check hardware behavior separately before changing power policy.
-A full suspend cycle and a menu boot still need separate evidence.
+See the [later s2idle test](#native-test-194-suspend). Menu boot remains untested on #194.
 
 ## Native test 194 USB hotplug
 
@@ -121,7 +121,44 @@ remains open. Do not infer button mapping, rumble, gameplay or continuous
 operation from these input registrations. With the PC cable reattached,
 OTG output was off, the USB device state was configured and the console
 responded. Systemd was running without failed units. The temporary input
-event monitor was stopped. Cold boot with a hub and suspend remain to test.
+event monitor was stopped. Cold boot and suspend with a hub remain to test.
+
+## Native test 194 suspend
+
+One desktop sleep and wake completed on #194. The owner confirmed the
+display, Bluetooth mouse, touch and audio. The system used s2idle. The
+kernel success count increased from zero to one with zero failures.
+Wi-Fi shell access resumed, one Bluetooth device was connected, the
+speaker card was present and the diagnostic serial shell responded.
+The USB device state was configured before and after the cycle. The
+kernel logged a USB HS-PHY L2 warning during suspend and restored UCSI
+notifications on resume. An earlier Bluetooth reassembly error predates
+suspend. This check does not cover deep sleep, an unplugged cycle,
+overnight drain or a hub attached during suspend.
+
+## Runtime directory handoff
+
+On #194 the desktop inherited a root-owned tmpfs with mode 1777 at
+`/run`. OpenSSH rejected a diagnostic authorized keys path there because
+of the parent directory permissions. Commit 12d817a sets mode 0755,
+nosuid and nodev before staging. The init process checks mount success
+and the CI boot build checks the packaged script. No SSH service is
+added to the image.
+
+Rebuilt both ramdisks with the #194 modules, overrides and runtime using
+`build-initramfs.py --efi-root-config --external-firmware --external-speaker-calibration`
+with and without `--diagnostic-console`. The packaged AArch64 BusyBox
+passed shell syntax checks under QEMU. In a private WSL mount namespace,
+the same BusyBox mounted a temporary directory with those flags. After
+a mount move, the directory was root-owned, readable and traversable by
+an unprivileged account. Only root could create a file there. The
+diagnostic console fixture passed. This change awaits a future boot.
+The running #194 ramdisk is unchanged.
+
+| Offline ramdisk | SHA-256 |
+| --- | --- |
+| Console disabled | b8b8faeeac9ef2d2dce42e6af04f36246bcc14084b4828ea81f08801b9b328af |
+| Local diagnostic | 8f238f2892127fd1e5676df60a8ce727184e4d21a86a84117d5b926bb89a0333 |
 
 ## NativeTest193 installation
 
