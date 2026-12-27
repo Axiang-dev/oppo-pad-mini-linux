@@ -11,5 +11,4 @@ here=$(cd -- "$(dirname -- "$0")" && pwd)
 bash "$here/stage-opd2515-modules.sh" "$1" "$2/result"
 bash "$here/stage-opd2515-input.sh" "$1" "$5"
 bash "$here/stage-opd2515-device.sh" "$1" "$2" "$3" "$4" "$7"
-bash "$here/stage-opd2515-swap.sh" "$1"
 bash "$here/stage-opd2515-monitor.sh" "$1" "$6"

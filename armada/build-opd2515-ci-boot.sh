@@ -64,6 +64,7 @@ ln -s usr/lib "$addon/lib"
 (umask 022; depmod -b "$addon" "$release")
 bash "$here/check-opd2515-modules.sh" "$addon" "$release"
 bash "$here/stage-opd2515-services.sh" "$addon"
+bash "$here/stage-opd2515-swap.sh" "$addon" --addon
 for path in etc/opd2515/bluetooth-address var/lib/opd2515/early-firmware var/lib/opd2515/speaker-calibration; do
     [[ ! -e "$addon/$path" && ! -L "$addon/$path" ]]
 done

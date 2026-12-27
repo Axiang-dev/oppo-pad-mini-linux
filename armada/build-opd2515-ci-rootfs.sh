@@ -63,6 +63,10 @@ for path in \
     fi
 done
 
+for unit in opd2515-swapfile.service var-lib-opd2515-swap-swapfile.swap; do
+    cmp "$repo/armada/device-config/$unit" "$root/etc/systemd/system/$unit"
+done
+systemctl --root="$root" is-enabled --quiet var-lib-opd2515-swap-swapfile.swap
 bash "$repo/armada/check-opd2515-modules.sh" "$root" "$release"
 cmp "$repo/armada/device-config/opd2515-bluetooth-address.service" \
     "$root/etc/systemd/system/opd2515-bluetooth-address.service"

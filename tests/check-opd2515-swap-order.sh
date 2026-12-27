@@ -7,9 +7,32 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 swap=var-lib-opd2515-swap-swapfile.swap
 service=opd2515-swapfile.service
-cp "$repo/armada/device-config/$swap" "$work/"
+# Refresh a stale seed, then refresh the complete root independently.
+root="$work/root"
+units="$root/etc/systemd/system"
+stage="$repo/armada/stage-opd2515-swap.sh"
+mkdir -p "$units" "$root/usr/lib/systemd/system"
+printf '[Unit]\nDescription=Test swap target\n' >"$root/usr/lib/systemd/system/swap.target"
+touch "$units/opd2515-bluetooth-address.service"
+if bash "$stage" "$root" 2>/dev/null; then exit 1; fi
+for mode in addon rootfs; do
+    args=()
+    if [[ $mode == addon ]]; then
+        args+=(--addon)
+    else
+        echo 'ID=armada' >"$root/usr/lib/os-release"
+    fi
+    echo 'After=local-fs.target' >"$units/$service"
+    bash "$stage" "$root" "${args[@]}"
+    bash "$stage" "$root" "${args[@]}"
+    cmp "$repo/armada/device-config/$service" "$units/$service"
+    cmp "$repo/armada/device-config/$swap" "$units/$swap"
+    systemctl --root="$root" is-enabled --quiet "$swap"
+    test ! -e "$root/var/lib/opd2515/swap/swapfile"
+done
+cp "$units/$swap" "$work/"
 sed 's|^ExecStart=/etc/opd2515/create-swap$|ExecStart=/bin/true|' \
-    "$repo/armada/device-config/$service" >"$work/$service"
+    "$units/$service" >"$work/$service"
 grep -Fxq 'After=systemd-remount-fs.service' "$work/$service"
 grep -Fxq 'RequiresMountsFor=/var/lib/opd2515/swap' "$work/$service"
 grep -Fxq 'WantedBy=swap.target' "$work/$swap"
