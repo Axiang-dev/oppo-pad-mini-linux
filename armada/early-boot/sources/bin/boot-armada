@@ -262,16 +262,38 @@ Relogin=false
 SDDM
         [ $? -eq 0 ] && $bb mv "$desktop_conf.new" "$desktop_conf" || fail 'write Plasma selection'
     fi
+    # Keep the login manager independent of the touchscreen and compositor.
+    $bb ln -s /usr/lib/systemd/system/sddm.service "$units/opd2515-armada-probe.target.wants/sddm.service" ||
+        fail 'enable desktop login in RAM'
+    $bb cat >"$base/start-touch" <<'START_TOUCH'
+#!/bin/sh
+set -eu
+if ! test -c /dev/uinput; then
+    /usr/sbin/modprobe uinput || test -c /dev/uinput ||
+        /usr/sbin/insmod /run/opd2515-armada/uinput.ko || test -c /dev/uinput
+fi
+for n in $(seq 1 120); do
+    if test -c /dev/goodix-hbp && test -c /dev/uinput; then
+        for panel in /sys/class/drm/card*-DSI-1/enabled; do
+            if grep -qx enabled "$panel" 2>/dev/null; then
+                exec /run/opd2515-armada/hbp_input --swap-xy
+            fi
+        done
+    fi
+    sleep 1
+done
+echo "HBP, uinput or internal DSI panel did not become ready" >&2
+exit 1
+START_TOUCH
+    [ $? -eq 0 ] || fail 'write touch readiness check'
     $bb cat >"$units/opd2515-armada-touch.service" <<'TOUCH'
 [Unit]
-Description=OPD2515 calibrated touch after Plasma starts
-After=sddm.service
-Wants=sddm.service
+Description=OPD2515 calibrated touch on the internal display
+After=systemd-udev-trigger.service
 
 [Service]
 Type=exec
-ExecStartPre=/bin/sh -ec 'test -c /dev/uinput || /usr/sbin/insmod /run/opd2515-armada/uinput.ko'
-ExecStart=:/bin/sh -ec 'for n in $(seq 1 120); do if pgrep -x kwin_wayland >/dev/null && grep -qx enabled /sys/class/drm/card0-DSI-1/enabled; then exec /run/opd2515-armada/hbp_input --swap-xy; fi; sleep 1; done; echo "Plasma or DSI did not become ready" >&2; exit 1'
+ExecStart=/bin/sh /run/opd2515-armada/start-touch
 TOUCH
     [ $? -eq 0 ] || fail 'write delayed HBP service'
     $bb ln -s ../opd2515-armada-touch.service "$units/opd2515-armada-probe.target.wants/opd2515-armada-touch.service" ||
