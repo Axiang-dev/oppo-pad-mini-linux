@@ -6,6 +6,13 @@
 
 [第一批清理](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/999c9111568fe913c623651abf56181430ee34e2)恢复了下表中“仅空白差异”和“UFS 原有调用”共五个文件的高通原文，相比同一基线还剩 **111 个差异文件**。这 111 个文件包含必要的板级适配。下表固定为清理前的 #188，供后续比较。[编译证据](experiments.md#first-kernel-cleanup-on-the-alignment-branch)
 
+[第二批清理](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/2c2805a99389c169be776fc6200a1ce0e3fc7415)移除了 74 个早期屏幕日志调用，恢复了 `bcm-voter.c` 和 `rpmh-rsc.c` 的高通原文。保留本板启动时的互连处理、超时保护与固件 QoS 设置。当前相比基线还剩 **109 个差异文件**。[三种配置的编译记录](experiments.md#interconnect-trace-cleanup)
+
+### 两项暂时保留的改动
+
+- GPU 负载有明确调用方。[服务配置](../armada/device-config/90-opd2515-adreno.conf)检查 `/sys/class/devfreq/3d00000.gpu/load`，[监视器插件](../armada/system-monitor/AdrenoGpuPlugin.cpp)读取该值和频率。改为通用采样方案前，要同时验证空闲、负载和休眠后的显示，也要排除采样唤醒 GPU。
+- [显示组件匹配](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/blob/378ab7b763d177058c4a6f28c233898bbc04b40d/drivers/gpu/drm/msm/msm_drv.c#L992-L1036)会跳过未启用的接口。已核对 #188 启动包的 NativeRadio.dtb。DPU 含一条到已启用 DSI0 的链路，DSI1 关闭。本机正常显示路径预期能找到组件。仍未排除其他调用方或早期状态传入空匹配。核对实机绑定和日志前，保留通用框架里的兼容路径。
+
 ## 以哪个版本为准
 
 1. 从 Linux v7.4-rc1 到高通 for-next 基线 `6a876df4` 已有 317 个提交和 248 个差异文件，含面向后续版本的改动。

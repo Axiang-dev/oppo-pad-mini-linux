@@ -86,6 +86,46 @@ Checkpatch reported zero errors and warnings with `--no-tree --no-signoff`.
 A complete kernel build and boot are still outstanding. Revert the single
 cleanup commit to restore the parent sources.
 
+## Interconnect trace cleanup
+
+Source and object checks for [2c2805a99](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/2c2805a99389c169be776fc6200a1ce0e3fc7415)
+against 999c91115. Removing 74 screen logging sites returns bcm-voter.c and
+rpmh-rsc.c to the Qualcomm baseline. The initial interconnect task still
+identifies the pending RPMh request on timeout. Neither the device nor the
+system kernel pin was changed.
+
+Use the preceding object test procedure with these objects in order.
+
+```bash
+objects=(drivers/interconnect/qcom/bcm-voter.o drivers/soc/qcom/rpmh-rsc.o
+         drivers/soc/qcom/rpmh.o drivers/interconnect/qcom/icc-rpmh.o)
+```
+
+In separate output directories use `scripts/config --file "$out/.config"`
+with either `--disable OPD2515_ICC_BOOT_QUIRKS` or `--enable OPD2515_VISUAL_ENTRY`
+on the desktop configuration and run olddefconfig again. All four builds
+including the parent comparison produced no compiler messages.
+
+| Variant | .config SHA-256 | Ordered object manifest SHA-256 |
+| --- | --- | --- |
+| Parent desktop | `2fcb1712045e7f1061c7a0b80b02cfc56384f3260e45444ce3dadabf3c9df16c` | `b5582f4ef3f5ad117491875ab26d0aba4437ed69479d9d84ddcb8c8d334b06bb` |
+| Cleaned desktop | `2fcb1712045e7f1061c7a0b80b02cfc56384f3260e45444ce3dadabf3c9df16c` | `21189280420f82fce8609c23528de19d3fb70f511432182c673216acb6b3f9b8` |
+| ICC quirks off | `08203afd1be176189105dee2f3447504b98fa3d1b778d88905fafb8aeba5301b` | `c6af9716f76d2b99a81d3f149308ee4c1f969bd573a530c564b4488b546b20f5` |
+| Visual diagnostics on | `4417aaeb3039a14a0bcf62e3e0e85fbd55b652e985c0fbaeaa8d19a783a0b408` | `21189280420f82fce8609c23528de19d3fb70f511432182c673216acb6b3f9b8` |
+
+All desktop .text sections matched. The output of `aarch64-linux-gnu-objdump -dr`
+matched after removing the filename heading and normalizing the renamed task
+symbol. Checkpatch reported one file path advisory for the header replacement.
+MAINTAINERS had no entry for that header. The diagnostic build loses these
+specific messages. Revert this commit to restore them.
+
+Source analysis of NativeRadio.dtb (SHA-256
+`ff9bd9c76ed3e63fb4957e2641d4c5425027bc5da4113742f3c3e6bf3d61dc7f`)
+using `dtc -q -I dtb -O dts` showed DPU port 0 connected to the enabled
+DSI controller at 9ac0000. The second controller at 9ac3000 was disabled.
+A runtime component trace was unavailable after COM20 disconnected.
+The component fallback and the GPU load sensor remain in place.
+
 ## Evidence classes
 
 Every statement must identify one of these classes:

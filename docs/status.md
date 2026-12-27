@@ -9,7 +9,7 @@ copy on the tablet identified the device and SM8845. The installed system was
 unchanged. Full image boot, user setting migration and performance tuning
 remain unverified. [Isolated test](experiments.md#opd2515-profile-in-an-isolated-root)
 
-The [kernel inventory](opd2515-kernel-delta.zh-CN.md) covers all 116 paths between the Qualcomm base and #188. The [first five files](experiments.md#first-kernel-cleanup-on-the-alignment-branch) now match the Qualcomm baseline in the kernel work branch. Only affected objects were compiled. Cross-checking the other dependencies is still in progress.
+The [kernel inventory](opd2515-kernel-delta.zh-CN.md) covers all 116 paths between the Qualcomm base and #188. The [first five files](experiments.md#first-kernel-cleanup-on-the-alignment-branch) now match the Qualcomm baseline in the kernel work branch. Only affected objects were compiled. A [second cleanup](experiments.md#interconnect-trace-cleanup) removed the temporary ICC and RPMh screen messages. Seven paths in total now match the base. Cross-checking the other dependencies is still in progress.
 
 ## Preview 2 device results
 
