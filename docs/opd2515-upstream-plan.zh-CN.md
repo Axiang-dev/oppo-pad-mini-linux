@@ -51,7 +51,7 @@
 
 ## 下次接着做
 
-[配置对照和验收清单](opd2515-kernel-config.zh-CN.md)已覆盖 #188 实机与 #190、#191、#193 构建配置。#191 继承 #189 的无线修改和 #190 的 GuestOS 修正。[#191 实机记录](experiments.md#native-test-191)已确认从 BDS 直接启动成功，当时菜单指向 #188。按机主要求，[平板现仅保留 #193 和 macOS](experiments.md#nativetest193-installation)，官方菜单已指向 #193。后续按功能分别提交，先做各自的离线检查，再集中编译一个候选上机。遇到回归时单独撤回对应提交，缩小范围。跳过单独刷入 #192，直接用包含 RFCOMM 的 [#193](experiments.md#combined-desktop-candidate-193) 检查声音、输入、网络、存储，再回归集线器、睡眠和游戏。旧底包的交换服务和手柄配置已修正打包流程，两份文件已在平板上读回核对。不要把系统锁指到尚未验收的内核。
+[配置对照和验收清单](opd2515-kernel-config.zh-CN.md)已覆盖 #188 实机与 #190、#191、#193 构建配置。#191 继承 #189 的无线修改和 #190 的 GuestOS 修正。[#191 实机记录](experiments.md#native-test-191)已确认从 BDS 直接启动成功，当时菜单指向 #188。按机主要求，[平板现仅保留 #193 和 macOS](experiments.md#nativetest193-installation)，官方菜单已指向 #193。后续按功能分别提交，先做各自的离线检查，再集中编译一个候选上机。遇到回归时单独撤回对应提交，缩小范围。跳过单独刷入 #192，直接用包含 RFCOMM 的 [#193](experiments.md#combined-desktop-candidate-193) 检查声音、输入、网络、存储，再回归集线器、睡眠和游戏。[实测 #193](experiments.md#native-test-193) 已进入 KDE，触控、蓝牙鼠标、声音和 8 GiB 交换空间可用，启动循环未复现。下一批带上[调试串口退出修正](experiments.md#diagnostic-console-stop)，再核对睡眠、唤醒和重启耗时。不要把系统锁指到尚未验收的内核。
 
 第 04A 项已从 ColorOS 只读核对，最早使用的 #188 是唤醒修正版。保留现有默认入口和 UniXNU。已检查路径和更新服务，新增五个文件并在重新挂载后核对通过。已在 BDS 选 ArmadaLab.efi，用户看到官方菜单并按电源键确认，串口确认 #188 和 KDE 会话已启动。见[实机记录](experiments.md#first-armada-menu-boot)。下一步单独评估 EFI Stub 直接启动。#188 仅作历史基线，平板不再保留此入口。
 

@@ -37,6 +37,41 @@ default is 188. `python3 -B tests/check-armada-efi-lab.py` checks the new
 menu digest, wrong image refusal and staging without the older files.
 Installation and readback alone do not verify boot or the new service order.
 
+## Native test 193
+
+COM20 reported `#193` and `7.4.0-rc1-opd2515-maint9`. The tablet reached
+an active Wayland session with Plasma, WirePlumber and PipeWire. The
+owner confirmed touch, Bluetooth mouse operation and audible speaker
+playback. The mouse result is a user test. A separate sample showed zero
+connected Bluetooth devices, so continuous connectivity remains unverified.
+
+- The active boot target was opd2515-armada-probe.target. Systemd reported
+  running with zero failed units. Boot took 3.206 seconds in the kernel
+  and 9.954 seconds in userspace. This excludes BDS and menu time.
+- The 8 GiB disk swap file was active, /tmp was tmpfs and the journal
+  contained no ordering cycle or missing module reports. The two new
+  system files matched their staging hashes after reboot.
+- RFCOMM, snd_seq and iio_trig_hrtimer loaded. Bluetooth was powered and
+  Wi-Fi associated. GuestOS mounted both SquashFS images and the overlay.
+  SteamOS Manager and armada-powerd were active. /dev/ntsync was present.
+- Both #193 boot files, the single menu entry and the 16 macOS files
+  still matched after reboot. No macOS boot was tested. No independent
+  test of menu handoff, game performance, hub reconnection or suspend yet.
+  RNDIS host, EROFS and CIFS passed module dry runs only.
+
+### Diagnostic console stop
+
+During shutdown from #191 the only running stop job at one sample was
+opd2515-armada-console.service. Its interactive shell remained in the
+stop-sigterm state with a 45-second timeout. On Ubuntu and on the tablet
+running #193, isolated Bash pseudo-terminals invoked as interactive sh
+survived SIGTERM and exited on SIGHUP. The tablet check used separate
+child processes without stopping COM20. Commit 0c77c5d changes the
+diagnostic unit's stop signal for the next initramfs. The public path
+still masks the console. Run `bash tests/test-diagnostic-console.sh`.
+This change is absent from the installed #193 package. Verify a real
+shutdown and post-suspend console restart on the next build.
+
 ## WCN7750 driver candidate
 
 [Kernel #189 source](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/fe2945bfb7852435c71bcfe7ee9de3b93f9bbba5)

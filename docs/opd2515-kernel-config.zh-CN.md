@@ -1,6 +1,6 @@
 # OPD2515 内核配置对照
 
-这次从 Armada 桌面镜像自带的 Linux 7.2.6 提取完整配置，与 #188 实机、#190、#191 和 #193 构建配置比较。平板已从独立入口启动 #191，系统构建锁保留 #188。
+这次从 Armada 桌面镜像自带的 Linux 7.2.6 提取完整配置，与 #188 实机、#190、#191 和 #193 构建配置比较。平板已经启动 #193，系统构建锁保留 #188。
 
 ## 结论
 
@@ -31,7 +31,7 @@
 
 ## #193 合并测试
 
-[这批内核](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/422660ee351659db108a4a017fee48026c821a2e) 使用独立目录 `7.4.0-rc1-opd2515-maint9`，包含 #192 的蓝牙 RFCOMM。[本地启动包](experiments.md#local-193-test-package)已完成编译和离线检查。17 项模块请求共涉及 41 个文件，版本均匹配。[GitHub 编译](experiments.md#github-build-results-for-192-and-193)也已通过。两边的内核版本和 1772 个模块的数量一致。平板已[写入带早期启动环境的本地包](experiments.md#nativetest193-installation)，启动结果另记。
+[这批内核](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/422660ee351659db108a4a017fee48026c821a2e) 使用独立目录 `7.4.0-rc1-opd2515-maint9`，包含 #192 的蓝牙 RFCOMM。[本地启动包](experiments.md#local-193-test-package)已完成编译和离线检查。17 项模块请求共涉及 41 个文件，版本均匹配。[GitHub 编译](experiments.md#github-build-results-for-192-and-193)也已通过。两边的内核版本和 1772 个模块的数量一致。平板已[写入带早期启动环境的本地包](experiments.md#nativetest193-installation)。[本次实测](experiments.md#native-test-193) 进入 KDE，触控、蓝牙鼠标和扬声器可用，8 GiB 交换空间正常，未发现启动依赖循环或缺模块日志。
 
 | 项目 | 实机依据与验收 |
 | --- | --- |
