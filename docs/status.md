@@ -25,7 +25,10 @@ includes the #192 RFCOMM change, ALSA and IIO dependencies, RNDIS host,
 EROFS, Unicode and SMB support. The offline installer refreshes swap units
 and excluded three built-in controller modules on #193. On #194 the two
 local controller services were removed. Armada's standard HID preloads and
-USB hotplug now handle controller driver loading.
+USB hotplug now handle controller driver loading. [One hub reconnect and
+three controller modes](experiments.md#native-test-194-usb-hotplug) worked.
+The controller port needed retries. Cold boot with the hub and resume
+on #194 remain unverified.
 [Both kernel CI runs](experiments.md#github-build-results-for-192-and-193)
 passed. The [local #193 boot package](experiments.md#local-193-test-package)
 passed archive and dependency checks. The tablet reached KDE with zero failed

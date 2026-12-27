@@ -35,7 +35,7 @@ access. Keep it off public images. The published system lock remains at #188.
   rules matched dfed5d6. Retire the two redundant controller preload
   units. Keep generic USB HID, Armada's four HID preloads and kernel
   modalias loading for xpad. Five sample mappings resolved offline.
-  Confirm keyboard, mouse, controller hotplug and detach in hardware.
+  See the [hardware results](#native-test-194-usb-hotplug) below.
 - [Turnip](gpu.md) uses the upstream game settings resolver. The locked
   defaults on #193 contained no per-game entries. A manual winnative
   selection survived Steam pressure-vessel on #193 and vulkaninfo saw
@@ -94,6 +94,34 @@ Type-C port link to that ADC, one Bluetooth reassembly error, QPC0 and
 QUP4 interconnect lookup messages, ADSP diagnostics and a KDE I2C access
 warning. Check hardware behavior separately before changing power policy.
 A full suspend cycle and a menu boot still need separate evidence.
+
+## Native test 194 USB hotplug
+
+The owner reported recognition of one controller in Nintendo, Sony and
+Microsoft modes and that reconnecting the hub after a pause worked.
+The kernel recorded two hub connections (initial attachment and one
+reattachment). The host received firmware confirmation of OTG power on
+and off twice. On the second attachment the CID read returned 1, the
+driver requested redetection and the firmware acknowledged power on
+about 340 ms later. This interval starts at detection, not physical
+insertion. No manual power or driver commands were used.
+
+Keyboard and mouse input devices appeared on both attachments. Kernel
+and udev events showed the following on the controller port.
+
+| Controller mode | Driver | Evidence |
+| --- | --- | --- |
+| Nintendo | hid_nintendo | Pro Controller input and IMU, joystick event |
+| Sony | hid_playstation | DualShock 4 registration, touchpad, motion and joystick events |
+| Microsoft | xpad | Generic X-Box pad and joystick event, module registered on demand |
+
+Port 3 logged five failed USB configuration reads (error -32) and one
+port power cycle attempt. Subsequent enumeration succeeded. The cause
+remains open. Do not infer button mapping, rumble, gameplay or continuous
+operation from these input registrations. With the PC cable reattached,
+OTG output was off, the USB device state was configured and the console
+responded. Systemd was running without failed units. The temporary input
+event monitor was stopped. Cold boot with a hub and suspend remain to test.
 
 ## NativeTest193 installation
 
