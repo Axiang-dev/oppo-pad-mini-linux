@@ -65,6 +65,19 @@ The locked boot builder runs the source check when provided. The existing
 #188 lock remains unchanged. [Full compile job](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52057827329).
 The separate steamos-manager error was investigated below.
 
+## Versioned radio EFI entries
+
+The [packaging command](../armada/early-boot/README.md#versioned-lab-entries)
+now accepts numbered lab names without patching the builder locally.
+`python3 -B tests/check-native-test-entry.py` tests missing templates,
+malformed names and the existing boot modes. On the Linux build host, extract
+the kernel payload from the verified #188 image using the little-endian
+length at offset 8 and payload offset 4096. Packaging it as NativeTest188
+with the pinned EDK II headers and DTB reproduced the installed IMG and
+radio DTB byte for byte. The EFI matched after excluding the four-byte
+PE timestamp. The [lab script](../scripts/stage-armada-efi-lab.py) lists
+the live #188 hashes. The tablet still uses #188. No ESP writes in this test.
+
 ## Armada desktop kernel and swap order
 
 On the #188 KDE session, a short file syscall trace of steamos-manager

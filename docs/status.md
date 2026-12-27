@@ -13,6 +13,9 @@ game scheduling, policy routing and the system swap unit. Validation so
 far covers local object builds and offline tests. The tablet and system
 lock remain on #188. No #189–191 hardware results yet.
 
+[Versioned test entries](experiments.md#versioned-radio-efi-entries)
+now share the verified radio DTB format. The #188 packaging comparison passed.
+
 The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
 for the existing #188 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
 to the installer, default boot path or published image.

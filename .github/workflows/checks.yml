@@ -50,6 +50,11 @@ jobs:
           bash tests/check-opd2515-swap-order.sh
           python3 -B tests/check-armada-config-audit.py
 
+      - name: Test offline EFI entry checks
+        run: |
+          python3 -B tests/check-native-test-entry.py
+          python3 -B tests/check-armada-efi-lab.py
+
       - name: Check Markdown
         run: python3 tests/check-markdown.py
 

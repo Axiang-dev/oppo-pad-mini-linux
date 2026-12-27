@@ -59,7 +59,13 @@ def radio_dtb(template, temporary):
 def package(kernel, headers, output, entry=DEFAULT_ENTRY, radio_template=None):
     if not re.fullmatch(r"Native[A-Za-z0-9]{1,32}", entry):
         raise ValueError("Expected a Native EFI entry name")
-    if (entry in RADIO_ENTRIES) != (radio_template is not None):
+    # Lab kernels share the verified radio DTB and device-local firmware.
+    # A renamed loader would still contain the old payload path and CRC.
+    test_entry = re.fullmatch(r"NativeTest[1-9][0-9]{0,8}", entry)
+    if entry.startswith("NativeTest") and not test_entry:
+        raise ValueError("Expected NativeTest followed by a positive build number")
+    needs_radio = entry in RADIO_ENTRIES or bool(test_entry)
+    if needs_radio != (radio_template is not None):
         raise ValueError("The radio firmware variant requires --radio-dtb-template")
     payload_name = f"{entry}.img"
     loader_name = f"{entry}.efi"

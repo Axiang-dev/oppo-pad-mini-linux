@@ -4,6 +4,24 @@ This recipe builds a Linux newc initramfs on a Linux host. It does not read a
 previous initramfs. Run the assembler as root to create the three console nodes.
 It writes one archive and does not access disks on the tablet.
 
+## Versioned lab entries
+
+For an offline test alongside #188, package the **final** Image with its
+matching embedded initramfs and the separate module tree for that build.
+The kernel compile-check download omits the initramfs and module tree.
+
+```sh
+python3 armada/early-boot/efi/build-boot-pair.py Image EDK2_MDEPKG_INCLUDE NEW_TEST_DIRECTORY \
+  --entry-name NativeTest191 --radio-dtb-template NativeMulti.dtb
+```
+
+The name must include the positive build number. The loader embeds the
+matching image path and CRC. Never rename a different EFI binary to create
+an entry. Verify the resulting `NativeRadio.dtb` against the existing file
+before sharing it with #188. Keep `ArmadaRoot.cfg` and all five radio files.
+The command does not install modules, write the ESP or change menu defaults.
+Keep any diagnostic console build local.
+
 ## Inputs
 
 | Input | Source |
