@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Armada Performance
+Name[zh_CN]=Armada 性能管理
+Comment=Select an Armada CPU and GPU profile
+Comment[zh_CN]=选择 CPU 和 GPU 性能模式
+Exec=/usr/bin/python3 -IB /usr/libexec/armada/opd2515-power.py
+TryExec=/usr/bin/armada-power
+Icon=preferences-system-performance
+Categories=Settings;HardwareSettings;
+Keywords=CPU;GPU;Power;Gaming;Armada;
+Keywords[zh_CN]=性能;电源;游戏;省电;CPU;GPU;Armada;
+Terminal=false
+StartupNotify=false

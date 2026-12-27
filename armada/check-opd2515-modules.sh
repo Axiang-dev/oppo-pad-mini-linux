@@ -10,7 +10,7 @@ if [[ -n "$(find "$tree" \( -type f ! -perm -004 -o -type d ! -perm -005 \) -pri
     echo "Unreadable module or index in $release" >&2
     exit 1
 fi
-for module in hci_uart btqca btbcm ucsi_glink qcom-spmi-adc5-gen3 pmic_glink \
+for module in cpufreq_conservative hci_uart btqca btbcm ucsi_glink qcom-spmi-adc5-gen3 pmic_glink \
               qcom_battmgr xpad led-class-multicolor hid-playstation hid-nintendo hid-sony hid-steam; do
     abi=$(modinfo -b "$root" -k "$release" -F vermagic "$module")
     if [[ "$abi" != "$release "* ]]; then

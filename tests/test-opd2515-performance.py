@@ -22,7 +22,7 @@ class PerformanceImage(unittest.TestCase):
         self.devices = self.root / "usr/share/steamos-manager/devices"
         self.devices.mkdir(parents=True)
         self.target = self.devices / "sm8845.toml"
-        for name in ("usr/lib/os-release", *stage.__globals__["INPUTS"]):
+        for name in ("usr/lib/os-release", "usr/bin/kdialog", *stage.__globals__["INPUTS"]):
             path = self.root / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(b"ID=armada\n" if name.endswith("os-release") else b"fixture")
@@ -69,6 +69,64 @@ class PerformanceImage(unittest.TestCase):
         with self.assertRaises(ValueError):
             stage(self.root)
         self.assertFalse(self.target.exists())
+
+
+class DesktopPower(unittest.TestCase):
+    def setUp(self):
+        self.menu = runpy.run_path(str(assets / "opd2515-power.py"))["main"]
+        self.status = dict(profile="Balanced", gpu_level="auto", gpu_auto_min="195",
+                           gpu_auto_max="1225", cpu_caps="{'policy0': 3321600, 'policy6': 3436800}")
+        self.calls = []
+
+    def exercise(self, choice, cancel=False, decline=False):
+        def power(*args):
+            self.calls.append(args)
+            if args[0] == "profile":
+                self.status["profile"] = args[1]
+            if args[0] == "gpu-auto":
+                self.status["gpu_level"] = "auto"
+
+        def dialog(*args):
+            from types import SimpleNamespace
+            if "--menu" in args:
+                self.assertEqual("gpu-auto" in args, self.status["gpu_level"] == "manual")
+                return SimpleNamespace(returncode=int(cancel), stdout=choice)
+            return SimpleNamespace(returncode=int(decline))
+
+        def number(path):
+            if path.name == "min_freq":
+                return 195000000
+            return {"policy0": 3321600, "policy6": 3436800, "3d00000.gpu": 1225000000}[path.parent.name]
+
+        with patch.dict(self.menu.__globals__, power=power, read_status=lambda: self.status,
+                        dialog=dialog, number=number):
+            self.menu()
+
+    def test_keep_gpu_manual_until_explicit_auto(self):
+        self.status.update(gpu_level="manual", manual_gpu_clock="589")
+        self.exercise("Eco")
+        self.assertEqual(self.calls, [("profile", "Eco")])
+        self.exercise("gpu-auto")
+        self.assertEqual(self.calls[-1], ("gpu-auto",))
+
+    def test_cancel_decline_and_invalid_selection(self):
+        self.exercise("Balanced", cancel=True)
+        self.exercise("Performance", decline=True)
+        with self.assertRaises(ValueError):
+            self.exercise("gpu-auto")
+        self.assertEqual(self.calls, [])
+        self.exercise("Performance")
+        self.assertEqual(self.calls, [("profile", "Performance")])
+
+    def test_refuse_suspend_and_unconfirmed_change(self):
+        g = self.menu.__globals__
+        with patch.dict(g, power=lambda *_: "suspended=True"):
+            with self.assertRaises(ValueError):
+                g["read_status"]()
+        self.status["cpu_caps"] = "{}"
+        with self.assertRaises(ValueError):
+            self.exercise("Eco")
+        self.assertFalse(self.calls)
 
 
 if __name__ == "__main__":

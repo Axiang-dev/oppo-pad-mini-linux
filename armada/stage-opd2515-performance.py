@@ -18,6 +18,8 @@ INPUTS = {
 DEVICES = "usr/share/steamos-manager/devices"
 FILES = {
     f"{DEVICES}/sm8845.toml": "sm8845.toml",
+    "usr/libexec/armada/opd2515-power.py": "opd2515-power.py",
+    "usr/share/applications/opd2515-power.desktop": "opd2515-power.desktop",
 }
 
 
@@ -32,6 +34,7 @@ def stage(root):
     root = root.resolve(strict=True)
     if root.samefile("/") or "ID=armada" not in checked(root, "usr/lib/os-release").read_text().splitlines():
         raise ValueError("expected an offline Armada rootfs")
+    checked(root, "usr/bin/kdialog")
     for name, digest in INPUTS.items():
         if hashlib.sha256(checked(root, name).read_bytes()).hexdigest() != digest:
             raise ValueError(f"review changed upstream power input: {name}")
