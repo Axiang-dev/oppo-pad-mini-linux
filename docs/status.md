@@ -13,24 +13,31 @@ game scheduling, policy routing and the system swap unit. The
 [#191 hardware test](experiments.md#native-test-191) reached KDE with
 both GuestOS mounts and SteamOS Manager active. Touch, Bluetooth mouse,
 speakers and the Steam store and community passed the first check. The
-system build lock stays at #188. The [tablet installation](experiments.md#nativetest193-installation)
-now points the ArmadaLab menu at #193. No #188 or #191 entry remains.
+system build lock stays at #188. The [tablet installation](experiments.md#nativetest194-installation)
+now points the ArmadaLab menu at #194. It is the only Armada EFI pair.
+[Direct boot](experiments.md#native-test-194) showed BFQ on all six UFS
+logical disks. With simulated Proton settings in the ARM Steam runtime,
+Vulkan detected Adreno 829 with Devel and WinNative. The tested Stable
+library rejected this GPU. The helper now falls back to Devel for that
+specific Stable build. In-game rendering on #194 still needs testing.
 The [#193 boot](experiments.md#native-test-193) had active 8 GiB swap and no ordering cycle. [Candidate #193](experiments.md#combined-desktop-candidate-193)
 includes the #192 RFCOMM change, ALSA and IIO dependencies, RNDIS host,
 EROFS, Unicode and SMB support. The offline installer refreshes swap units
-and excludes three built-in controller modules from the tablet preload list.
+and excluded three built-in controller modules on #193. On #194 the two
+local controller services were removed. Armada's standard HID preloads and
+USB hotplug now handle controller driver loading.
 [Both kernel CI runs](experiments.md#github-build-results-for-192-and-193)
 passed. The [local #193 boot package](experiments.md#local-193-test-package)
 passed archive and dependency checks. The tablet reached KDE with zero failed
 services. The owner confirmed touch, Bluetooth mouse input and speaker
 playback. The [console shutdown change](experiments.md#diagnostic-console-stop)
-is queued for the next test build.
+is included in #194 and awaits a timed restart.
 
 [Versioned test entries](experiments.md#versioned-radio-efi-entries)
 now share the verified radio DTB format. The #188 packaging comparison passed.
 
 The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
-for a verified #188 or #193 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
+for a verified #188, #193 or #194 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
 to the installer, default boot path or published image.
 
 The offline rootfs builders now add an exact OPD2515 model entry. A temporary

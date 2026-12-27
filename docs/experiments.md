@@ -8,6 +8,93 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## NativeTest194 installation
+
+[Kernel 5ea4e6710](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/5ea4e671085ee4073ab5c55cc08cd35ed340b3fb)
+and system c0aa558, local Ubuntu x86_64 cross-build, ARM64 GCC 13.3.0.
+This is a private diagnostic build. Its USB console provides administrator
+access. Keep it off public images. The published system lock remains at #188.
+
+- The #193 log reported an 8 KiB overlap. The new built-in board DTB
+  gives the GPU the last 8 KiB of the same reserved range. No pages are
+  returned to Linux. Only one byte changed. The final Image contains the
+  new board blob once and no old blob. The EFI RAM handoff is unchanged.
+- The controller lacks a verified MCQ window. Set
+  `ufshcd_core.use_mcq_mode=0` to start with the working single-doorbell
+  path. This does not enable MCQ or change UFS gear. Five of six #193
+  scheduler writes returned busy. Serialize BFQ selection on this UFS
+  host, retaining the distribution rule for other disks. Six concurrent
+  fixture events passed. Fedora udevadm verified the generated rule.
+- OPPO's [charger header](https://github.com/oppo-source/android_kernel_modules_and_devicetree_oppo_sm8845/blob/oppo/sm8845_b_16.0_pad_mini/vendor/oplus/kernel/charger/v2/charger_ic/oplus_hal_adsp.h)
+  identifies 0x58 as BC_APSD_DONE. Refresh USB properties only. UCSI
+  still owns OTG. A new CID notification may shorten an existing delay
+  of up to 20 seconds. Host C checks covered deadline wrap, an earlier
+  pending deadline, the retry budget and blocked states. Temperature,
+  role, firmware acknowledgement and current requirements remain.
+- The three installed Armada USB autosuspend, InputPlumber and uinput
+  rules matched dfed5d6. Retire the two redundant controller preload
+  units. Keep generic USB HID, Armada's four HID preloads and kernel
+  modalias loading for xpad. Five sample mappings resolved offline.
+  Confirm keyboard, mouse, controller hotplug and detach in hardware.
+- [Turnip](gpu.md) uses the upstream game settings resolver. The locked
+  defaults on #193 contained no per-game entries. A manual winnative
+  selection survived Steam pressure-vessel on #193 and vulkaninfo saw
+  Adreno 829. Verify the new helper and game rendering separately.
+
+Build with the resolved opd2515_defconfig, external firmware and empty
+initramfs first, KBUILD_BUILD_VERSION=194, LOCALVERSION empty. Run
+`tools/opd2515/check-board.sh` on the compiled verified-board.dts,
+`tools/opd2515/check-armada-config.sh` on the resolved config, then
+`make -j8 -o arch/arm64/boot/dts/qcom/molokai-oppo-ivy.dtb Image modules`.
+Use the [#193 procedure](#local-193-test-package) with maint10, a rebuilt
+built-in FDT object, diagnostic initramfs and `--entry-name NativeTest194`.
+`tests/check-armada-desktop-modules.sh` resolved 17 modules and 41 objects.
+`armada/check-opd2515-modules.sh` passed on the unpacked archive.
+
+| Input or output | SHA-256 |
+| --- | --- |
+| Initial config | d2fe3ef5ba3d3710df4b86506c0c6fd36169ff6d947e598675ddba2c6c0a2aec |
+| Embedded config | 6203c7be9ff20296e269ca8f621464b0fdd47aee61a07e97b912edc75b4a2fba |
+| Board DTB | 17fedd934cb707455b10cde98d718e00f1e2baea5a9d6cc9903f58d93f3ccf6a |
+| Diagnostic initramfs | d49404238361637bf7bdf423cfea18802c31783b72f9737af4459cc6fb1f1cfd |
+| NativeTest194.efi | 2bf3d6a273e4dc2796b2db74aa5d512852aae140a23b67454e570fa2c3cfafec |
+| NativeTest194.img | 939254971be917793886922965b41c802eb3c515aa8e3541d4914c3dbfbf624b |
+| kernel-modules.tar.xz | caea8396524f02ba406b84133dda301085458c3017dc7cf0639717c37ea52a3a |
+| Menu entry | c7683e39a273510294f7fabb7ecbc1d0cb476707cf2daf5ba26bb8b28db7d89d |
+
+ColorOS installation targeted the existing sda16 and sda17. The owner
+requested a single Armada kernel on EFI. After verifying #194, we updated
+the menu entry, remounted and verified it before removing the #193 pair.
+Final readback passed for both boot files, 1,785 module/index files,
+five system files and the service links. All 28 other EFI files matched,
+including 16 UniXNU files. No macOS boot was attempted. Older rootfs
+module directories remain. Normal Boot in BDS is the recovery route.
+
+## Native test 194
+
+Direct BDS selection reached #194 maint10 over the diagnostic console.
+Systemd reported running. GuestOS, SteamOS Manager and InputPlumber
+were active. The 8 GiB swap file was active, the speaker card registered,
+Bluetooth was powered, Wi-Fi connected and USB configured. All six UFS
+logical disks selected BFQ. No overlap or failed MCQ transition appeared.
+The two old controller units were absent. The four upstream HID modules
+were present and a sample USB alias resolved to xpad without preloading.
+
+The installed helper generated the default Devel policy. In the real
+SteamLinuxRuntime_4-arm64, a synthetic Steam ID and simulated Proton
+environment reported Adreno 829 through vulkaninfo for Devel and WinNative.
+Unmodified discovery saw llvmpipe. Both system and packaged Stable 26.2.6
+rejected the chip. The follow-up helper e6bcfd1 limits fallback to the
+observed system library digest, preserves explicit Vulkan overrides and
+passed the installed Armada resolver with synthetic per-game preferences.
+The updated host service completed on #194. No game FPS test here.
+
+Remaining observations include a PMIC GLINK to ADC link warning, a later
+Type-C port link to that ADC, one Bluetooth reassembly error, QPC0 and
+QUP4 interconnect lookup messages, ADSP diagnostics and a KDE I2C access
+warning. Check hardware behavior separately before changing power policy.
+A full suspend cycle and a menu boot still need separate evidence.
+
 ## NativeTest193 installation
 
 The tablet owner requested one Armada version alongside macOS. This
