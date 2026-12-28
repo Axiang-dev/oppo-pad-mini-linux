@@ -286,6 +286,27 @@ SDDM
             fail 'seed desktop session'
         $bb mount --bind "$view" "$login_dir" || fail 'mount runtime login settings'
         sessions_mounted=1
+        # Armada resets zz-holo-autologin.conf *after* the initramfs runs.
+        # Use its desktop action for this boot only. Leave the manager's
+        # later session switches and any local replacement unit alone.
+        reset=armada-session-default.service
+        helper=/usr/libexec/armada/session-control
+        local_reset=$root/etc/systemd/system/$reset
+        if [ ! -e "$local_reset" ] && [ ! -L "$local_reset" ] &&
+           [ ! -d "$local_reset.d" ] && [ -x "$root$helper" ] &&
+           $bb grep -Fxq "ExecStart=$helper default-gamemode" "$root/usr/lib/systemd/system/$reset"; then
+            $bb mkdir -p "$units/$reset.d" || fail 'create session default override'
+            $bb cat >"$units/$reset.d/50-opd2515-desktop.conf" <<'DESKTOP_RESET'
+[Unit]
+Description=Start Armada Desktop on OPD2515
+Before=sddm.service
+
+[Service]
+ExecStart=
+ExecStart=/usr/libexec/armada/session-control default-desktop
+DESKTOP_RESET
+            [ $? -eq 0 ] || fail 'set Armada desktop boot default'
+        fi
     fi
     # Keep the login manager independent of the touchscreen and compositor.
     $bb ln -s /usr/lib/systemd/system/sddm.service "$units/opd2515-armada-probe.target.wants/sddm.service" ||
