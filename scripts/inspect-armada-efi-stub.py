@@ -39,6 +39,13 @@ def unwrap(image):
             len(image) != PAGE + size + (-size % PAGE) or any(image[PAGE + size:])):
         raise ValueError("unexpected wrapper layout")
     kernel = image[PAGE:PAGE + size]
+    return check_pe(kernel)
+
+
+def check_pe(kernel):
+    size = len(kernel)
+    if size < 256:
+        raise ValueError("short ARM64 Image")
     pe = struct.unpack_from("<I", kernel, 60)[0]
     if (kernel[:2] != b"MZ" or kernel[56:60] != b"ARMd" or pe < 64 or
             pe + 24 + 70 > size or kernel[pe:pe + 6] != b"PE\0\0\x64\xaa"):
@@ -51,13 +58,18 @@ def unwrap(image):
     return kernel
 
 
+def embedded_config(kernel):
+    start = kernel.index(b"IKCFG_ST") + 8
+    end = kernel.index(b"IKCFG_ED", start)
+    config = zlib.decompress(kernel[start:end], wbits=31).decode().splitlines()
+    return start, config
+
+
 def inspect_kernel(kernel, board):
     # Only called after checking the entire pinned #196 image.
     if kernel.count(board) != 1:
         raise ValueError("wrong built-in DTB")
-    start = kernel.index(b"IKCFG_ST") + 8
-    end = kernel.index(b"IKCFG_ED", start)
-    config = zlib.decompress(kernel[start:end], wbits=31).decode().splitlines()
+    start, config = embedded_config(kernel)
     for option in ("EFI_STUB", "ARM64_BUILTIN_FDT", "CMDLINE_FORCE", "BLK_DEV_INITRD"):
         if f"CONFIG_{option}=y" not in config:
             raise ValueError(f"unexpected {option} setting")

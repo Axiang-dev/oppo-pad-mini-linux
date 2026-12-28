@@ -11,20 +11,17 @@ fi
 kernel_source=$(realpath -e -- "$1")
 stock=$2
 runtime=$(realpath -e -- "$3")
-edk2=$(realpath -e -- "$4")
-template=$(realpath -e -- "$5")
 uuid=$6
 boot=$(realpath -m -- "$7")
 entry=${8:-NativeGh184Runtime}
 here=$(cd -- "$(dirname -- "$0")" && pwd)
 test "$(id -u)" -eq 0
 test ! -e "$boot"
-test -f "$edk2/Uefi.h"
 [[ "$entry" =~ ^Native[A-Za-z0-9]{1,32}$ && "$entry" != NativeGh184 ]]
 stock_args=()
 if [[ "$stock" == - ]]; then
     # Installation supplies the firmware and binds the public boot image to the root partition.
-    [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint ]]
+    [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint || "$entry" == NativeArmadaStub ]]
     [[ "$uuid" == - ]]
 else
     stock=$(realpath -e -- "$stock")
@@ -34,14 +31,26 @@ else
 fi
 external_radio=0
 case "$entry" in
-    NativeArmadaRadio|NativeArmadaLocal|NativeArmadaMaint) external_radio=1 ;;
+    NativeArmadaRadio|NativeArmadaLocal|NativeArmadaMaint|NativeArmadaStub) external_radio=1 ;;
 esac
-template_hash=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["boot"]["native_multi_dtb_sha256"])' "$here/../opd2515-build.lock.json")
-printf '%s  %s\n' "$template_hash" "$template" | sha256sum -c -
-mapfile -t pin < <(python3 -c 'import json,sys; k=json.load(open(sys.argv[1]))["kernel"]; print(k["tree"], k["release"], k["build"], k["commit"], sep="\n")' "$here/../opd2515-build.lock.json")
+lock="$here/../opd2515-build.lock.json"
+if [[ "$entry" == NativeArmadaStub ]]; then
+    # Local lab only. No native loader, previous boot template or embedded
+    # per-device firmware. This must use the isolated development kernel.
+    [[ "$stock" == - && "$4" == - && "$5" == - && "$uuid" == - ]]
+    lock="$here/../opd2515-candidate-kernel.json"
+else
+    edk2=$(realpath -e -- "$4")
+    template=$(realpath -e -- "$5")
+    test -f "$edk2/Uefi.h"
+    template_hash=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["boot"]["native_multi_dtb_sha256"])' "$lock")
+    printf '%s  %s\n' "$template_hash" "$template" | sha256sum -c -
+fi
+mapfile -t pin < <(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); k=d.get("kernel",d); print(k["tree"], k["release"], k["build"], k["commit"], sep="\n")' "$lock")
+[[ ${#pin[@]} == 4 ]]
 jobs=${JOBS:-$(nproc)}
 export ARCH=arm64 CROSS_COMPILE=${CROSS_COMPILE:-aarch64-linux-gnu-} KBUILD_BUILD_VERSION=${pin[2]}
-export KCONFIG_NOTIMESTAMP=1
+export KCONFIG_NOTIMESTAMP=1 LOCALVERSION=
 
 mkdir -- "$boot"
 src="$boot/linux"
@@ -93,21 +102,31 @@ if [[ "$external_radio" == 1 ]]; then
     command -v fdtput >/dev/null
     "${config[@]}" --set-str EXTRA_FIRMWARE "" --set-str EXTRA_FIRMWARE_DIR ""
 fi
+if [[ "$entry" == NativeArmadaStub ]]; then
+    bash "$src/tools/opd2515/efi-stub-lab.sh" prepare "$out/.config"
+    pin[1]+=-efilab
+fi
 "${make_out[@]}" olddefconfig
+if [[ "$entry" == NativeArmadaStub ]]; then
+    bash "$src/tools/opd2515/efi-stub-lab.sh" check "$out/.config"
+fi
 # Kernels starting with the #190 candidate carry a resolved-config check.
 # Older pinned sources retain their original build requirements.
 if [[ -f "$src/tools/opd2515/check-armada-config.sh" ]]; then
     bash "$src/tools/opd2515/check-armada-config.sh" "$out/.config"
 fi
 grep -Fxq 'CONFIG_OPD2515_ICC_BOOT_QUIRKS=y' "$out/.config"
-grep -Fxq '# CONFIG_OPD2515_VISUAL_ENTRY is not set' "$out/.config"
+# The lab disables the parent BUILTIN_FDT, so Kconfig omits the probe.
+if [[ "$entry" != NativeArmadaStub ]]; then
+    grep -Fxq '# CONFIG_OPD2515_VISUAL_ENTRY is not set' "$out/.config"
+fi
 "${make_out[@]}" -o "$dtb" -j"$jobs" Image modules
 test "$(cat "$out/include/config/kernel.release")" = "${pin[1]}"
 # Restrict private inputs separately from the public kernel module tree.
 (umask 022; "${make_out[@]}" INSTALL_MOD_PATH="$modules" INSTALL_MOD_STRIP=1 modules_install)
 
 bash "$src/tools/opd2515/stage-external.sh" "$ext"
-if [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint ]]; then
+if [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint || "$entry" == NativeArmadaStub ]]; then
     patch --batch --forward --fuzz=0 -d "$ext" -p1 < "$here/../../kernel/patches/opd2515-runtime-speaker-calibration.patch"
 else
     python3 "$here/build-speaker-headers.py" "$stock/speaker/acdb_cal.acdb" "$local_inputs/speaker"
@@ -133,27 +152,40 @@ binding=(--root-uuid "$uuid")
 case "$entry" in
     NativeArmadaCfg) binding=(--efi-root-config) ;;
     NativeArmadaFw|NativeArmadaRadio) binding=(--efi-root-config --external-firmware) ;;
-    NativeArmadaLocal|NativeArmadaMaint) binding=(--efi-root-config --external-firmware --external-speaker-calibration) ;;
+    NativeArmadaLocal|NativeArmadaMaint|NativeArmadaStub) binding=(--efi-root-config --external-firmware --external-speaker-calibration) ;;
 esac
 python3 "$here/build-initramfs.py" --modules "$modules/lib/modules/${pin[1]}/kernel" \
     --overrides "$overrides" --runtime "$runtime" "${stock_args[@]}" "${binding[@]}" --output "$ramdisk"
-"${config[@]}" --set-str INITRAMFS_SOURCE "$ramdisk"
-"${make_out[@]}" olddefconfig
-if [[ -f "$src/tools/opd2515/check-armada-config.sh" ]]; then
-    bash "$src/tools/opd2515/check-armada-config.sh" "$out/.config"
-fi
-"${make_out[@]}" -o "$dtb" -j"$jobs" Image
-gzip -dc "$out/usr/initramfs_inc_data" | cmp - "$ramdisk"
 package="$boot/package"
-efi_options=(--entry-name "$entry")
-if [[ "$external_radio" == 1 ]]; then
-    efi_options+=(--radio-dtb-template "$template")
-fi
-python3 "$here/efi/build-boot-pair.py" "$out/arch/arm64/boot/Image" "$edk2" "$package" "${efi_options[@]}"
-install -m 0600 "$template" "$package/NativeMulti.dtb"
-files=("$entry.efi" "$entry.img" NativeMulti.dtb kernel-modules.tar.xz)
-if [[ "$external_radio" == 1 ]]; then
-    files+=(NativeRadio.dtb)
+if [[ "$entry" == NativeArmadaStub ]]; then
+    # The lab uses one external initrd (base + private radio archive).
+    # Leave the kernel's INITRAMFS_SOURCE empty and retain the raw PE.
+    grep -Fxq 'CONFIG_INITRAMFS_SOURCE=""' "$out/.config"
+    mkdir "$package"
+    install -m 0600 "$out/arch/arm64/boot/Image" "$package/linux.efi"
+    install -m 0600 "$out/$dtb" "$package/board.dtb"
+    install -m 0600 "$ramdisk" "$package/base.cpio"
+    install -m 0600 "$lock" "$package/kernel.json"
+    (umask 022; depmod -b "$modules" "${pin[1]}")
+    files=(linux.efi board.dtb base.cpio kernel.json kernel-modules.tar.xz)
+else
+    "${config[@]}" --set-str INITRAMFS_SOURCE "$ramdisk"
+    "${make_out[@]}" olddefconfig
+    if [[ -f "$src/tools/opd2515/check-armada-config.sh" ]]; then
+        bash "$src/tools/opd2515/check-armada-config.sh" "$out/.config"
+    fi
+    "${make_out[@]}" -o "$dtb" -j"$jobs" Image
+    gzip -dc "$out/usr/initramfs_inc_data" | cmp - "$ramdisk"
+    efi_options=(--entry-name "$entry")
+    if [[ "$external_radio" == 1 ]]; then
+        efi_options+=(--radio-dtb-template "$template")
+    fi
+    python3 "$here/efi/build-boot-pair.py" "$out/arch/arm64/boot/Image" "$edk2" "$package" "${efi_options[@]}"
+    install -m 0600 "$template" "$package/NativeMulti.dtb"
+    files=("$entry.efi" "$entry.img" NativeMulti.dtb kernel-modules.tar.xz)
+    if [[ "$external_radio" == 1 ]]; then
+        files+=(NativeRadio.dtb)
+    fi
 fi
 if [[ "$external_radio" == 1 && "$stock" != - ]]; then
     for src_file in "$firmware/qcom/opd2515/qupv3fw.elf" "$firmware/qca/"*; do
@@ -162,7 +194,7 @@ if [[ "$external_radio" == 1 && "$stock" != - ]]; then
         files+=("$name")
     done
 fi
-if [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint ]]; then
+if [[ "$entry" == NativeArmadaLocal || "$entry" == NativeArmadaMaint || "$entry" == NativeArmadaStub ]]; then
     printf '%s\n' 1 > "$package/speaker-calibration-runtime"
     files+=(speaker-calibration-runtime)
 fi

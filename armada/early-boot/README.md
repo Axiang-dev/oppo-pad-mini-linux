@@ -134,3 +134,44 @@ reproduced the installed image byte-for-byte. The EFI matched after normalizing
 its PE build timestamp. One device booted the equivalent pair after a cold boot
 and after switching back from ColorOS. The package command does not write the
 device.
+
+## Offline EFI Stub experiment
+
+The normal menu still hands off to a native loader. The optional
+`NativeArmadaStub` target uses the [development kernel pin](../opd2515-candidate-kernel.json),
+a separate `-efilab` module release, and the EFI memory map from an external
+board tree. It skips EDK II, the native image wrapper and the second kernel
+link. This is a separate experiment outside the paired Actions workflow.
+
+On a Linux build host, use the pinned kernel checkout and the runtime from
+this guide. Use new private output directories outside the repository.
+The following commands describe a future lab build. They do not install it.
+
+```sh
+sudo bash armada/early-boot/build-locked-kernel.sh "$kernel" - "$runtime" - - - "$boot" NativeArmadaStub
+sudo sha256sum "$boot/result/SHA256SUMS"
+```
+
+Keep the printed index digest with the build. The optional staging step
+requires the matching result, the verified split-tree menu directory and
+the owner's local device package containing ArmadaRoot.cfg, the partition
+reference, five Radio files and the local device addon. Never publish the
+combined initrd or put it in the public image.
+
+```sh
+sudo python3 -B scripts/stage-armada-efi-stub.py --result "$boot/result" \
+    --index "$index_digest" --menu "$menu" --package "$package" --output "$private_output"
+```
+
+The staging script writes a pending entry outside the loader tree. It
+emits the modules separately from the EFI inputs. The private initrd
+joins the two newc archives, with radio firmware first and the matching
+early userspace second. The boot manager must provide the device tree via
+the EFI configuration table and the initrd via LoadFile2. Kernel options
+are fixed. The existing root identity checks still apply. An Android img
+or a native kernel with a built-in tree cannot replace this lab Image.
+
+Before considering a hardware trial, inspect the actual firmware memory
+map, the low DMA range and the fixed ramoops region. The lab disables
+ramoops writes and EFI runtime services. Verify space and the actual
+filesystem identity separately. Never install the pending entry on its own.

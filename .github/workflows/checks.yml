@@ -67,6 +67,7 @@ jobs:
           python3 -B tests/check-native-test-entry.py
           python3 -B tests/check-armada-efi-lab.py
           python3 -B tests/check-armada-efi-stub.py
+          python3 -B tests/test-efi-stub-stage.py
 
       - name: Check Markdown
         run: python3 tests/check-markdown.py
