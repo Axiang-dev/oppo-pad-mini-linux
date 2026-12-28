@@ -7,8 +7,13 @@
 The development branch can pair its own kernel, boot files, Windows
 Agent and rootfs in [one manual Actions run](experiments.md#development-build-pairing).
 This path has only been exercised with local fixtures. The latest
-Bluetooth registration, desktop reset and touch recovery changes are in
+Bluetooth registration, desktop reset, touch recovery and
+[Mesa session changes](experiments.md#mesa-and-the-desktop-session) are in
 source. The local #196 boot image predates them.
+
+The [separate EFI Stub target](experiments.md#isolated-efi-stub-build)
+has configuration and packaging tests only. Standard EFI handoff and
+the firmware memory map remain unverified.
 
 The [updated desktop menu](experiments.md#development-after-the-local-196-build)
 shows kernel CPU policies and the applied GPU range. This was checked

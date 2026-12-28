@@ -40,6 +40,41 @@ three readiness and recovery cases passed with simulated devices.
 These startup changes require a new initramfs. The old #196 pair is
 retained as build evidence only. No new tablet test was performed.
 
+### Mesa and the desktop session
+
+The old compatibility mount made the exact libgallium RPM file a mount
+point. An update replacing that file could fail. The [session helper](../armada/early-boot/sources/bin/armada-mesa)
+now checks both library digests and provides the one matching SONAME to
+Wayland and systemd user services under /run. Changes to the installed
+library cause the next boot to skip this workaround. A custom SessionCommand
+is preserved. A new Mesa build still needs a separate GPU check.
+
+The pinned ARM64 BusyBox staged the corrected library under QEMU. The
+pinned ARM64 loader resolved libEGL_mesa's libgallium dependency there.
+Fixtures exercised a replaced RPM file, a mismatched patch, custom paths
+and fresh sessions. Actual DNF upgrade, reboot and gameplay remain open.
+The host console test also now waits for the next prompt after echo before
+sending SIGHUP. Ten consecutive idle-console fixtures passed. This check
+does not cover active commands or actual USB suspend.
+
+### Isolated EFI Stub build
+
+The [lab target](../armada/early-boot/README.md#offline-efi-stub-experiment)
+uses [kernel 38f898f5b](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/38f898f5bab4117c7dee112d795f2aa0b26b21ec).
+Both the native and separate lab Kconfig profiles resolved and passed the
+Armada checks. Only the lab uses the external tree, a separate module
+suffix, an external non-diagnostic initramfs and disabled ramoops writes.
+It retains OPD2515 interconnect handling. The normal paired build still
+uses the native loader and embedded early userspace.
+
+Three staging fixtures passed. A synthetic PE carrying the resolved lab
+config passed validation. The existing #196 native Image, early archive
+and module tree were each rejected by the lab validator as intended. The
+real split-tree menu inputs matched. No lab kernel or tablet boot was
+produced. Before a trial, check the EFI allocator against the fixed
+ramoops range [0xaffdbf000, 0xafffff000), low DMA, CMA and ADSP memory.
+The experiment does not reproduce the native loader's RAM reclamation.
+
 ### Development build pairing
 
 A manual run of [the rootfs workflow](../.github/workflows/armada-rootfs.yml)
