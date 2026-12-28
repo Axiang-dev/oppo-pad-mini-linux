@@ -19,9 +19,19 @@ echo '[Service]' >"$out/view.conf"
 for profile in balanced powersave throughput-performance; do
     path=/usr/lib/tuned/profiles/$profile/tuned.conf
     input=$root$path
-    test -f "$input" || exit 0
+    test -f "$input" && test ! -L "$input" && test ! -L "${input%/*}" || continue
     # A local TuneD override has priority over the packaged profile.
-    test ! -e "$root/etc/tuned/profiles/$profile/tuned.conf" || continue
+    custom=$root/etc/tuned/profiles/$profile/tuned.conf
+    test ! -e "$custom" && test ! -L "$custom" || continue
+    # Only strip the exact factory profiles in Armada 20261109.dfed5d6.
+    # Keep edits and package updates visible to TuneD until reviewed.
+    case "$profile" in
+        balanced) digest=c33ee5fa8c17cf8ac2222f309d3d697dc94e0737ceca36d66c564e2017d6bf8c ;;
+        powersave) digest=3a3e8834f2e3c7d0ae1308270b31f39e417bbf44d667c3ab1471756480cde35f ;;
+        throughput-performance) digest=fa23c1dc86260e5effa4aa816c598c022ecf04e8a15f7176a7945cf14642ae9b ;;
+    esac
+    printf '%s  %s\n' "$digest" "$input" |
+        "$bb" sha256sum -c - >/dev/null 2>&1 || continue
     dest=$out/$profile.conf
     "$bb" sed '/^\[cpu\]/,/^\[/ { /^governor=/d; }' "$input" >"$dest"
     "$bb" cmp -s "$input" "$dest" && continue
