@@ -145,7 +145,7 @@ link. This is a separate experiment outside the paired Actions workflow.
 
 On a Linux build host, use the pinned kernel checkout and the runtime from
 this guide. Use new private output directories outside the repository.
-The following commands describe a future lab build. They do not install it.
+These commands build local inputs only. See [the #197 lab results](../../docs/experiments.md#native-test-197) before considering any further tests.
 
 ```sh
 sudo bash armada/early-boot/build-locked-kernel.sh "$kernel" - "$runtime" - - - "$boot" NativeArmadaStub

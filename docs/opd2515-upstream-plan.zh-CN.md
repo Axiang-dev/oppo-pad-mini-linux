@@ -4,18 +4,18 @@
 
 ## 还没完成的工作
 
-实机基线是 **#195**。本地 #196 已做过一次构建，早于后续的蓝牙、桌面、触控、Mesa 和 EFI 修改。不要把它当作包含全部改动的合并测试版。
+实机基线是 **#195**。[#197 两套构建](experiments.md#native-test-197)和增量回退演练已在电脑完成。下一轮只测原生入口，跳过 #196。独立 EFI 直启版先核对固件内存布局，不能直接装到平板。
 
 | 范围 | 已有证据 | 还缺什么 |
 | --- | --- | --- |
-| 直接引导 | 官方菜单曾转交本地加载器启动。独立的 [EFI Stub 实验配置和离线打包](experiments.md#isolated-efi-stub-build)已写好 | 构建独立内核，确认固件实际内存表、保留区、无线固件传递及进入桌面。日用入口仍使用原加载器 |
-| 电源和显示 | #195 手动切省电和均衡有效。已写开机策略协调与性能菜单读回 | 验证开机后 TuneD 不再改掉 CPU 策略，游戏负载和唤醒后 GPU 档位正确。唤醒花屏、亮一下又熄灭、桌面选框残留仍未确认根治 |
+| 直接引导 | 官方菜单曾转交本地加载器启动。独立的 [EFI Stub 版](experiments.md#native-test-197)已编译和离线组装 | 确认固件实际内存表、保留区、无线固件传递及进入桌面。日用入口仍使用原加载器 |
+| 电源和显示 | #195 手动切省电和均衡有效。新版只调整已识别的出厂 TuneD 配置，切换前复核菜单状态 | 验证开机后 TuneD 不再改掉 CPU 策略，游戏负载和唤醒后 GPU 档位正确。唤醒花屏、亮一下又熄灭、桌面选框残留仍未确认根治 |
 | 游戏、触控和驱动 | #194 的 Devel 驱动已实测《Alien Swarm》。WinNative 能枚举 GPU。代码已有按游戏选择、触控恢复和桌面默认值修正 | 镜像里的 Stable 26.2.6 不识别 Adreno 829，现有逻辑跳过它。需实测跨游戏切换和桌面与 Gamescope 往返，确认触摸和手柄都能操作 |
-| 应用与声音 | 已取消覆盖整个 /usr。新版也不再占用 RPM 管理的 Mesa 库文件，另有延迟声卡注册等待 | 新版安装软件、更新 Mesa、重启后启动应用，再确认开机和唤醒都有声音。录音、外接音频切换尚未验收 |
+| 应用与声音 | 已取消覆盖整个 /usr。新版也不再占用 RPM 管理的 Mesa 库文件，另有延迟声卡注册等待和上游 AudioReach 休眠处理 | 新版安装软件、更新 Mesa、重启后启动应用，再确认开机和唤醒都有声音。录音、外接音频切换尚未验收 |
 | 无线与 USB | 历史版本已连接 Wi-Fi、蓝牙鼠标和三种手柄模式。蓝牙初始化增加控制器变化检查 | 新版分开开关两种无线、反复睡眠、带集线器冷启及多次热插拔。手柄端口读取重试按要求暂缓 |
-| 安装和更新 | 开发分支可在一次工作流内配套生成启动文件、分段镜像和 Agent，已做本地模拟 | 整条云构建、全新安装首启扩容、保留应用和游戏的升级回退还要验证。未切换公开版本 |
+| 安装和更新 | 开发分支可在一次工作流内配套生成启动文件、分段镜像和 Agent，已做本地模拟及 [#195 到 #197 的离线回退演练](opd2515-offline-update.zh-CN.md) | 整条云构建、全新安装首启扩容、保留应用和游戏的升级回退还要验证。未切换公开版本 |
 
-仍有长期工作，包括对照正式 Linux 7.4 的高通依赖、长待机耗电和快充。目前没有把单系统安装、自动改分区表或 NPU 加速列为这次合并测试的通过条件。
+仍有长期工作，包括核对[正式 Linux 7.4 静态对照](opd2515-kernel-delta.zh-CN.md)后剩下的高通依赖、长待机耗电和快充。目前没有把单系统安装、自动改分区表或 NPU 加速列为这次合并测试的通过条件。
 
 ## 后续任务 · 一键安装技能
 
@@ -48,24 +48,24 @@
 | 序号和进度 | 对照与动作 | 通过条件和失败处理 |
 | --- | --- | --- |
 | 01 [实机识别通过，整镜像待验](experiments.md#native-test-194-installed-profile) | 在上游的设备表和配置目录加入 OPD2515。覆盖云端镜像、本地全新构建和缓存复用。 | 核对实机的型号、ID、SoC，其他设备和未知机型输出不变，重复组装一致。脚本漂移时停止构建，回退到原始识别脚本。 |
-| 02 [已分类，原清单中 12 个文件已无差异](opd2515-kernel-delta.zh-CN.md) | 对 #188 的 116 个文件、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
-| 03 [省电和均衡已实测，#196 协调开机策略待上机](experiments.md#native-test-195-desktop) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
+| 02 [已核对正式 7.4 和 317 个补丁，四个重叠文件需人工处理](opd2515-kernel-delta.zh-CN.md) | 对 #188 的 116 个文件、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
+| 03 [省电和均衡已实测，#197 协调开机策略待上机](experiments.md#native-test-195-desktop) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
 | 04 [继承 #189 的 #191 已连上 Wi-Fi 和蓝牙鼠标](experiments.md#wcn7750-driver-candidate) | 比较上游 WCN7750 蓝牙和 ath12k 支持与本机 UART、电源、固件和唤醒路径。 | 断线冷启、Wi-Fi 重连、蓝牙鼠标和手柄、反复睡眠唤醒。地址匹配只记录通过与否。失败退回 #188 的板级实现。 |
 | 04A [官方菜单手动启动 #188 已通过](experiments.md#armada-efi-lab) | 保留 GBL、BDS 和 ColorOS，先用官方菜单转交 #188，单独验证成功后再试标准 EFI Stub。 | 冷启、双系统往返、固件、内存和回退全部通过后才考虑移除本地加载器。 |
 | 05 [上游选项已接入，《Alien Swarm》默认 Devel 实测通过](experiments.md#native-test-194-alien-swarm) | 对照 [armada-game-launch](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/armada-game-launch) 与 Proton 容器的实际 ICD。核查 GPU、Mesa Turnip、DXVK 和 Steam。 | 《Alien Swarm》关卡能移动和开火，DXVK 选中 Adreno 829，游戏期间 GPU 时间增加。仅 630 使用其专用参数。没有等效证据就保留现有修复。 |
 | 06 [#195 两项服务已启动，Manager 已识别 OPD2515](experiments.md#native-test-195-desktop) | 查 `armada-guestos` 和 `steamos-manager` 失败日志，分开复核 Steam 初次设置、商店及社区灰色菜单、Xwayland 与桌面会话。 | 从任务栏正常启动，首次和再次启动均能打开菜单，已有用户偏好得到保留。单独撤回有问题的服务改动，不清游戏库。 |
 | 07 [三种手柄模式和一次集线器重接通过，手柄端口仍有重试](experiments.md#native-test-194-usb-hotplug) | 对照通用 UCSI 和本机 PMIC GLINK 的 USB 角色与供电事件。保留 CID 复查、超时和保护。 | 接集线器冷启、电脑直连、至少三次直接拔插及睡眠恢复。保留日志辨别自动恢复与手动干预。异常回退驱动，不强制供电。 |
-| 08 [#196 增加声卡注册等待，回放待测](experiments.md#native-test-196) | 逐项核对高通音频驱动、ADSP、本机校准和开机服务。保持 /usr 持久化。 | 启动和睡醒有声、音量键正常、已安装 RPM 重启仍在。录音和外设路由单测。失败还原对应驱动或服务，禁止恢复整棵 /usr 的临时覆盖。 |
+| 08 [#197 已接入音频挂起恢复，回放待测](experiments.md#native-test-197) | 逐项核对高通音频驱动、ADSP、本机校准和开机服务。保持 /usr 持久化。 | 启动和睡醒有声、音量键正常、已安装 RPM 重启仍在。录音和外设路由单测。失败还原对应驱动或服务，禁止恢复整棵 /usr 的临时覆盖。 |
 | 09 [#195 桌面触控实测通过，游戏模式待测](experiments.md#native-test-195-desktop) | 解开触控与 KDE 启动顺序的依赖。复核屏幕唤醒、选框残留和 Game Mode 返回桌面。 | 拔线触控冷启，120/144 Hz 唤醒，锁屏、触摸与鼠标松手正常，游戏模式可进可退。有黑屏或无法操作时继续默认 KDE，偶发问题不能以单次成功关闭。 |
-| 10 [#195 到 #196 可离线准备增量，公开附件未变](experiments.md#native-test-196) | 核对 Actions、分段镜像、Agent、首启扩容和后续保留数据更新。合并重复的构建步骤，保留可复查的输入和摘要。 | 通用包不含个人数据和默认调试 Shell。对照可回退的安装、首次启动、重启、软件持久性和外设结果。只扩大现有文件系统，不更改 GPT。异常停止发版，继续使用原公开版。 |
+| 10 [#195 到 #197 的目录副本更新和回退通过](opd2515-offline-update.zh-CN.md) | 核对 Actions、分段镜像、Agent、首启扩容和后续保留数据更新。合并重复的构建步骤，保留可复查的输入和摘要。 | 通用包不含个人数据和默认调试 Shell。对照可回退的安装、首次启动、重启、软件持久性和外设结果。只扩大现有文件系统，不更改 GPT。异常停止发版，继续使用原公开版。 |
 
 ## 官方 EFI 重构
 
 [Armada EFI 0.8](https://github.com/armada-os/armada-efi/releases/tag/0.8) 是启动菜单。它尝试加载设备树驱动，扫描 `dtbloader/dtbs/qcom`，随后调用 `EFI/systemd/systemd-bootaa64.efi`。平板仍从 GBL 的 BDS 选择启动文件。不要把另一条路线的 [OpenABL 更新脚本](https://github.com/armada-os/armada/blob/fdc6f924ebd16b64755ea4af5fd219053e85a9ea/system_files/usr/libexec/armada/armada-efi-update) 用在这里，它会删除这条路线需要的 systemd-boot。
 
-1. **先验证菜单和接力。** 用[离线组装脚本](../scripts/stage-armada-efi-lab.py)生成五个增量文件。首次验证使用 #188。平板上一次核实的路径为 BDS → `EFI/Armada/ArmadaLab.efi` → systemd-boot → `NativeTest195.efi`。在电脑上为 #196 准备菜单时，改用与内核一致的板级 DTB，消除旧菜单树中 8 KiB 的 GPU 保留区重叠。直接选择原生入口也需要 `NativeRadio.dtb`、配套 img、根分区配置和五个无线文件。
+1. **先验证菜单和接力。** 用[离线组装脚本](../scripts/stage-armada-efi-lab.py)生成五个增量文件。首次验证使用 #188。平板上一次核实的路径为 BDS → `EFI/Armada/ArmadaLab.efi` → systemd-boot → `NativeTest195.efi`。在电脑上为 #196 和 #197 准备菜单时，改用与内核一致的板级 DTB，消除旧菜单树中 8 KiB 的 GPU 保留区重叠。直接选择原生入口也需要 `NativeRadio.dtb`、配套 img、根分区配置和五个无线文件。
 2. **上机前先只读核对。** 检查实际 EFI 卷、可用容量、目标版本文件哈希和固件大小。核对已有同名路径、其他启动条目、默认选择和自动更新服务。有冲突先停。确认写入范围后只添加测试文件，不替换默认入口。首次选机可能写入 EFI 变量 `ArmadaDevice`。记录菜单显示、按键、设备树选择、进入桌面、直接启动目标版本和 Normal Boot 回 ColorOS 的结果。当前设备从 Normal Boot 恢复，不清空 EFI。
-3. **再验证直接启动。** [离线检查](experiments.md#standard-efi-handoff-review)发现 #196 内置树会丢弃标准 EFI 内存交接信息。不能只给 img 换后缀。已加入[独立实验构建](../armada/early-boot/README.md#offline-efi-stub-experiment)，实际构建后需逐项核对早期无线固件、启动参数、内置设备树与外部内存布局、保留区和低地址需求。只在独立测试条目里尝试 EFI Stub。要用串口确认进入 Linux，验证根分区、屏幕、触控和无线。菜单出现不代表这些已通过。
+3. **再验证直接启动。** [离线检查](experiments.md#standard-efi-handoff-review)发现 #196 内置树会丢弃标准 EFI 内存交接信息。不能只给 img 换后缀。已加入[独立实验构建](../armada/early-boot/README.md#offline-efi-stub-experiment)，已检查早期无线固件、启动参数和外部设备树。上机前还要核对固件实际内存布局、保留区和低地址需求。只在独立测试条目里尝试 EFI Stub。要用串口确认进入 Linux，验证根分区、屏幕、触控和无线。菜单出现不代表这些已通过。
 4. **最后对齐更新。** 验证断线冷启动、重复重启、双系统往返、版本回退和升级后应用保留。当前没有验证 OSTree 部署或自动回退。确认所有功能由上游接管后再删对应本地代码，安装流程继续保留每台设备自己的固件。
 
 ## #195 性能管理和触控
@@ -76,21 +76,21 @@
 
 [上游策略](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/share/armada/power-profiles.conf)没有 SM8845 专属降频表。沿用上游通用比例，再由服务从本机支持的频率中选档。保持原厂电压、温控和充电保护。不要从其他掌机复制功耗或散热参数。[离线结果](experiments.md#native-test-195)给出各档请求上限。实际游戏频率还受负载与温度影响。
 
-## #196 合并测试内容
+## #197 集中测试内容
 
 安装前仍以 #195 为实机基线。保留上游的 `armada-powerd`、TuneD、SDDM 和 SteamOS Manager。检查顺序如下。
 
-1. 直接从 BDS 冷启，检查内屏、CPU 两组 governor 和 GPU 频率上限。等 TuneD 启动后再次读取，切换图形菜单的三个档位，最后恢复均衡和 GPU 自动控制。只对 TuneD 隐藏三个内置策略中的 CPU governor，保留用户自定义策略。
-2. 播放声音，检查系统启动日志中功放、声卡和扬声器服务的顺序。延迟注册最多额外等两秒，不重复写功放。检查已安装 RPM、蓝牙鼠标、USB 热插拔、触控和亮度。
+1. 直接从 BDS 冷启，检查内屏、CPU 两组 governor 和 GPU 频率上限。等 TuneD 启动后再次读取，切换图形菜单的三个档位，最后恢复均衡和 GPU 自动控制。只对 TuneD 隐藏与出厂摘要一致的三个内置策略中的 CPU governor，保留用户自定义策略。
+2. 播放声音，检查系统启动日志中功放、声卡和扬声器服务的顺序。分别在播放中和静音空闲时睡眠，醒来再播放，核对音量和扬声器反馈。延迟注册最多额外等两秒，不重复写功放。检查已安装 RPM、蓝牙鼠标、USB 热插拔、触控和亮度。
 3. 在 120 和 144 Hz 分别睡眠唤醒，检查画面、电源键和松手后的桌面选框。诊断镜像单独启用上游同步休眠选项，并只给已知版本的 Plasma 桌面进程替换选框关闭逻辑。新版本 QML 自动跳过。
 4. 从桌面使用官方入口转入游戏模式再返回。确认触屏方向和外接手柄操作。启动选择只保留到本轮结束，重新开机回到 KDE。运行期间对 `/etc/sddm.conf.d` 的编辑同样只在本轮有效。自定义旧入口保留原设置。
-5. 从 Steam 进入《Alien Swarm》，查 DXVK 和 Adreno 829 负载，再测试按游戏选择驱动。检查手动指定驱动和自定义 Proton 配置未被覆盖。保留历史上成功的 #194 游戏记录，单独记 #196 的结果。
+5. 从 Steam 进入《Alien Swarm》，查 DXVK 和 Adreno 829 负载，再测试按游戏选择驱动。检查手动指定驱动和自定义 Proton 配置未被覆盖。保留历史上成功的 #194 游戏记录，单独记 #197 的结果。
 
-[增量工具](../scripts/stage-armada-update.py)只在电脑上准备指定的 EFI、菜单和板级设备树、模块、Turnip、蓝牙助手和性能面板文件。[检查工具](../scripts/inspect-armada-update.py)默认只查电脑上的文件，指定设备后再只读核对平板上的旧文件、空闲空间和禁止覆盖的路径。保留五份引导无线固件、机型配置、本机校准、macOS 和游戏。调试镜像带管理员串口，不能作为公开安装包。
+[增量工具](../scripts/stage-armada-update.py)只在电脑上准备指定的 EFI、菜单和板级设备树、模块、Turnip、蓝牙助手、Gamescope 会话和性能面板文件。[检查工具](../scripts/inspect-armada-update.py)默认只查电脑上的文件，指定设备后再只读核对平板上的旧文件、空闲空间和禁止覆盖的路径。保留五份引导无线固件、机型配置、本机校准、macOS 和游戏。调试镜像带管理员串口，不能作为公开安装包。
 
 ## 下次接着做
 
-#195 已进 KDE，触控和 SteamOS Manager 的机型识别通过。开机时 TuneD 把 CPU 策略改成了 schedutil。用官方命令切到省电再切回均衡后，Steam 档位和内核频率上限都符合预期。按上方 #196 清单核对电源服务和游戏负载。触控启动改为等 Goodix、uinput 和内屏就绪，登录管理器单独启动。继续默认进入 KDE，未验证 Gamescope 往返。
+#195 已进 KDE，触控和 SteamOS Manager 的机型识别通过。开机时 TuneD 把 CPU 策略改成了 schedutil。用官方命令切到省电再切回均衡后，Steam 档位和内核频率上限都符合预期。按上方 #197 清单核对电源服务和游戏负载。触控启动改为等 Goodix、uinput 和内屏就绪，登录管理器单独启动。继续默认进入 KDE，未验证 Gamescope 往返。
 
 [配置对照和验收清单](opd2515-kernel-config.zh-CN.md)已覆盖 #188 实机与 #190、#191、#193 构建配置。#191 继承 #189 的无线修改和 #190 的 GuestOS 修正。[#191 实机记录](experiments.md#native-test-191)已确认从 BDS 直接启动成功，当时菜单指向 #188。按机主要求，[平板 EFI 现仅保留 #195 和 macOS](experiments.md#nativetest195-installation)，官方菜单已指向 #195。后续按功能分别提交，集中编译和验证一个候选。遇到回归时单独撤回对应提交，缩小范围。跳过单独刷入 #192，直接用包含 RFCOMM 的 [#193](experiments.md#combined-desktop-candidate-193) 检查声音、输入、网络、存储，再回归集线器、睡眠和游戏。[实测 #193](experiments.md#native-test-193) 已进入 KDE，触控、蓝牙鼠标、声音和 8 GiB 交换空间可用，启动循环未复现。[#194 直启](experiments.md#native-test-194)已验证内存保留区不再重叠，六个 UFS 逻辑盘均启用 BFQ。上游手柄预加载和按设备自动加载替代两个本地服务。该版包含[调试串口退出修正](experiments.md#diagnostic-console-stop)，[一次桌面睡眠唤醒](experiments.md#native-test-194-suspend)已通过，仍需测带集线器的冷启动、睡眠唤醒和重启耗时。不要把系统锁指到尚未验收的内核。
 
@@ -100,7 +100,7 @@
 
 ## 构建注意事项
 
-[公开附件清单](../armada/opd2515-release-assets.json)仍指向 Preview 2 的 #184，[本地默认锁](../armada/opd2515-build.lock.json)仍是 #188。两者不能混用。开发分支有[单独的内核配置](../armada/opd2515-candidate-kernel.json)，目前是 #196 的内核源码。后续启动脚本已改，旧的本地 #196 镜像只用于对照。
+[公开附件清单](../armada/opd2515-release-assets.json)仍指向 Preview 2 的 #184，[本地默认锁](../armada/opd2515-build.lock.json)仍是 #188。两者不能混用。开发分支有[单独的内核配置](../armada/opd2515-candidate-kernel.json)，目前是 #197 的内核源码。后续启动脚本已改，旧的本地 #196 镜像只用于对照。
 
 在 GitHub Actions 里对本分支手动运行 [Build OPD2515 ArmadaOS rootfs](../.github/workflows/armada-rootfs.yml)，同一次任务先生成启动附件，再用同一批摘要制作系统，最后产生三份配套产物。只在任务临时目录生成新锁。开发版不走 Release 下载，不自动发布。
 

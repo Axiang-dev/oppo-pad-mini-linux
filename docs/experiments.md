@@ -8,6 +8,67 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Native test 197
+
+**Offline only.** The most recent tablet boot remains #195. The two
+[development kernel](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/68c1c0f6ff8a3b43814e8050bb39ce0c769da784)
+profiles used the same local ARM64 build cache, separate staging directories
+and different module releases. The builds reused local objects. No clean
+cloud build, full rootfs rebuild, tablet operation or release took place.
+
+| Output | Native #197 | EFI Stub experiment |
+| --- | --- | --- |
+| Module release | 7.4.0-rc1-opd2515-maint13 | 7.4.0-rc1-opd2515-maint13-efilab |
+| Boot | NativeTest197.efi with the matching Android v4 image and embedded board | Raw ARM64 PE, external board and early archive, pending entry only |
+| Debugging | Administrator USB console for private tests | No diagnostic console, ramoops writes or EFI runtime services |
+| Modules | 1,772 in-tree, nine overrides | 1,772 in-tree, nine overrides |
+
+The native [pair](../scripts/stage-armada-efi-lab.py) and
+[module archive](../scripts/stage-armada-update.py) passed checksum checks.
+Both builds passed board and resolved configuration checks. The dependency
+test found 41 objects for 17 requested modules in each tree. The five
+radio files and per-unit speaker calibration remain external. Four
+[AudioReach patches](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/68c1c0f6ff8a3b43814e8050bb39ce0c769da784/tools/opd2515/armada-qdsp6)
+matched the pinned Armada sources. The card now participates in ASoC
+power management during normal playback. Test audio both with a game
+playing and after a quiet suspend. The DSP response and the physical
+amplifier state cannot be inferred from a build.
+
+The [upstream comparison](opd2515-kernel-delta.zh-CN.md) found four text
+conflicts when simulating the complete 317-patch series against #197.
+The actual build retains OPD2515 Bluetooth supply and UART wake behavior.
+The 314-patch comparison is a diagnostic control only.
+
+The [EFI handoff inspector](../scripts/inspect-armada-efi-stub.py) with
+`--candidate 197` verified the native image, matching menu tree, embedded
+board and early archive. Its exit 3 correctly blocks direct use of that
+image. The separate [EFI Stub package](../scripts/stage-armada-efi-stub.py)
+passed PE, configuration, module ABI and early archive checks. Its build
+index SHA-256 was `2bc5fffa3d7591d06476ed84e431bc82172b7be0d7d5cede78d09467d42436d4`.
+A temporary private staging run matched the five radio files to an existing
+local package and checked the two concatenated archives. The pending files
+were discarded. Actual EFI memory ranges, low DMA space, reserved regions,
+initrd delivery and the live root identity still require separate review.
+Do not activate that entry.
+
+The [offline update rehearsal](opd2515-offline-update.zh-CN.md) checked
+1,795 files and applied the native #197 delta to a partial #195 fixture
+made from archived inputs. The fixture included placeholders for game
+data and the other OS. It switched the menu last and rolled back without
+the delta. File contents, modes and owners matched the original snapshot.
+The old 1,793-file #196 delta still verified independently. Ten transaction
+tests passed, including one-time write damage and a second failure during
+recovery. A repeated failure leaves the originals for manual recovery.
+This procedure does not simulate a power cut or verify an installed disk.
+
+Host tests used the pinned system files and simulated hardware for CPU
+selection, power profiles, wake behavior, touch, Bluetooth, speaker service
+registration, Steam setup, Turnip fallback and Gamescope recovery. The
+TuneD helper also ran under the ARM64 BusyBox in QEMU. The pinned Stable
+26.2.6 build still cannot enumerate the Adreno 829. Recheck the installed
+driver after any Mesa change. No game, profile, suspend or boot result
+from #194 or #195 counts as a hardware test of #197.
+
 ## Development after the local 196 build
 
 The desktop performance menu now reads both CPU governors and the GPU
@@ -70,8 +131,8 @@ uses the native loader and embedded early userspace.
 Three staging fixtures passed. A synthetic PE carrying the resolved lab
 config passed validation. The existing #196 native Image, early archive
 and module tree were each rejected by the lab validator as intended. The
-real split-tree menu inputs matched. No lab kernel or tablet boot was
-produced. Before a trial, check the EFI allocator against the fixed
+real split-tree menu inputs matched. That earlier check ended before the lab kernel build. See
+[the #197 lab build](#native-test-197) for later results. Before a trial, check the EFI allocator against the fixed
 ramoops range [0xaffdbf000, 0xafffff000), low DMA, CMA and ADSP memory.
 The experiment does not reproduce the native loader's RAM reclamation.
 

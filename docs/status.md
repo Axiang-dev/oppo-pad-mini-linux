@@ -4,30 +4,24 @@
 
 ## Upstream alignment branch
 
-The development branch can pair its own kernel, boot files, Windows
-Agent and rootfs in [one manual Actions run](experiments.md#development-build-pairing).
-This path has only been exercised with local fixtures. The latest
-Bluetooth registration, desktop reset, touch recovery and
-[Mesa session changes](experiments.md#mesa-and-the-desktop-session) are in
-source. The local #196 boot image predates them.
+**#195 is the latest build tested on the tablet.** [Candidate #197](experiments.md#native-test-197)
+passed local builds of the native and isolated EFI Stub profiles. The
+native build includes the newer Bluetooth, audio suspend, Mesa, display,
+touch and governor changes. The matching system files update Turnip,
+Gamescope and the performance menu. Only the native build is a candidate
+for the next device test. The separate EFI Stub still needs a firmware
+memory map and boot handoff review.
 
-The [separate EFI Stub target](experiments.md#isolated-efi-stub-build)
-has configuration and packaging tests only. Standard EFI handoff and
-the firmware memory map remain unverified.
+The [offline upgrade and rollback](opd2515-offline-update.zh-CN.md)
+from #195 to #197 passed on a private directory fixture. [#196](experiments.md#native-test-196)
+remains a historical comparison. Check cold boot, actual power policies,
+speaker playback across sleep, USB, Bluetooth, touch, installed software
+and a round trip through Game Mode on the new combination. The USB
+administrator console is for private testing only.
 
-The [updated desktop menu](experiments.md#development-after-the-local-196-build)
-shows kernel CPU policies and the applied GPU range. This was checked
-only against simulated sysfs and is included in the offline update plan.
-
-[Candidate #196](experiments.md#native-test-196) passed the local ARM64
-build and offline checks. It scopes the panel workarounds, keeps CPU
-governor selection with Armada, allows a temporary Gamescope selection,
-waits for delayed speaker registration and improves per-game Turnip
-selection. Its diagnostic boot also tries synchronous suspend and a
-Plasma selection workaround. **#195 is still the last booted build**.
-Check real startup policy, visible wake, audio, Steam, input and a round
-trip through Game Mode before accepting #196. The offline upgrade helper
-stages private test files only. Public downloads remain unchanged.
+The branch can pair its kernel, boot files, Windows Agent and rootfs in
+[one manual Actions run](experiments.md#development-build-pairing).
+Only local fixtures have exercised the pairing. Public downloads remain unchanged.
 
 [Candidate #195](experiments.md#native-test-195) adds **Armada Performance**
 to the desktop application menu and registers OPD2515 in SteamOS Manager.
@@ -84,7 +78,7 @@ is included in #194 and awaits a timed restart.
 now share the verified radio DTB format. The #188 packaging comparison passed.
 
 The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
-for a verified #188, #193, #194 or #195 test loader. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
+for a pinned native test loader through #197. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
 to the installer, default boot path or published image.
 
 The offline rootfs builders now add an exact OPD2515 model entry. After the isolated
