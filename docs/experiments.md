@@ -20,6 +20,47 @@ passed. The fake sysfs cases included equal CPU limits with different
 governors and a rejected GPU request. The pinned Armada daemon passed
 three simulated profile and resume sequences. Hardware checks remain open.
 
+The [Bluetooth helper](../armada/device-config/bluetooth-address-setup)
+now checks the onboard UART controller's index and sysfs instance before
+setting its public address and after reading it back. A disappearing
+controller can reappear during the original 50-second window. Ten tests
+passed, including index reuse, conflicting addresses and a rejected
+write. The check cannot make enumeration and a kernel command atomic.
+It does not turn the radio on or run a blanket reset on wake.
+
+The pinned root enabled armada-session-default.service before SDDM.
+Its default-gamemode action overwrote the earlier desktop seed. An
+isolated run with the stock session helper reproduced the ordering
+problem. A temporary service override now uses default-desktop on
+the standard setup. Local service overrides are preserved. The
+[session test](../tests/test-armada-sessions.sh) covers both cases.
+The [touch service](../tests/test-touch-start.py) can reopen a failed HBP
+reader after two seconds, at most three starts in ten minutes. The
+three readiness and recovery cases passed with simulated devices.
+These startup changes require a new initramfs. The old #196 pair is
+retained as build evidence only. No new tablet test was performed.
+
+### Development build pairing
+
+A manual run of [the rootfs workflow](../.github/workflows/armada-rootfs.yml)
+on `port/opd2515-armada-alignment` calls the boot workflow at the same
+system commit. Only the disposable checkouts receive the
+[development kernel pin](../armada/opd2515-candidate-kernel.json).
+The kernel tree was checked locally. The kernel build checks the compiled
+board and resolved config. The generic ramdisk must disable the diagnostic
+console and exclude private firmware. The rootfs job uses the current
+run's boot file list digest, checks the exact file set, verifies every
+file and compares the kernel lock before using any add-on.
+It cannot fall back to the Preview 2 artifact on failure.
+
+The Windows Agent artifact carries the two generated locks. Use this
+Agent with the extracted boot and rootfs artifacts of the same run.
+The development lock requires local assets. It cannot download from a
+release tag. Five fixture cases passed with synthetic contents including
+a different kernel lock, changed template, missing or duplicate entries
+and mismatched job digest. Workflow YAML and embedded bash parsed locally.
+No workflow was dispatched. No build lock was promoted or release created.
+
 ## Native test 196
 
 **Offline build and checks only.** The tablet still runs [#195](#native-test-195-desktop).

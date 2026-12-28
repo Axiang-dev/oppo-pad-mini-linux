@@ -18,7 +18,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  candidate-boot:
+    if: github.ref == 'refs/heads/port/opd2515-armada-alignment'
+    uses: ./.github/workflows/armada-boot.yml
+
   build-rootfs:
+    needs: candidate-boot
+    if: >-
+      !cancelled() &&
+      ((github.ref == 'refs/heads/port/opd2515-armada-alignment' && needs.candidate-boot.result == 'success') ||
+       (github.ref != 'refs/heads/port/opd2515-armada-alignment' && needs.candidate-boot.result == 'skipped'))
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     steps:
@@ -29,11 +38,13 @@ jobs:
       - name: Install image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends e2fsprogs kmod pigz skopeo umoci xz-utils shellcheck
+          sudo apt-get install -y --no-install-recommends cpio e2fsprogs kmod pigz skopeo umoci xz-utils shellcheck
+          python3 -B tests/test-bluetooth-address.py
           python3 -B tests/test-device-profile.py
           python3 -B tests/test-opd2515-performance.py
           python3 -B tests/test-touch-start.py
           python3 -B tests/check-armada-update.py
+          python3 -B tests/test-armada-ci-locks.py
           python3 -B tests/test-speaker-hardware.py
           bash tests/test-armada-sessions.sh
           bash tests/test-armada-governors.sh
@@ -41,7 +52,26 @@ jobs:
           bash -n armada/stage-opd2515-prebuilt-rootfs.sh
           shellcheck armada/build-opd2515-ci-rootfs.sh armada/stage-opd2515-prebuilt-rootfs.sh
 
+      - name: Download the current run's boot artifact
+        if: needs.candidate-boot.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: opd2515-boot-assets
+          path: ${{ runner.temp }}/opd2515-boot-assets
+
+      - name: Bind the development rootfs to this job's kernel and boot files
+        if: needs.candidate-boot.result == 'success'
+        env:
+          BOOT_INDEX: ${{ needs.candidate-boot.outputs.boot_index }}
+        run: |
+          python3 -B scripts/stage-armada-ci-locks.py "$RUNNER_TEMP/paired-locks" \
+            --assets "$RUNNER_TEMP/opd2515-boot-assets" --index "$BOOT_INDEX" \
+            --run "$GITHUB_RUN_ID" --commit "$GITHUB_SHA"
+          cp "$RUNNER_TEMP/paired-locks/"*.json armada/
+          echo "Boot index SHA-256 $BOOT_INDEX" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Download the pinned boot artifact
+        if: needs.candidate-boot.result == 'skipped'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -65,6 +95,21 @@ jobs:
           sudo chmod 0755 "$session"
           sudo chown -R "$(id -u):$(id -g)" "$session/rootfs"
           echo "directory=$session/rootfs" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the matching Windows Agent with its development locks
+        if: needs.candidate-boot.result == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: opd2515-candidate-agent
+          path: |
+            AGENTS.md
+            scripts/
+            armada/
+            docs/
+            README.md
+            README.zh-CN.md
+          retention-days: 3
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:

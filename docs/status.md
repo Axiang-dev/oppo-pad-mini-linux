@@ -4,6 +4,12 @@
 
 ## Upstream alignment branch
 
+The development branch can pair its own kernel, boot files, Windows
+Agent and rootfs in [one manual Actions run](experiments.md#development-build-pairing).
+This path has only been exercised with local fixtures. The latest
+Bluetooth registration, desktop reset and touch recovery changes are in
+source. The local #196 boot image predates them.
+
 The [updated desktop menu](experiments.md#development-after-the-local-196-build)
 shows kernel CPU policies and the applied GPU range. This was checked
 only against simulated sysfs and is included in the offline update plan.

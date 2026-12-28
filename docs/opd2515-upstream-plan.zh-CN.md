@@ -81,7 +81,15 @@
 
 ## 构建注意事项
 
-[预编译附件清单](../armada/opd2515-release-assets.json)仍指向 [Preview 2 的 #184 启动附件](https://github.com/Axiang-dev/oppo-pad-mini-linux/actions/runs/51073441952)。[系统构建锁](../armada/opd2515-build.lock.json)已到 #188。当前云端 rootfs 流程会在组装前拒绝混用。制作本分支新镜像时，先在同一分支生成并核对匹配的启动附件，再单独锁定产物和运行编号。不要跳过锁校验，不要覆盖公开下载。
+[公开附件清单](../armada/opd2515-release-assets.json)仍指向 Preview 2 的 #184，[本地默认锁](../armada/opd2515-build.lock.json)仍是 #188。两者不能混用。开发分支有[单独的内核配置](../armada/opd2515-candidate-kernel.json)，目前是 #196 的内核源码。后续启动脚本已改，旧的本地 #196 镜像只用于对照。
+
+在 GitHub Actions 里对本分支手动运行 [Build OPD2515 ArmadaOS rootfs](../.github/workflows/armada-rootfs.yml)，同一次任务先生成启动附件，再用同一批摘要制作系统，最后产生三份配套产物。只在任务临时目录生成新锁。开发版不走 Release 下载，不自动发布。
+
+- `opd2515-boot-assets` 提供 EFI、内核和配套模块。
+- `opd2515-rootfs-candidate` 提供分段镜像和校验清单。
+- `opd2515-candidate-agent` 内的 `scripts/armada-agent.ps1` 读取这次生成的新锁。准备时用 `-AssetsDirectory` 和 `-RootfsDirectory` 分别指定前两份产物的解包目录。只做增量更新时无需走整盘安装。
+
+本地已测试拒绝混用、漏件和内容变化。[云端完整流程](experiments.md#development-build-pairing)还未运行。
 
 ## 第 01 项的边界
 

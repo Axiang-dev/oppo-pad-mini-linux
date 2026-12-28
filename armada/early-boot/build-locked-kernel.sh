@@ -82,6 +82,9 @@ if [[ "$stock" != - ]]; then
 fi
 
 dtc -q -I dts -O dtb -o "$out/$dtb" "$src/tools/opd2515/verified-board.dts"
+if [[ -f "$src/tools/opd2515/check-board.sh" ]]; then
+    bash "$src/tools/opd2515/check-board.sh" "$out/$dtb"
+fi
 cp "$src/arch/arm64/configs/opd2515_defconfig" "$out/.config"
 config=("$src/scripts/config" --file "$out/.config")
 make_out=(make -C "$src" O="$out")
@@ -136,6 +139,9 @@ python3 "$here/build-initramfs.py" --modules "$modules/lib/modules/${pin[1]}/ker
     --overrides "$overrides" --runtime "$runtime" "${stock_args[@]}" "${binding[@]}" --output "$ramdisk"
 "${config[@]}" --set-str INITRAMFS_SOURCE "$ramdisk"
 "${make_out[@]}" olddefconfig
+if [[ -f "$src/tools/opd2515/check-armada-config.sh" ]]; then
+    bash "$src/tools/opd2515/check-armada-config.sh" "$out/.config"
+fi
 "${make_out[@]}" -o "$dtb" -j"$jobs" Image
 gzip -dc "$out/usr/initramfs_inc_data" | cmp - "$ramdisk"
 package="$boot/package"

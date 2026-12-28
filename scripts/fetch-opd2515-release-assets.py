@@ -27,6 +27,8 @@ def matches(path, expected):
 
 def fetch(directory, verify_only, assets=None, manifest=DEFAULT_MANIFEST):
     lock = json.loads(manifest.read_bytes())
+    if "candidate_commit" in lock and not verify_only:
+        raise ValueError("For a development build, supply -AssetsDirectory from the matching boot job")
     tag = lock["tag"]
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*", tag):
         raise ValueError("Invalid release tag")

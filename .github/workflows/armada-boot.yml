@@ -4,6 +4,11 @@ on:
   push:
     branches: [ci/armada-boot-verify]
   workflow_dispatch:
+  workflow_call:
+    outputs:
+      boot_index:
+        description: SHA-256 of the boot file list from this run
+        value: ${{ jobs.boot-assets.outputs.boot_index }}
 
 permissions:
   contents: read
@@ -16,10 +21,19 @@ jobs:
   boot-assets:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
+    outputs:
+      boot_index: ${{ steps.index.outputs.sha256 }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+
+      - name: Select the development kernel in the disposable checkout
+        if: github.ref == 'refs/heads/port/opd2515-armada-alignment'
+        run: |
+          python3 -B scripts/stage-armada-ci-locks.py "$RUNNER_TEMP/boot-lock"
+          cp "$RUNNER_TEMP/boot-lock/opd2515-build.lock.json" armada/
+          python3 -B tests/test-armada-ci-locks.py
 
       - name: Read the pinned kernel commit
         id: kernel
@@ -81,6 +95,13 @@ jobs:
             bash armada/build-opd2515-ci-boot.sh "$GITHUB_WORKSPACE/kernel-source" "$session/assets"
           sudo mv -T "$session/assets" "$RUNNER_TEMP/opd2515-boot-assets"
           sudo chown -R "$(id -u):$(id -g)" "$RUNNER_TEMP/opd2515-boot-assets"
+
+      - name: Export the verified boot file list digest
+        id: index
+        run: |
+          cd "$RUNNER_TEMP/opd2515-boot-assets"
+          sha256sum --strict -c SHA256SUMS
+          echo "sha256=$(sha256sum SHA256SUMS | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
