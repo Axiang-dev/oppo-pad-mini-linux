@@ -82,6 +82,32 @@ with tempfile.TemporaryDirectory() as tmp:
         exec(settings.read_text(), {"__file__": str(settings)})
     assert g_session.env == {"VK_DRIVER_FILES": "/mine.json", "VK_ICD_FILENAMES": "/mine.json"}
 
+    def launch(app, args=(), inherited=None, session=None, available=lambda path: True):
+        config = {"__file__": str(settings)}
+        argv = ["proton", *args]
+        game = SimpleNamespace(env=dict(session or {}))
+        with patch.object(sys.modules["__main__"], "g_session", game), \
+                patch.dict(os.environ, inherited or {}, clear=True, SteamAppId=app), \
+                patch.object(sys, "argv", argv), patch("os.path.isfile", side_effect=available):
+            exec(settings.read_text(), config)
+        return game.env, argv[1:], config["user_settings"]
+
+    # Keep manual display, D3D and queue options independent of each other.
+    manual = [r"C:\games\Swarm.EXE", "-FULLSCREEN", "-width", "1920", "-height", "1080",
+              "-d3d9ex", "+mat_queue_mode", "2"]
+    for inherited, session in (({"TU_DEBUG": "gmem"}, {}), ({}, {"TU_DEBUG": ""})):
+        env, argv, overrides = launch("630", manual, inherited, session)
+        assert argv == manual and not overrides
+        assert env.get("TU_DEBUG") == session.get("TU_DEBUG")
+    for arg in ("-W=1920", "-h", "-window", "-noborder", "+mat_setvideomode"):
+        _, argv, _ = launch("630", ["swarm.exe", arg])
+        assert argv == ["swarm.exe", arg, "-nod3d9ex", "+mat_queue_mode", "0"]
+    _, argv, _ = launch("630", ["swarm.exe", "-nod3d9ex", "+MAT_QUEUE_MODE=1"])
+    assert argv[3:] == "-windowed -noborder -w 1280 -h 720".split()
+    assert launch("630", ["other-swarm.exe"])[1] == ["other-swarm.exe"]
+    assert launch("630", ["swarm.exe"], session={"OPD2515_TURNIP": "0"}) == (
+        {"OPD2515_TURNIP": "0"}, ["swarm.exe"], {})
+
     # The Armada launcher sets a per-driver vkd3d cache. Keep custom paths
     # and still select Turnip if a new cache directory cannot be created.
     for app, driver in (("123", "devel"), ("124", "winnative")):
@@ -101,12 +127,34 @@ with tempfile.TemporaryDirectory() as tmp:
     policy = base / "opd2515-turnip.json"
     manifest = turnip / "icd.aarch64.json"
     original_data = json.loads(manifest.read_text())
+    # An edit after staging must not redirect games to a different library.
+    win = base / "adreno829-winnative.json"
+    saved = win.read_bytes()
+    win.write_bytes(icd.read_bytes())
+    env, _, _ = launch("124", session={"STEAM_COMPAT_SHADER_PATH": str(base)})
+    assert env["VK_DRIVER_FILES"] == str(icd)
+    assert env["VKD3D_SHADER_CACHE_PATH"] == str(base / ("vkd3d-" + hashlib.sha256(b"devel").hexdigest()[:16]))
+    assert launch("124", session={"VK_DRIVER_FILES": "/custom.json"})[0] == {"VK_DRIVER_FILES": "/custom.json"}
+    win.unlink()
+    backup = base / "backup.json"
+    backup.write_bytes(saved)
+    win.symlink_to(backup)
+    assert launch("124")[0]["VK_DRIVER_FILES"] == str(icd)
+    win.unlink()
+    assert launch("124")[0]["VK_DRIVER_FILES"] == str(icd)
+    backup.rename(win)
+    assert launch("123", available=lambda path: path != "/run/host" + str(lib))[0]["VK_DRIVER_FILES"] == str(win)
+    assert launch("124", available=lambda path: not path.startswith("/run/host/"))[0] == {}
     for broken in ("{", "{}", '{"ICD":{"library_path":"/wrong"}}'):
         manifest.write_text(broken)
         install(base, turnip, choices, base / "missing")
         result = json.loads(policy.read_text())
         assert result["default"] == result["124"] == result["125"] == "winnative"
         assert result["126"] is None
+        # Preserve ownership for a future refresh, without considering the
+        # obsolete Devel manifest if WinNative disappears in the meantime.
+        assert "devel" in result["_icds"] and "devel" not in result["_available"]
+        assert launch("123", available=lambda path: path != str(win))[0] == {}
     original_data["ICD"]["api_version"] = "1.4.400"
     manifest.write_text(json.dumps(original_data))
     install(base, turnip, choices, base / "missing")

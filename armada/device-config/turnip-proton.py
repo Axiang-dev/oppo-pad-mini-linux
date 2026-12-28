@@ -12,8 +12,9 @@ PREVIOUS = {
     "3f1620f40299edad01260b0487cf8e1bda5aebb55c4679833cfd6a463a8872df",
     "d8a3bcfd0753e8dd7305441820d5ba83d5d22235046822311a4af985120dcd55",
     "6e4405cd259c75247d8ebbeef6474f519aae2dc8f4ed4c2b60a7f38136b9e9fe",
+    "edf389bd05b242bca833df4f4808a17bcfecd873879077f365543e1118eeb0dd",
 }
-SETTINGS = '''# OPD2515 ARM Proton Turnip selection
+SETTINGS = r'''# OPD2515 ARM Proton Turnip selection
 import hashlib
 import json
 import os
@@ -43,6 +44,43 @@ def runtime_defaults(value):
                     for name in names))
 
 
+def select_driver():
+    base = os.path.dirname(__file__)
+    policy = os.path.join(base, "opd2515-turnip.json")
+    if os.path.islink(policy) or not os.path.isfile(policy):
+        return None
+    try:
+        with open(policy) as stream:
+            choices = json.load(stream)
+        preferred = choices.get(app, choices["default"])
+        active = choices["_available"]
+        digests = choices["_icds"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+    if (preferred not in ("stable", "devel", "winnative")
+            or not isinstance(active, list) or not isinstance(digests, dict)):
+        return None
+    # A package update or a local edit may have invalidated the selected
+    # ICD since staging. Only fall back to another intact, current manifest.
+    for name in dict.fromkeys((preferred, "devel", "winnative")):
+        if name not in active:
+            continue
+        icd = os.path.join(base, "adreno829" + ("" if name == "devel" else "-" + name) + ".json")
+        if os.path.islink(icd) or not os.path.isfile(icd):
+            continue
+        try:
+            with open(icd, "rb") as stream:
+                content = stream.read()
+            if hashlib.sha256(content).hexdigest() != digests.get(name):
+                continue
+            lib = json.loads(content)["ICD"]["library_path"]
+            if isinstance(lib, str) and lib.startswith("/run/host/") and os.path.isfile(lib):
+                return name, icd
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
 def choose(env):
     # A loader prefers VK_DRIVER_FILES even if a user selected a driver
     # via VK_ICD_FILENAMES. Never let the runtime list mask that choice.
@@ -58,19 +96,9 @@ def choose(env):
                 if key in env and key not in explicit:
                     env[key] = next(iter(explicit.values()))
         return
-    base = os.path.dirname(__file__)
-    try:
-        with open(os.path.join(base, "opd2515-turnip.json")) as stream:
-            choices = json.load(stream)
-        name = choices.get(app, choices["default"])
-        if name not in ("stable", "devel", "winnative"):
-            return
-        icd = os.path.join(base, "adreno829" + ("" if name == "devel" else "-" + name) + ".json")
-        with open(icd) as stream:
-            lib = json.load(stream)["ICD"]["library_path"]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return
-    if isinstance(lib, str) and os.path.isfile(icd) and os.path.isfile(lib):
+    selected = select_driver()
+    if selected:
+        name, icd = selected
         for key in keys:
             env[key] = icd
         # Match Armada's per-driver vkd3d-proton cache when the launcher
@@ -86,14 +114,32 @@ def choose(env):
             env["VKD3D_SHADER_CACHE_PATH"] = cache
 
 
+def swarm_defaults(env):
+    if "TU_DEBUG" not in env and "TU_DEBUG" not in os.environ:
+        user_settings["TU_DEBUG"] = "sysmem"
+    if not any(os.path.basename(arg.replace("\\", "/")).lower() == "swarm.exe" for arg in sys.argv):
+        return
+    # Keep resolution and window mode together. Supplying just a width
+    # must not add a conflicting height or force a fullscreen game to 720p.
+    flags = {arg.lower().partition("=")[0] for arg in sys.argv}
+    if flags.isdisjoint(("-w", "-width", "-h", "-height", "-windowed", "-window", "-sw",
+                         "-startwindowed", "-fullscreen", "-full", "-noborder", "-border",
+                         "-safe", "-autoconfig", "+mat_setvideomode")):
+        sys.argv.extend("-windowed -noborder -w 1280 -h 720".split())
+    if flags.isdisjoint(("-nod3d9ex", "-d3d9ex")):
+        sys.argv.append("-nod3d9ex")
+    if "+mat_queue_mode" not in flags:
+        sys.argv.extend(("+mat_queue_mode", "0"))
+
+
 app = appid()
 if app and os.environ.get("OPD2515_TURNIP") != "0":
     import __main__
-    choose(__main__.g_session.env)
-    if app == "630" and "TU_DEBUG" not in __main__.g_session.env:
-        user_settings["TU_DEBUG"] = "sysmem"
-    if app == "630" and any(arg.lower().endswith("swarm.exe") for arg in sys.argv):
-        sys.argv.extend("-windowed -noborder -w 1280 -h 720 -nod3d9ex +mat_queue_mode 0".split())
+    env = __main__.g_session.env
+    if env.get("OPD2515_TURNIP") != "0":
+        choose(env)
+        if app == "630":
+            swarm_defaults(env)
 '''
 
 
@@ -221,6 +267,7 @@ def install(proton, turnip, choices, stable=Path("/usr/share/vulkan/icd.d/freedr
     # Keep ownership across a transient package removal. Only files staged
     # in this run are eligible for selection.
     resolved["_icds"] = {**previous, **staged_icds}
+    resolved["_available"] = list(staged_icds)
     write_atomic(policy, json.dumps(resolved))
     if current:
         return
