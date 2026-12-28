@@ -108,6 +108,29 @@ with tempfile.TemporaryDirectory() as tmp:
     assert plan == verified and sizes["esp"] == len(lab["menu"](197)) + 10
     assert sizes["root"] > 0
 
+    # The display comparison must preserve every #197 desktop input and DTB.
+    control = path / "control"
+    (path / entry).write_bytes(lab["menu"](198))
+    (path / "control.img").write_bytes(b"control")
+    (path / "control.efi").write_bytes(b"loader")
+    assert lab["UPDATES"][198][:2] == (197, "7.4.0-rc1-opd2515-maint14")
+    pairs[198] = {"control.img": digest(b"control"), "control.efi": digest(b"loader")}
+    lab["UPDATES"][198] = (197, "synthetic", digest(archive.read_bytes()))
+    compare = lab["stage"](path, path, control, 198)
+    assert set(compare["files"]) == {"esp/" + entry, "esp/EFI/Armada/control.efi",
+                                     "esp/EFI/Armada/control.img", "root/usr/" + prefix + "/modules.dep.bin",
+                                     "root/usr/" + prefix + "/kernel/hub.ko"}
+    assert compare["executable"] == []
+    for name in [gamescope, session, *("root/" + f for f in lab["DESKTOP"])]:
+        assert compare["required_sha256"][name] == [plan["files"][name]]
+    assert compare["required_sha256"]["esp/" + entry] == [digest(lab["menu"](197))]
+    assert board not in compare["files"]
+    query198 = reader["probe"](compare)
+    assert "maint13/modules.dep.bin" in query198 and "maint11/modules.dep.bin" not in query198
+    assert "test ! -L root/etc/gamescope-session-plus/sessions.d" in query198
+    subprocess.run(["sh", "-n"], input=query198, text=True, check=True)
+    (path / entry).write_bytes(lab["menu"](197))
+
     def refuse_read():
         try:
             reader["verify_delta"](out, 197)

@@ -16,6 +16,7 @@ TX = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/transacti
 transaction = TX["transaction"]
 EFI, MENU = TX["EFI"], TX["MENU"]
 BOARD = "esp/" + TX["LAB"]["BOARD"]
+OLD_INDEX = TX["SOURCE_MODULES"][195] + "/modules.dep.bin"
 TREE = "root/usr/lib/modules/fixture"
 MODULE = TREE + "/kernel/hub.ko"
 IMAGE = EFI + "NativeTest951.img"
@@ -66,7 +67,7 @@ class OfflineUpdate(unittest.TestCase):
         cfg = (b"OPD2515_ARMADA_ROOT_V1\nPARTUUID=11111111-1111-1111-1111-111111111111\n"
                b"ROOTUUID=22222222-2222-2222-2222-222222222222\n")
         self.keep = {EFI + "ArmadaRoot.cfg": cfg, EFI + "NativeRadio.dtb": b"radio",
-                     TX["OLD_INDEX"]: b"old modules", "root/usr/lib/os-release": b"ID=armada\n",
+                     OLD_INDEX: b"old modules", "root/usr/lib/os-release": b"ID=armada\n",
                      "esp/EFI/UniXNU/boot.efi": b"other OS", "esp/loader/loader.conf": b"default",
                      GAME: b"saved game", "root/usr/bin/owner-app": b"installed package",
                      "root/usr/lib/firmware/board": b"calibration", "root/etc/opd2515/bt": b"device data"}
@@ -143,6 +144,30 @@ class OfflineUpdate(unittest.TestCase):
         self.assertEqual((second / "owner.conf").read_bytes(), b"local preference")
         self.assertEqual((self.work / GAME).read_bytes(), b"new save")
 
+    def test_display_control_is_menu_only_and_checks_197_modules(self):
+        lab = TX["LAB"]
+        lab["PAIRS"][198] = lab["PAIRS"][951]
+        self.plan["from"], self.plan["to"] = 197, 198
+        with self.assertRaises(ValueError):
+            TX["Update"](self.work, self.plan)  # #198 cannot overwrite desktop files or DTB.
+        for name in list(self.plan["files"]):
+            if name == BOARD or (name.startswith("root/") and not name.startswith(TREE + "/")):
+                self.plan["files"].pop(name)
+                if name in (HELPER, SESSION):
+                    self.plan["must_be_absent"].remove(name)
+                    put(self.work, name, b"existing")
+                    self.plan["required_sha256"][name] = [sha(b"existing")]
+        self.plan["executable"] = []
+        update = TX["Update"](self.work, self.plan)
+        self.assertEqual(update.replace, {MENU})
+        with self.assertRaises((OSError, ValueError)):
+            update.preflight()
+        put(self.work, TX["SOURCE_MODULES"][197] + "/modules.dep.bin", b"index")
+        update.preflight()
+        (self.work / HELPER).write_bytes(b"local override")
+        with self.assertRaises(ValueError):
+            update.preflight()
+
     def test_previous_plan_without_gamescope_leaves_local_session_alone(self):
         for name in (HELPER, SESSION):
             self.plan["files"].pop(name)
@@ -207,7 +232,7 @@ class OfflineUpdate(unittest.TestCase):
     def test_preflight_conflicts_and_package_damage(self):
         for path in (self.work / MENU, self.work / (EFI + "NativeTest195.img"),
                      self.work / (EFI + "ArmadaRoot.cfg"), self.work / (EFI + "Radio-qupv3fw.elf"),
-                     self.work / TX["OLD_INDEX"], self.work / "root/usr/lib/os-release",
+                     self.work / OLD_INDEX, self.work / "root/usr/lib/os-release",
                      self.delta / "plan.json", self.delta / MODULE):
             old = path.read_bytes()
             with self.subTest(name=path.name):

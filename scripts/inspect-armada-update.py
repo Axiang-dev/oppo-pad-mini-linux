@@ -16,8 +16,15 @@ LAB = runpy.run_path(str(HERE / "stage-armada-efi-lab.py"))
 COLOR = runpy.run_path(str(HERE / "collect-opd2515-coloros.py"))
 # Pin the whole plan, including every module, old-file allowlist and absent path.
 PLANS = {
+    198: "26b108d95e0facafce93cb2c00a683b025ac59977f7c9a612a88c8e09aa0670d",
     196: "e6ab56c4be6b8759a5165027c31e283bcd08fcc55866810886635d234e675133",
     197: "adefbbdad74a00ae86f94452c521235776d96e308d421c80b4600e10f68f1c59",
+}
+
+
+SOURCE_MODULES = {
+    195: "root/usr/lib/modules/7.4.0-rc1-opd2515-maint11",
+    197: "root/usr/lib/modules/7.4.0-rc1-opd2515-maint13",
 }
 
 
@@ -121,13 +128,12 @@ def probe(plan):
     pins.update({"esp/EFI/Armada/" + key: [sha] for key, sha in LAB["BASE"].items()})
     parser = HERE.parent / "armada/early-boot/sources/bin/read-armada-root-config"
     lines = [MOUNT.replace("__READ_ROOT_CONFIG__", parser.read_text(encoding="utf-8"))]
-    if plan["from"] == 195:
-        modules = "root/usr/lib/modules/7.4.0-rc1-opd2515-maint11"
-        lines += [f"test ! -L {modules}", f"test ! -L {modules}/modules.dep.bin",
-                  f"test -f {modules}/modules.dep.bin", f"test -s {modules}/modules.dep.bin"]
+    modules = SOURCE_MODULES[plan["from"]]
+    lines += [f"test ! -L {modules}", f"test ! -L {modules}/modules.dep.bin",
+              f"test -f {modules}/modules.dep.bin", f"test -s {modules}/modules.dep.bin"]
     # Gamescope's two configuration directories can be missing on #195.
     # Reject an alias or a non-directory before testing a child for absence.
-    parents = {str(parent) for name in plan["must_be_absent"]
+    parents = {str(parent) for name in set(plan["must_be_absent"]) | set(pins)
                for parent in PurePosixPath(name).parents if len(parent.parts) > 1}
     for parent in sorted(parents):
         p = shlex.quote(parent)

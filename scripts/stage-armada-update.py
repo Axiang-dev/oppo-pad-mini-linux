@@ -17,6 +17,7 @@ LAB = INSPECT["LAB"]
 ENTRY = LAB["ENTRY"]
 # Only add an edge after the matching local kernel and modules pass the build.
 UPDATES = {
+    198: (197, "7.4.0-rc1-opd2515-maint14", "2bd2b082148b7da5392ac0622de945f81e919cf3f5d00f111e48529d45261bce"),
     196: (195, "7.4.0-rc1-opd2515-maint12", "68854e923e5f92f8506c545f51cf37b01c1e8947d41f2829c8b8ed51e6bc6c2d"),
     197: (195, "7.4.0-rc1-opd2515-maint13", "44a33c9c1a6a5ac0e2ba2425c730063329c9008dc4b3288d2442786056fd7e8c"),
 }
@@ -108,12 +109,19 @@ def stage(native, prepared, output, candidate):
         (boot / ENTRY).parent.mkdir(parents=True)
         (boot / ENTRY).write_bytes(menu(candidate))
         config = REPO / "armada/device-config"
-        for name, accepted in DESKTOP.items():
-            before["root/" + name] = accepted
-            target = root / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(config / target.name, target)
-        executable = ["root/" + BLUETOOTH]
+        # Preserve the exact desktop from #197 while isolating the display driver.
+        if previous == 197:
+            for name in (*DESKTOP, GAMESCOPE, SESSION):
+                source = "opd2515-gamescope-session" if name == SESSION else Path(name).name
+                before["root/" + name] = [digest((config / source).read_bytes())]
+            executable = []
+        else:
+            for name, accepted in DESKTOP.items():
+                before["root/" + name] = accepted
+                target = root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(config / target.name, target)
+            executable = ["root/" + BLUETOOTH]
         if candidate == 197:
             # Never replace an existing local Steam session or compositor wrapper.
             for name, source in ((GAMESCOPE, "opd2515-gamescope"), (SESSION, "opd2515-gamescope-session")):

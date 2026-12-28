@@ -22,7 +22,7 @@ LAB = INSPECT["LAB"]
 READER = HERE.parent / "armada/early-boot/sources/bin/read-armada-root-config"
 MENU = "esp/" + LAB["ENTRY"]
 EFI = "esp/EFI/Armada/"
-OLD_INDEX = "root/usr/lib/modules/7.4.0-rc1-opd2515-maint11/modules.dep.bin"
+SOURCE_MODULES = INSPECT["SOURCE_MODULES"]
 SESSION = "root/" + STAGE["SESSION"]
 SESSION_DIRS = [str(Path(SESSION).parent.parent), str(Path(SESSION).parent)]
 BACKUP = ".armada-rollback"
@@ -95,10 +95,10 @@ def inventory(base, expected=None):
             raise ValueError(f"unexpected contents in {base.name}")
 
 
-def identity(work):
+def identity(work, previous):
     if b"ID=armada" not in local(work, "root/usr/lib/os-release").read_bytes().splitlines():
         raise ValueError("not an ArmadaOS copy")
-    if not local(work, OLD_INDEX).stat().st_size:
+    if not local(work, SOURCE_MODULES[previous] + "/modules.dep.bin").stat().st_size:
         raise ValueError("missing previous module index")
     cfg = local(work, EFI + "ArmadaRoot.cfg")
     # Reuse the boot parser. There are no block devices to compare UUIDs with.
@@ -134,7 +134,8 @@ def copy_file(source, target, owner, mode):
 
 class Update:
     def __init__(self, work, plan):
-        if plan["from"] != 195:
+        if (plan["from"] not in SOURCE_MODULES
+                or (plan["from"] == 197) != (plan["to"] == 198)):
             raise ValueError("unsupported source version")
         self.work = work
         self.backup = work / BACKUP
@@ -148,6 +149,10 @@ class Update:
         replaceable = {MENU, "esp/" + LAB["BOARD"]} | {"root/" + n for n in STAGE["DESKTOP"]}
         pair = {EFI + n for n in LAB["PAIRS"][plan["to"]]}
         additions = pair | {self.tree, SESSION, "root/" + STAGE["GAMESCOPE"]}
+        if plan["from"] == 197:
+            # The control changes only the pair, menu target and a private module tree.
+            replaceable = {MENU}
+            additions = pair | {self.tree}
         if (not self.replace <= replaceable or MENU not in self.replace
                 or not (pair | {self.tree}) <= self.add <= additions
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]*", plan["release"])
@@ -159,7 +164,7 @@ class Update:
         self.order = sorted((self.add | self.replace) - {MENU}) + [MENU]
 
     def base(self):
-        identity(self.work)
+        identity(self.work, self.plan["from"])
         pins = {"esp/" + p: [sha] for p, sha in LAB["menu_pins"](self.plan["from"]).items()}
         pins.update({EFI + p: [sha] for p, sha in LAB["BASE"].items()})
         pins.update(self.plan["required_sha256"])

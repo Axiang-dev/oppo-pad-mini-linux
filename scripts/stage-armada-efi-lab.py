@@ -7,6 +7,10 @@ from pathlib import Path
 
 # Exact local test baseline. Never ship the debug loader or device firmware.
 PAIRS = {
+    198: {
+        "NativeTest198.efi": "66c2d01166ca4abe144d53eda62ea8fe42e4fae9af409d21bf1f4352ed122731",
+        "NativeTest198.img": "dcae9fff65659cabd026935434d76237fa41b3318ac0b443e46b8544f200cb8a",
+    },
     197: {
         "NativeTest197.efi": "d439227016eaf57247da0a9e9d8f4f17f274863e790b02751836b753233b214d",
         "NativeTest197.img": "8a71dc46a132ec2899e5b6e13dba07a370be6e19be6a692fa6f2687bf2fc97e0",
