@@ -110,8 +110,9 @@ def stage(result, index, menu, package, output):
             or output.is_relative_to(HERE.parent)):
         raise ValueError("choose a new private directory outside this repository")
     verify_index(result, index)
-    release = json.loads(PIN.read_bytes())["release"] + "-efilab"
-    for name, sha in LAB["menu_pins"](196).items():
+    pin = json.loads(PIN.read_bytes())
+    release = pin["release"] + "-efilab"
+    for name, sha in LAB["menu_pins"](pin["build"]).items():
         LAB["verify"](local(menu / name), sha)
     LAB["verify"](result / "board.dtb", STUB["BOARD"])
     if STUB["check_layout"](result / "board.dtb"):

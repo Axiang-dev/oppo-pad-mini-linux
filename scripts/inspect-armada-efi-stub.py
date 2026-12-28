@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Inspect offline #196 EFI Stub inputs. Never produce an ESP or a boot entry."""
+"""Inspect native lab images for EFI Stub handoff constraints. Never produce an ESP or a boot entry."""
 
 import argparse
 import hashlib
@@ -16,7 +16,10 @@ HERE = Path(__file__).resolve().parent
 LAB = runpy.run_path(str(HERE / "stage-armada-efi-lab.py"))
 READER = HERE.parent / "armada/early-boot/sources/bin/read-armada-root-config"
 BOARD = LAB["SPLIT_BOARD"]
-RAMDISK = "f8eb8c59be843bf33001bc520ca0a4aff052dd8805c59ab8f55b1f9f30e90c24"
+RAMDISKS = {
+    196: "f8eb8c59be843bf33001bc520ca0a4aff052dd8805c59ab8f55b1f9f30e90c24",
+    197: "c0096481c5640c5f362766e703b93216bba4b9f40939d511f81baa1d13a952e8",
+}
 PAGE = 4096
 
 
@@ -65,8 +68,8 @@ def embedded_config(kernel):
     return start, config
 
 
-def inspect_kernel(kernel, board):
-    # Only called after checking the entire pinned #196 image.
+def inspect_kernel(kernel, board, candidate=196):
+    # Only called after checking the entire pinned native image.
     if kernel.count(board) != 1:
         raise ValueError("wrong built-in DTB")
     start, config = embedded_config(kernel)
@@ -77,9 +80,9 @@ def inspect_kernel(kernel, board):
         if match.start() == start:
             continue
         data = zlib.decompress(kernel[match.start():], wbits=31)
-        if digest(data) == RAMDISK and READER.read_bytes() in data:
+        if digest(data) == RAMDISKS[candidate] and READER.read_bytes() in data:
             return next(line for line in config if line.startswith("CONFIG_CMDLINE="))
-    raise ValueError("missing #196 built-in initramfs or root reader")
+    raise ValueError("missing matching built-in initramfs or root reader")
 
 
 def check_layout(dtb):
@@ -153,10 +156,10 @@ def inspect_package(package):
     return radio_initrd(files)
 
 
-def inspect(native, prepared, board, package=None):
+def inspect(native, prepared, board, package=None, candidate=196):
     menu = local(prepared / LAB["BOARD"])
-    pins = LAB["menu_pins"](196 if digest(menu.read_bytes()) == BOARD else 195)
-    for base, pins in ((native, LAB["BASE"] | LAB["PAIRS"][196]), (prepared, pins)):
+    pins = LAB["menu_pins"](195 if candidate == 196 and digest(menu.read_bytes()) != BOARD else candidate)
+    for base, pins in ((native, LAB["BASE"] | LAB["PAIRS"][candidate]), (prepared, pins)):
         for name, sha in pins.items():
             LAB["verify"](local(base / name), sha)
     LAB["verify"](local(board), BOARD)
@@ -167,8 +170,8 @@ def inspect(native, prepared, board, package=None):
         print(f"Menu DTB overlaps {overlap} bytes of GPU microcode. Keep it out of direct boot.")
     else:
         print("Menu and kernel use the same board tree with separate GPU microcode.")
-    kernel = unwrap((native / "NativeTest196.img").read_bytes())
-    cmdline = inspect_kernel(kernel, board.read_bytes())
+    kernel = unwrap((native / f"NativeTest{candidate}.img").read_bytes())
+    cmdline = inspect_kernel(kernel, board.read_bytes(), candidate)
     print(f"ARM64 EFI Stub, {len(kernel)} bytes, SHA-256 {digest(kernel)}")
     print(f"Embedded board, initramfs and root reader verified. Forced {cmdline}")
     if package is not None:
@@ -189,6 +192,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("native", "prepared", "board"):
         parser.add_argument("--" + name, type=Path, required=True)
+    parser.add_argument("--candidate", type=int, choices=sorted(RAMDISKS), default=196)
     parser.add_argument("--package", type=Path, help="optional private offline installer package")
     try:
         inspect(**vars(parser.parse_args()))

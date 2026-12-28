@@ -44,7 +44,9 @@ class StubInputs(unittest.TestCase):
         config = (b"CONFIG_EFI_STUB=y\nCONFIG_ARM64_BUILTIN_FDT=y\nCONFIG_CMDLINE_FORCE=y\n"
                   b"CONFIG_BLK_DEV_INITRD=y\nCONFIG_CMDLINE=fixture\n")
         kernel = board + b"IKCFG_ST" + gzip.compress(config) + b"IKCFG_ED"
-        with patch.dict(stub["inspect_kernel"].__globals__, RAMDISK=stub["digest"](ramdisk)):
+        with patch.dict(stub["RAMDISKS"], {196: stub["digest"](ramdisk)}):
+            with self.assertRaises(ValueError):
+                stub["inspect_kernel"](kernel + gzip.compress(ramdisk), board, candidate=197)
             self.assertEqual(stub["inspect_kernel"](kernel + gzip.compress(ramdisk), board),
                              "CONFIG_CMDLINE=fixture")
             with self.assertRaises(ValueError):
