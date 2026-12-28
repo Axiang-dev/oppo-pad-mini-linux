@@ -1,0 +1,32 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+# gamescope-session-plus starts Steam separately. Keep this process as the
+# compositor PID so the stock startup timeout and shutdown signals still work.
+set -eu
+
+for arg in "$@"; do
+    case "$arg" in
+        --help|--version|--prefer-vk-device|--prefer-vk-device=*|--)
+            exec /usr/bin/gamescope "$@" ;;
+    esac
+done
+
+# #194 rejected this Stable 26.2.6 build on Adreno 829 and enumerated the
+# GPU with Devel. Reconsider after either package or manifest changes.
+pinned_turnip() {
+    sha256sum --check --status - <<'DIGESTS'
+57af6f7906b117d8ddf3b6605db8e46ac1afd7b13e0dffd19906c0b4deeb17c1  /usr/lib64/libvulkan_freedreno.so
+662b040fa38195bfbd5c66536e00445ac7e6869cf7fd1163d39881aa684f8cf3  /usr/share/vulkan/icd.d/freedreno_icd.aarch64.json
+c6385eb288179ad9aa59227401d0dbc3b86f6c84752c645ef38c7ab3a470973b  /usr/share/armada/turnip/devel/icd.aarch64.json
+691ed769760a7e25eab870bb3c6b6ecfe532920ce61e640873b6566b8ab18bd7  /usr/share/armada/turnip/devel/aarch64/libvulkan_freedreno.so
+DIGESTS
+}
+
+if [[ ${GAMESCOPE_INTERNAL_DEVICE_ID-} == oppo-pad-mini &&
+      ! -v VK_DRIVER_FILES && ! -v VK_ICD_FILENAMES && ! -v VK_ADD_DRIVER_FILES &&
+      ! -v VK_LOADER_DRIVERS_SELECT && ! -v VK_LOADER_DRIVERS_DISABLE &&
+      ! -v VK_LOADER_DRIVERS_FORCE ]] && pinned_turnip; then
+    export VK_DRIVER_FILES=/usr/share/armada/turnip/devel/icd.aarch64.json
+    export VK_ICD_FILENAMES=$VK_DRIVER_FILES
+fi
+exec /usr/bin/gamescope "$@"

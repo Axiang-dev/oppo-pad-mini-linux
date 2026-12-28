@@ -38,6 +38,37 @@ DESKTOP_MARKERS = {
 }
 BOOTSTRAP_SHA256 = "988e2d474ba892f9a897012dde97c6faf2ffa0956b48b3def61f129744f1e415"
 
+# The hook relies on this launcher's configuration order and FIFO timeout.
+GAMESCOPE_INPUTS = {
+    "usr/share/gamescope-session-plus/gamescope-session-plus": "6854e3d21fd410fb65d884adae7157bb2a21844a0149b83f8012efa07300010e",
+    "usr/share/gamescope-session-plus/sessions.d/steam": "fc74b27718e6e3405a80eea26c85ccd1cde4b89fd932af968ba347346b7192df",
+}
+
+
+def gamescope_changes(root):
+    # A device-only tree has no Gamescope session. Never put a session file
+    # in the boot add-on, which is unpacked before we can inspect local /etc.
+    if not (root / "usr/share/gamescope-session-plus").exists():
+        return []
+    session = root / "etc/gamescope-session-plus/sessions.d/steam"
+    for directory in (session.parent.parent, session.parent):
+        if directory.is_symlink() or (directory.exists() and not directory.is_dir()):
+            raise ValueError("unexpected Gamescope configuration directory")
+    if session.is_symlink() or session.resolve() != session or (session.exists() and not session.is_file()):
+        raise ValueError("unexpected Gamescope session path")
+    defaults = (PROFILE.parent / "opd2515-gamescope-session").read_bytes()
+    if session.exists() and session.read_bytes() != defaults:
+        return []  # A local system configuration takes precedence over our defaults.
+
+    for name, digest in GAMESCOPE_INPUTS.items():
+        if hashlib.sha256(checked_file(root, name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"review changed Gamescope session input: {name}")
+    helper = checked_file(root, "usr/libexec/armada/opd2515-gamescope", optional=True)
+    wrapper = (PROFILE.parent / helper.name).read_bytes()
+    if helper.exists() and helper.read_bytes() != wrapper:
+        raise ValueError("conflicting OPD2515 Gamescope helper")
+    return [(helper, wrapper, 0o755), (session, defaults, 0o644)]
+
 
 def desktop_changes(root):
     directory = root / "var/home/armada/.config/armada"
@@ -114,8 +145,16 @@ def stage(root: Path) -> None:
     if override.exists() and override.read_bytes() != content:
         raise ValueError("conflicting handheld module override in the offline rootfs")
 
-    # Validate all markers before writes. Fresh roots need no user files.
-    for change in desktop_changes(root):
+    # Validate both sets of changes before writing any device settings.
+    desktop = desktop_changes(root)
+    gamescope = gamescope_changes(root)
+    for path, data, mode in gamescope:
+        for directory in (path.parent.parent, path.parent):
+            if not directory.exists():
+                directory.mkdir()
+                directory.chmod(0o755)  # Both image builders use umask 077.
+        install(path, data, mode)
+    for change in desktop:
         install(*change)
     install(override, content, 0o644)
     # Publish the case entry last. Stock devices and their profiles stay intact.

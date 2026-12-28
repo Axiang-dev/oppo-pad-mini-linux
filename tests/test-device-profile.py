@@ -118,6 +118,75 @@ class DeviceProfile(unittest.TestCase):
         self.assertEqual(self.handheld.read_bytes(), HANDHELD)
         self.assertFalse(self.target.exists())
 
+    def gamescope_fixture(self):
+        pins = {}
+        for name in stage.GAMESCOPE_INPUTS:
+            path = self.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(name.encode())
+            pins[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        mock = patch.object(stage, "GAMESCOPE_INPUTS", pins)
+        mock.start()
+        self.addCleanup(mock.stop)
+        return self.env.parent / "opd2515-gamescope", self.root / "etc/gamescope-session-plus/sessions.d/steam"
+
+    def test_gamescope_session_and_cached_base(self):
+        helper, session = self.gamescope_fixture()
+        user = self.root / "var/home/armada/.config/gamescope-session-plus/sessions.d/steam"
+        user.parent.mkdir(parents=True)
+        user.write_bytes(b"TOUCH_MODE=1\n")
+        old = os.umask(0o077)
+        try:
+            stage.stage(self.root)
+            before = [path.stat().st_ino for path in (helper, session)]
+            stage.stage(self.root)
+        finally:
+            os.umask(old)
+        self.assertEqual(before, [path.stat().st_ino for path in (helper, session)])
+        self.assertEqual(helper.read_bytes(), (stage.PROFILE.parent / helper.name).read_bytes())
+        self.assertEqual(session.read_bytes(), (stage.PROFILE.parent / "opd2515-gamescope-session").read_bytes())
+        for path in (helper, session.parent, session.parent.parent):
+            self.assertEqual(path.stat().st_mode & 0o777, 0o755)
+        self.assertEqual(session.stat().st_mode & 0o777, 0o644)
+        self.assertEqual(user.read_bytes(), b"TOUCH_MODE=1\n")
+
+    def test_keep_custom_gamescope_session(self):
+        helper, session = self.gamescope_fixture()
+        session.parent.mkdir(parents=True)
+        session.write_bytes(b"GAMESCOPE_BIN=/opt/custom\n")
+        session.chmod(0o600)
+        stage.stage(self.root)
+        self.assertEqual(session.read_bytes(), b"GAMESCOPE_BIN=/opt/custom\n")
+        self.assertEqual(session.stat().st_mode & 0o777, 0o600)
+        self.assertFalse(helper.exists())
+
+    def test_gamescope_reject_redirected_targets_and_changed_launcher(self):
+        helper, session = self.gamescope_fixture()
+        session.parent.mkdir(parents=True)
+        elsewhere = self.root / "elsewhere"
+        elsewhere.mkdir()
+        for path in (helper, session, session.parent, session.parent.parent):
+            with self.subTest(path=path):
+                if path.is_dir():
+                    path.rmdir()
+                path.symlink_to(elsewhere)
+                with self.assertRaises(ValueError):
+                    stage.stage(self.root)
+                path.unlink()
+                self.assertEqual(list(elsewhere.iterdir()), [])
+                self.assertFalse(helper.exists())
+                self.assertFalse(self.target.exists())
+        helper.write_bytes(b"local")
+        with self.assertRaises(ValueError):
+            stage.stage(self.root)
+        self.assertEqual(helper.read_bytes(), b"local")
+        helper.unlink()
+        (self.root / next(iter(stage.GAMESCOPE_INPUTS))).write_bytes(b"drift")
+        with self.assertRaises(ValueError):
+            stage.stage(self.root)
+        self.assertFalse(helper.exists())
+        self.assertFalse(session.exists())
+
     def test_cpu_presets_and_identity_only_cache(self):
         old = stage.PROFILE.read_bytes().split(b"\n\n", 1)[0] + b"\n"
         self.assertEqual(hashlib.sha256(old).hexdigest(), stage.IDENTITY_SHA256)
