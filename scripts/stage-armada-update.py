@@ -12,14 +12,18 @@ import tarfile
 import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
-LAB = runpy.run_path(str(REPO / "scripts/stage-armada-efi-lab.py"))
+INSPECT = runpy.run_path(str(REPO / "scripts/inspect-armada-update.py"))
+LAB = INSPECT["LAB"]
 ENTRY = LAB["ENTRY"]
 # Only add an edge after the matching local kernel and modules pass the build.
 UPDATES = {
     196: (195, "7.4.0-rc1-opd2515-maint12", "68854e923e5f92f8506c545f51cf37b01c1e8947d41f2829c8b8ed51e6bc6c2d"),
+    197: (195, "7.4.0-rc1-opd2515-maint13", "44a33c9c1a6a5ac0e2ba2425c730063329c9008dc4b3288d2442786056fd7e8c"),
 }
 # #195 desktop files. Abort on a locally customized target.
 BLUETOOTH = "etc/opd2515/bluetooth-address-setup"
+GAMESCOPE = "usr/libexec/armada/opd2515-gamescope"
+SESSION = "etc/gamescope-session-plus/sessions.d/steam"
 DESKTOP = {
     BLUETOOTH: [
         "cc85d7c6f10dc3f9a048826c4f5c237aa4ddcff65ef6cceb297c3669a62734a8",
@@ -103,21 +107,34 @@ def stage(native, prepared, output, candidate):
             absent.append("esp/EFI/Armada/" + name)
         (boot / ENTRY).parent.mkdir(parents=True)
         (boot / ENTRY).write_bytes(menu(candidate))
+        config = REPO / "armada/device-config"
         for name, accepted in DESKTOP.items():
             before["root/" + name] = accepted
             target = root / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(REPO / "armada/device-config" / target.name, target)
+            shutil.copyfile(config / target.name, target)
+        executable = ["root/" + BLUETOOTH]
+        if candidate == 197:
+            # Never replace an existing local Steam session or compositor wrapper.
+            for name, source in ((GAMESCOPE, "opd2515-gamescope"), (SESSION, "opd2515-gamescope-session")):
+                target = root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(config / source, target)
+                absent.append("root/" + name)
+            executable.append("root/" + GAMESCOPE)
         files = sorted(p for p in delta.rglob("*") if p.is_file())
         for p in delta.rglob("*"):
-            p.chmod(0o755 if p.is_dir() or p == root / BLUETOOTH else 0o644)
+            p.chmod(0o755 if p.is_dir() or p.relative_to(delta).as_posix() in executable else 0o644)
         # These are constraints for a later, independently authorized install.
         # This tool never mounts a partition or writes to a tablet.
         plan = {"from": previous, "to": candidate, "release": release,
                 "required_sha256": before, "must_be_absent": absent,
-                "executable": ["root/" + BLUETOOTH],
+                "executable": executable,
                 "files": {p.relative_to(delta).as_posix(): digest(p.read_bytes()) for p in files}}
-        (delta / "plan.json").write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n")
+        raw = (json.dumps(plan, indent=2, sort_keys=True) + "\n").encode("utf-8")
+        if candidate == 196 and digest(raw) != INSPECT["PLANS"][196]:
+            raise ValueError("sources differ from archived #196; use its preserved delta or build #197")
+        (delta / "plan.json").write_bytes(raw)
         delta.chmod(0o700)
         delta.rename(output)
     return plan

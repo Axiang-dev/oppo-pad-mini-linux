@@ -13,6 +13,8 @@ lab = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/stage-ar
 pairs = lab["LAB"]["PAIRS"]
 digest = lab["digest"]
 entry = lab["ENTRY"]
+assert lab["UPDATES"][197][:2] == (195, "7.4.0-rc1-opd2515-maint13")
+reader = lab["INSPECT"]
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp)
     out = path / "out"
@@ -27,9 +29,9 @@ with tempfile.TemporaryDirectory() as tmp:
         pins[name] = digest(b"file")
     pins[lab["LAB"]["BOARD"]] = digest(b"old menu tree")
     (path / entry).parent.mkdir(parents=True)
-    (path / entry).write_bytes(lab["menu"](951))
+    (path / entry).write_bytes(lab["menu"](197))
     pairs[195] = {"old.efi": digest(b"old")}
-    pairs[951] = {"test.efi": digest(b"efi"), "test.img": digest(b"img")}
+    pairs[197] = {"test.efi": digest(b"efi"), "test.img": digest(b"img")}
     (path / "test.efi").write_bytes(b"efi")
     (path / "test.img").write_bytes(b"img")
 
@@ -42,11 +44,11 @@ with tempfile.TemporaryDirectory() as tmp:
                     if name == extra:
                         member.type = kind
                     tar.addfile(member, io.BytesIO(b"x"))
-        lab["UPDATES"][951] = (195, "synthetic", digest(archive.read_bytes()))
+        lab["UPDATES"][197] = (195, "synthetic", digest(archive.read_bytes()))
 
     def reject():
         try:
-            lab["stage"](path, path, out, 951)
+            lab["stage"](path, path, out, 197)
         except (ValueError, FileExistsError):
             return
         raise AssertionError("unsafe update accepted")
@@ -67,31 +69,48 @@ with tempfile.TemporaryDirectory() as tmp:
     (path / entry).write_bytes(lab["menu"](195))
     reject()
     assert not out.exists()
-    (path / entry).write_bytes(lab["menu"](951))
-    plan = lab["stage"](path, path, out, 951)
+    # Even a valid module archive and EFI pair cannot authorize changing #196.
+    (path / entry).write_bytes(lab["menu"](196))
+    with patch.dict(lab["UPDATES"], {196: lab["UPDATES"][197]}), patch.dict(pairs, {196: pairs[197]}):
+        try:
+            lab["stage"](path, path, out, 196)
+        except ValueError as exc:
+            assert "archived #196" in str(exc)
+        else:
+            raise AssertionError("published a new manifest under an archived number")
+    assert not out.exists()
+    (path / entry).write_bytes(lab["menu"](197))
+    plan = lab["stage"](path, path, out, 197)
     board = "esp/" + lab["LAB"]["BOARD"]
+    gamescope = "root/usr/libexec/armada/opd2515-gamescope"
+    session = "root/etc/gamescope-session-plus/sessions.d/steam"
     assert plan["required_sha256"][board] == [digest(b"old menu tree"), digest(b"file")]
     assert set(plan["files"]) == {board, "esp/" + entry, "esp/EFI/Armada/test.efi", "esp/EFI/Armada/test.img",
                                   "root/usr/" + prefix + "/kernel/hub.ko", "root/usr/" + prefix + "/modules.dep.bin",
                                   "root/usr/libexec/armada/opd2515-power.py", "root/" + lab["BLUETOOTH"],
-                                  "root/etc/opd2515/turnip-proton.py", "root/etc/systemd/system/opd2515-turnip.path"}
-    assert "root/usr/" + prefix in plan["must_be_absent"]
-    assert plan["executable"] == ["root/" + lab["BLUETOOTH"]]
-    assert (out / plan["executable"][0]).stat().st_mode & 0o777 == 0o755
+                                  "root/etc/opd2515/turnip-proton.py", "root/etc/systemd/system/opd2515-turnip.path",
+                                  gamescope, session}
+    assert set(plan["must_be_absent"]) == {"root/usr/" + prefix, gamescope, session,
+                                           "esp/EFI/Armada/test.efi", "esp/EFI/Armada/test.img"}
+    assert plan["executable"] == ["root/" + lab["BLUETOOTH"], gamescope]
+    assert all((out / name).stat().st_mode & 0o777 == 0o755 for name in plan["executable"])
+    assert (out / session).stat().st_mode & 0o777 == 0o644
+    config = lab["REPO"] / "armada/device-config"
+    assert (out / gamescope).read_bytes() == (config / "opd2515-gamescope").read_bytes()
+    assert (out / session).read_bytes() == (config / "opd2515-gamescope-session").read_bytes()
     power = "root/usr/libexec/armada/opd2515-power.py"
     assert plan["files"][power] not in plan["required_sha256"][power]
     assert plan["required_sha256"]["esp/" + entry] == [digest(lab["menu"](195))]
     assert all(digest((out / p).read_bytes()) == d for p, d in plan["files"].items())
     reject()
-    reader = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/inspect-armada-update.py"))
-    reader["PLANS"][951] = digest((out / "plan.json").read_bytes())
-    verified, sizes = reader["verify_delta"](out, 951)
-    assert plan == verified and sizes["esp"] == len(lab["menu"](951)) + 10
+    reader["PLANS"][197] = digest((out / "plan.json").read_bytes())
+    verified, sizes = reader["verify_delta"](out, 197)
+    assert plan == verified and sizes["esp"] == len(lab["menu"](197)) + 10
     assert sizes["root"] > 0
 
     def refuse_read():
         try:
-            reader["verify_delta"](out, 951)
+            reader["verify_delta"](out, 197)
         except ValueError:
             return
         raise AssertionError("tampered update accepted")
@@ -105,6 +124,9 @@ with tempfile.TemporaryDirectory() as tmp:
     refuse_read()
     image.unlink()
     image.write_bytes(b"img")
+    (path / "alias").hardlink_to(image)
+    refuse_read()
+    (path / "alias").unlink()
     (out / "extra").touch()
     refuse_read()
     (out / "extra").unlink()
@@ -118,6 +140,9 @@ with tempfile.TemporaryDirectory() as tmp:
     assert all(f"check_hash {name} " in query for name in plan["required_sha256"])
     assert all("esp/EFI/Armada/" + name in query for name in reader["LAB"]["RADIO"])
     assert all("test ! -e " + name in query for name in plan["must_be_absent"])
+    parents = [Path(session).parent.parent, Path(session).parent]
+    for parent in parents:
+        assert query.index(f"test ! -L {parent} &&") < query.index(f"test ! -e {session} &&")
 
     # Run the exact configuration parser shipped in the initramfs.
     # Identity checks against block devices are outside this isolated section.

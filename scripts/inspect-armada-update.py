@@ -4,7 +4,7 @@
 import argparse
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import runpy
 import shlex
@@ -15,28 +15,37 @@ HERE = Path(__file__).resolve().parent
 LAB = runpy.run_path(str(HERE / "stage-armada-efi-lab.py"))
 COLOR = runpy.run_path(str(HERE / "collect-opd2515-coloros.py"))
 # Pin the whole plan, including every module, old-file allowlist and absent path.
-PLANS = {196: "e6ab56c4be6b8759a5165027c31e283bcd08fcc55866810886635d234e675133"}
+PLANS = {
+    196: "e6ab56c4be6b8759a5165027c31e283bcd08fcc55866810886635d234e675133",
+    197: "adefbbdad74a00ae86f94452c521235776d96e308d421c80b4600e10f68f1c59",
+}
 
 
-def verify_delta(directory, candidate):
+def read_plan(directory, candidate):
     manifest = directory / "plan.json"
-    if directory.is_symlink() or manifest.is_symlink():
-        raise ValueError("linked update root or manifest")
+    if (directory.is_symlink() or manifest.is_symlink() or not manifest.is_file()
+            or manifest.stat().st_nlink != 1):
+        raise ValueError("linked update root or invalid manifest")
     raw = manifest.read_bytes()
     if hashlib.sha256(raw).hexdigest() != PLANS.get(candidate):
         raise ValueError("unknown or modified update plan")
     plan = json.loads(raw)
     if plan["to"] != candidate:
         raise ValueError("wrong update target")
+    return plan
+
+
+def verify_delta(directory, candidate):
+    plan = read_plan(directory, candidate)
     remaining = set(plan["files"])
     sizes = {"esp": 0, "root": 0}
     for path in directory.rglob("*"):
         name = path.relative_to(directory).as_posix()
         if path.is_symlink():
             raise ValueError(f"linked update path {name}")
-        if path == manifest or path.is_dir():
+        if name == "plan.json" or path.is_dir():
             continue
-        if name not in remaining or not path.is_file():
+        if name not in remaining or not path.is_file() or path.stat().st_nlink != 1:
             raise ValueError(f"unexpected update object {name}")
         LAB["verify"](path, plan["files"][name])
         remaining.remove(name)
@@ -114,7 +123,16 @@ def probe(plan):
     lines = [MOUNT.replace("__READ_ROOT_CONFIG__", parser.read_text(encoding="utf-8"))]
     if plan["from"] == 195:
         modules = "root/usr/lib/modules/7.4.0-rc1-opd2515-maint11"
-        lines += [f"test ! -L {modules}", f"test -s {modules}/modules.dep.bin"]
+        lines += [f"test ! -L {modules}", f"test ! -L {modules}/modules.dep.bin",
+                  f"test -f {modules}/modules.dep.bin", f"test -s {modules}/modules.dep.bin"]
+    # Gamescope's two configuration directories can be missing on #195.
+    # Reject an alias or a non-directory before testing a child for absence.
+    parents = {str(parent) for name in plan["must_be_absent"]
+               for parent in PurePosixPath(name).parents if len(parent.parts) > 1}
+    for parent in sorted(parents):
+        p = shlex.quote(parent)
+        lines.append(f'test ! -L {p} && {{ test ! -e {p} || test -d {p}; }} || '
+                     f'{{ echo "occupied "{p}; exit 1; }}')
     for path, allowed in pins.items():
         lines.append(shlex.join(["check_hash", path, *allowed]))
     for path in plan["must_be_absent"]:
