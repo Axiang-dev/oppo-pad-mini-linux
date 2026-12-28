@@ -134,8 +134,10 @@ def copy_file(source, target, owner, mode):
 
 class Update:
     def __init__(self, work, plan):
-        if (plan["from"] not in SOURCE_MODULES
-                or (plan["from"] == 197) != (plan["to"] == 198)):
+        # Only adjacent display comparisons can use the preserved desktop.
+        source = plan["from"]
+        expected = STAGE["UPDATES"].get(plan["to"])
+        if source not in SOURCE_MODULES or expected is None or source != expected[0]:
             raise ValueError("unsupported source version")
         self.work = work
         self.backup = work / BACKUP
@@ -149,7 +151,7 @@ class Update:
         replaceable = {MENU, "esp/" + LAB["BOARD"]} | {"root/" + n for n in STAGE["DESKTOP"]}
         pair = {EFI + n for n in LAB["PAIRS"][plan["to"]]}
         additions = pair | {self.tree, SESSION, "root/" + STAGE["GAMESCOPE"]}
-        if plan["from"] == 197:
+        if source in (197, 198):
             # The control changes only the pair, menu target and a private module tree.
             replaceable = {MENU}
             additions = pair | {self.tree}

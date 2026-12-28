@@ -129,6 +129,21 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "maint13/modules.dep.bin" in query198 and "maint11/modules.dep.bin" not in query198
     assert "test ! -L root/etc/gamescope-session-plus/sessions.d" in query198
     subprocess.run(["sh", "-n"], input=query198, text=True, check=True)
+    assert lab["UPDATES"][199][:2] == (198, "7.4.0-rc1-opd2515-maint15")
+    (path / entry).write_bytes(lab["menu"](199))
+    (path / "panel.efi").write_bytes(b"loader")
+    (path / "panel.img").write_bytes(b"panel")
+    pairs[199] = {"panel.img": digest(b"panel"), "panel.efi": digest(b"loader")}
+    lab["UPDATES"][199] = (198, "synthetic", digest(archive.read_bytes()))
+    timing = lab["stage"](path, path, path / "timing", 199)
+    assert timing["required_sha256"]["esp/" + entry] == [digest(lab["menu"](198))]
+    assert timing["executable"] == [] and len(timing["files"]) == 5
+    assert board not in timing["files"]
+    for name in [gamescope, session, *("root/" + f for f in lab["DESKTOP"])]:
+        assert timing["required_sha256"][name] == [plan["files"][name]]
+    query199 = reader["probe"](timing)
+    assert "maint14/modules.dep.bin" in query199 and "maint13/modules.dep.bin" not in query199
+    subprocess.run(["sh", "-n"], input=query199, text=True, check=True)
     (path / entry).write_bytes(lab["menu"](197))
 
     def refuse_read():

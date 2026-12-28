@@ -16,6 +16,7 @@ LAB = runpy.run_path(str(HERE / "stage-armada-efi-lab.py"))
 COLOR = runpy.run_path(str(HERE / "collect-opd2515-coloros.py"))
 # Pin the whole plan, including every module, old-file allowlist and absent path.
 PLANS = {
+    199: "e029006b643d3871c017ba849aa520a4010765f4903a4b26f80da68283881556",
     198: "26b108d95e0facafce93cb2c00a683b025ac59977f7c9a612a88c8e09aa0670d",
     196: "e6ab56c4be6b8759a5165027c31e283bcd08fcc55866810886635d234e675133",
     197: "adefbbdad74a00ae86f94452c521235776d96e308d421c80b4600e10f68f1c59",
@@ -23,6 +24,7 @@ PLANS = {
 
 
 SOURCE_MODULES = {
+    198: "root/usr/lib/modules/7.4.0-rc1-opd2515-maint14",
     195: "root/usr/lib/modules/7.4.0-rc1-opd2515-maint11",
     197: "root/usr/lib/modules/7.4.0-rc1-opd2515-maint13",
 }

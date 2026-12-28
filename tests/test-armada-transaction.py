@@ -61,6 +61,9 @@ class OfflineUpdate(unittest.TestCase):
                            PAIRS={951: {key: sha(data) for key, data in pair.items()}})
         stubs.start()
         self.addCleanup(stubs.stop)
+        targets = patch.dict(TX["STAGE"]["UPDATES"], {951: (195, "fixture", "")})
+        targets.start()
+        self.addCleanup(targets.stop)
         desktop = {"root/" + n for n in TX["STAGE"]["DESKTOP"]}
         old = {**{n: b"desktop" for n in desktop}, BOARD: b"manager", MENU: menu(195),
                EFI + "NativeTest195.efi": b"old loader", EFI + "NativeTest195.img": b"old kernel"}
@@ -163,6 +166,18 @@ class OfflineUpdate(unittest.TestCase):
         with self.assertRaises((OSError, ValueError)):
             update.preflight()
         put(self.work, TX["SOURCE_MODULES"][197] + "/modules.dep.bin", b"index")
+        update.preflight()
+        lab["PAIRS"][199] = lab["PAIRS"][951]
+        for previous, target in ((197, 199), (198, 198), (195, 199), (198, 951), (195, 999)):
+            with self.assertRaises(ValueError):
+                TX["Update"](self.work, {**self.plan, "from": previous, "to": target})
+        # Require the immediate predecessor's index even with older modules present.
+        self.plan["from"], self.plan["to"] = 198, 199
+        update = TX["Update"](self.work, self.plan)
+        self.assertEqual(update.replace, {MENU})
+        with self.assertRaises((OSError, ValueError)):
+            update.preflight()
+        put(self.work, TX["SOURCE_MODULES"][198] + "/modules.dep.bin", b"index")
         update.preflight()
         (self.work / HELPER).write_bytes(b"local override")
         with self.assertRaises(ValueError):
