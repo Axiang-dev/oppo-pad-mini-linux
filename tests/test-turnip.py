@@ -93,7 +93,7 @@ with tempfile.TemporaryDirectory() as tmp:
         return game.env, argv[1:], config["user_settings"]
 
     # Keep manual display, D3D and queue options independent of each other.
-    manual = [r"C:\games\Swarm.EXE", "-FULLSCREEN", "-width", "1920", "-height", "1080",
+    manual = [r"games\Swarm.EXE", "-FULLSCREEN", "-width", "1920", "-height", "1080",
               "-d3d9ex", "+mat_queue_mode", "2"]
     for inherited, session in (({"TU_DEBUG": "gmem"}, {}), ({}, {"TU_DEBUG": ""})):
         env, argv, overrides = launch("630", manual, inherited, session)
