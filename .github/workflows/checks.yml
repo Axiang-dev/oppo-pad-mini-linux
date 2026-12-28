@@ -45,9 +45,11 @@ jobs:
           python3 -B tests/test-opd2515-performance.py
           python3 -B tests/test-touch-start.py
           python3 -B tests/check-armada-update.py
+          python3 -B tests/test-armada-transaction.py
           python3 -B tests/test-armada-ci-locks.py
           python3 -B tests/test-speaker-hardware.py
           bash tests/test-armada-sessions.sh
+          bash tests/test-armada-gamescope.sh
           bash tests/test-armada-governors.sh
           bash tests/test-armada-mesa.sh
 
