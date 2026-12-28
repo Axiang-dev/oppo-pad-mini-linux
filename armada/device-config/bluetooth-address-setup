@@ -49,12 +49,19 @@ def exchange(channel, command, index, limit, payload=b""):
             return status, message[HEADER.size + REPLY.size:]
 
 
-def onboard_controller():
+def onboard_controller(root=Path("/sys/class/bluetooth")):
     matches = []
-    for device in Path("/sys/class/bluetooth").glob("hci*"):
+    for device in root.glob("hci*"):
         found = re.fullmatch(r"hci([0-9]+)", device.name)
-        if found and "898000.serial" in device.resolve().parts:
-            matches.append(int(found[1]))
+        if not found:
+            continue
+        try:
+            target = device.resolve(strict=True)
+            if "898000.serial" in target.parts:
+                # A replacement controller may reuse the same management index.
+                matches.append((int(found[1]), target.stat().st_ino))
+        except FileNotFoundError:
+            continue  # The HCI was removed during enumeration.
     if len(matches) > 1:
         raise ValueError("More than one onboard Bluetooth controller")
     return matches[0] if matches else None
@@ -70,36 +77,51 @@ def factory_address(path):
     return address[::-1]
 
 
+def ready(channel, controller, expected, limit, sent):
+    index, _ = controller
+    status, info = exchange(channel, READ_INFO, index, min(limit, monotonic() + 2))
+    if status == 0:
+        if len(info) < 6:
+            raise ValueError("Truncated Bluetooth controller information")
+        if controller != onboard_controller():
+            return False
+        reported = info[:6]
+        if reported != expected and reported != bytes(6):
+            raise ValueError("Onboard Bluetooth controller already has another address")
+        return reported == expected
+    if status != INVALID_INDEX:
+        raise ValueError(f"Cannot read onboard Bluetooth controller (status {status:#04x})")
+    if controller in sent:
+        return False  # The kernel can hide the controller during initialization.
+
+    status, config = exchange(channel, READ_CONFIG, index, min(limit, monotonic() + 2))
+    if status == INVALID_INDEX:
+        return False
+    if status or len(config) != 10:
+        raise ValueError("Could not read onboard Bluetooth configuration")
+    supported, missing = unpack_from("<II", config, 2)
+    if not supported & PUBLIC_ADDRESS_OPTION or missing != PUBLIC_ADDRESS_OPTION:
+        return False
+    # A USB adapter could have taken over the index during READ_CONFIG.
+    if controller != onboard_controller():
+        return False
+    status, result = exchange(channel, SET_PUBLIC_ADDRESS, index,
+                              min(limit, monotonic() + 12), expected)
+    if status == INVALID_INDEX:
+        return False
+    if status or result != bytes(4):
+        raise ValueError("Could not configure the onboard Bluetooth address")
+    sent.add(controller)
+    return False  # Verify the address with READ_INFO before reporting success.
+
+
 def configure(channel, expected, timeout=50):
     limit = monotonic() + timeout
-    address_sent = False
+    sent = set()
     while monotonic() < limit:
-        index = onboard_controller()
-        if index is not None:
-            status, info = exchange(channel, READ_INFO, index, min(limit, monotonic() + 2))
-            if status == 0:
-                if len(info) < 6:
-                    raise ValueError("Truncated Bluetooth controller information")
-                reported = info[:6]
-                if reported == expected:
-                    return
-                if reported != bytes(6):
-                    raise ValueError("Onboard Bluetooth controller already has another address")
-            elif status != INVALID_INDEX:
-                raise ValueError(f"Cannot read onboard Bluetooth controller (status {status:#04x})")
-            elif not address_sent:
-                status, config = exchange(channel, READ_CONFIG, index, min(limit, monotonic() + 2))
-                if status != INVALID_INDEX:
-                    if status or len(config) != 10:
-                        raise ValueError("Could not read onboard Bluetooth configuration")
-                    supported, missing = unpack_from("<II", config, 2)
-                    if supported & PUBLIC_ADDRESS_OPTION and missing == PUBLIC_ADDRESS_OPTION:
-                        status, result = exchange(channel, SET_PUBLIC_ADDRESS, index,
-                                                  min(limit, monotonic() + 12), expected)
-                        if status or result != bytes(4):
-                            raise ValueError("Could not configure the onboard Bluetooth address")
-                        # Discover the index again after the kernel initializes the controller.
-                        address_sent = True
+        controller = onboard_controller()
+        if controller is not None and ready(channel, controller, expected, limit, sent):
+            return
         sleep(min(1, max(0, limit - monotonic())))
     raise TimeoutError("The onboard Bluetooth controller did not become ready")
 
