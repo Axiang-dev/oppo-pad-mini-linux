@@ -8,13 +8,161 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Native test 199
+
+**Local build only.** The tablet remains on [#198](#native-test-198).
+[Kernel #199](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/d9cdb3a1692c35d504dd579818e60ca52e1f6f5f)
+restores the XN254 post-command waits at zero-based indices 31 and 227.
+The stock panel definition at vendor revision
+`ffca906674b2711c412b1c54cbfead5ec88e2081` contains four 2,793-byte
+on-command streams. The fifth header byte encodes milliseconds.
+All four request 30 ms after `9d aa` and 120 ms after `11` (exit sleep).
+The 120 Hz table now matches all 238 command types, payloads and delays.
+The other rates differ at the refresh selector, index 83. This change
+leaves the existing refresh override and DSC parameters alone. The
+additional 150 ms applies only to full panel preparation. There is no
+device evidence yet that the waits prevent corruption.
+
+The native build used the same system inputs as #198, exported from
+`3e51a369fc90ff75ee092ab0bbacf85933c6573c`. Follow the
+[native build steps](#native-test-196) with `KBUILD_BUILD_VERSION=199`,
+`7.4.0-rc1-opd2515-maint15`, `NativeTest199` and `--candidate 199`.
+The resolved config differs from #198 only in the release suffix and
+local initramfs path. All four output hashes verified. Offline lookup
+resolved 17 module requests to 41 objects. Applying all 1,788 files to
+a private #198 fixture and rolling back restored the original bytes,
+modes and owners. The device tree and six desktop files stayed unchanged.
+No live update, cloud build or EFI Stub trial took place.
+
+| Native #199 input or output | SHA-256 |
+| --- | --- |
+| Resolved kernel configuration | `0e6df53095e4f3ab6853e58aca02b2bbe5022ff23e5b3c7d14eda265c2b72575` |
+| Built-in cpio | `d3c662fc79a5e41043cbe0a104a77cd987475bec2d6e73645502818cd5617d3f` |
+| NativeTest199.efi | `117e519f363c29b7d0b11f51118fd01c25262ab70f9737a1eff25717c4df8177` |
+| NativeTest199.img | `831b0f5e6ce5da9a78ddeb920e8298f98a092aa6d114d305d976344d3e5bc5ef` |
+| Module archive | `d56efee401db45616073804d24f95c29dc401047105474e2f97d72706f2864ca` |
+| Update plan | `e029006b643d3871c017ba849aa520a4010765f4903a4b26f80da68283881556` |
+
+## Native test 198
+
+### Boot and display comparison
+
+On an OPD2515 with the existing ArmadaOS desktop, ColorOS ADB installed
+the native #197 delta over #195. The original menu board was updated.
+All 1,795 files passed readback after remount. The USB console reported
+`7.4.0-rc1-opd2515-maint13`, build #197. The owner saw flicker, white
+bands and noise at desktop entry, before system suspend. The boot logo
+had looked normal. Switching from 144 to 120 Hz made the corruption
+worse. A screen power cycle did not reliably clear it.
+
+[Kernel #198](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/0fe2c9d184b4591d3ecc999d9c3c2af45eaf91e8)
+restored exactly eight DPU and DSI files from #195, including the old
+command-mode probes for this comparison. Adreno GMU, Bluetooth, audio,
+the panel sequence, board and desktop inputs stayed at #197. The
+[offline rehearsal](opd2515-offline-update.zh-CN.md) applied 1,788
+files to a partial #197 directory fixture and rolled back to the original
+contents, modes and owners. The separate tablet update installed the
+maint14 modules on sda17, then the pair and menu entry on sda16. After
+remount, all 1,788 files, the six unchanged desktop files and the 28
+untouched EFI files including the 16 macOS files matched. Each old boot
+pair was removed only after the replacement passed readback. Normal Boot
+remains the ColorOS recovery path. Restoring an older test would require
+its matching pair, menu and modules.
+
+Serial confirmed native #198 with `7.4.0-rc1-opd2515-maint14`. The
+owner reported the same fault after a 120 Hz startup. Restoring the
+older display code alone did not resolve it. Neither test used the
+separate EFI Stub. On both boots GuestOS, SteamOS Manager, TuneD and
+armada-powerd were active. Balanced held both governors at conservative,
+with limits of 3,321,600 and 3,436,800 kHz. GPU auto reported 195–1,225 MHz.
+Bluetooth was powered, the internal sound card registered and the
+installed Clash executable remained present. These are startup checks
+only. Wi-Fi was disconnected at the time of the checks.
+
+### KWin renderer
+
+On #198 the live KWin process had `CAP_SYS_NICE` and `AT_SECURE=1`.
+Its maps and file hash showed the installed libgallium despite the Mesa
+directory in the session environment. Plasma Shell loaded the corrected
+copy. KWin reported llvmpipe. In two Wayland EGL probes with the lookup
+variable unset, the stock library rejected the GPU ID and used llvmpipe.
+A private read-only mapping of the matching library returned Adreno 829.
+
+A temporary user service override applied that mapping to KWin alone.
+After a display manager restart on the same boot at 120 Hz, KWin reported
+freedreno and Adreno 829. The owner confirmed a clean desktop and working
+touch. The global library digest stayed unchanged. The scanout format was
+AR30 in both samples. The modifier changed from linear to Qualcomm
+compressed. The renderer fallback is confirmed. Session restart and the
+change of buffer layout prevent isolating the exact cause of the lines.
+The temporary KWin override also produced a failed X11 socket and no
+DISPLAY. In the user unit's private namespace the root-owned X11
+directory appeared as UID 65534. A separate stat probe reproduced
+that change in apparent ownership. Keep the override out of boot
+images. The [boot helper](../armada/early-boot/sources/bin/armada-mesa)
+now checks the staged Mesa library before exposing its normal name.
+This staging change postdates both local images. A permanent solution
+still needs to demonstrate KWin acceleration, Xwayland, Steam and an
+RPM update together.
+
+### Display power cycles with GPU rendering
+
+Two short power key events 1.80 s apart preceded colored noise at
+144 Hz. In the recording a lighter rectangle changed with touch.
+The live DRM framebuffer changed during the fault. After another pair
+of key events 1.53 s apart the owner confirmed recovery. Both samples
+had the same KWin process, Adreno 829, 1680 × 2520 at 144 Hz, AR30,
+Qualcomm compressed buffers and matching DSI link clocks. DRM state
+differed only in the framebuffer ID and backing address. No GPU hang
+or display timeout appeared in the sampled log. Neither capture
+recorded a system suspend attempt. A normal DRM state alone cannot
+establish what the panel displayed.
+
+The following series logged 19 short key events and 10 DSI link
+configurations without another reported incident. Two older shutdown
+logs also show DSI reconfiguration while the session was stopping.
+The owner recalls intermittent corruption at shutdown or restart.
+Those logs cannot confirm the displayed image or a shared cause.
+Keep desktop startup, screen off/on, session exit and system suspend
+as separate checks. Stop the visual test if flicker returns.
+
+On the same boot Wi-Fi connected and the kernel registered a Bluetooth
+HID mouse. The owner confirmed mouse input, selection release and sound.
+A later sample showed no connected Bluetooth devices and a muted sink.
+Long-term connection stability and audio after system resume remain open.
+
+### Reproduction and hashes
+
+The comparison reused the #197 native build procedure and local ARM64
+cache with GCC 13.3.0, build number 198 and maint14. Configuration changes
+were limited to the release suffix and the local cpio path. The stock
+system inputs came from system commit `3e51a36`. Build the verified
+board and follow the [native build steps](#native-test-196) with the
+matching kernel, `KBUILD_BUILD_VERSION=198`, `NativeTest198` and
+`--candidate 198`. Keep the debug console private. Verify the kernel
+control with the following command in the kernel repository.
+
+```sh
+git diff --exit-code c18a974843710d76f3065cb030ae0ce8fd62eb9d 0fe2c9d184b4591d3ecc999d9c3c2af45eaf91e8 -- drivers/gpu/drm/msm/disp drivers/gpu/drm/msm/dsi drivers/gpu/drm/panel
+```
+
+| Native #198 input or output | SHA-256 |
+| --- | --- |
+| Resolved kernel configuration | `83c2c1dfdd4276aa219a6a5ac7f22eae879de8b59829ab060fa0adeae1b685a9` |
+| Built-in cpio | `3d3c332e8e4e2d964245eb81cbe335c2a1eda8ef25d85c15e0b946e86911849c` |
+| NativeTest198.efi | `66c2d01166ca4abe144d53eda62ea8fe42e4fae9af409d21bf1f4352ed122731` |
+| NativeTest198.img | `dcae9fff65659cabd026935434d76237fa41b3318ac0b443e46b8544f200cb8a` |
+| Module archive | `2bd2b082148b7da5392ac0622de945f81e919cf3f5d00f111e48529d45261bce` |
+| Update plan | `26b108d95e0facafce93cb2c00a683b025ac59977f7c9a612a88c8e09aa0670d` |
+
 ## Native test 197
 
-**Offline only.** The most recent tablet boot remains #195. The two
+The initial build was offline. For the later tablet result, see the
+[desktop comparison](#native-test-198). The two
 [development kernel](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/68c1c0f6ff8a3b43814e8050bb39ce0c769da784)
 profiles used the same local ARM64 build cache, separate staging directories
 and different module releases. The builds reused local objects. No clean
-cloud build, full rootfs rebuild, tablet operation or release took place.
+cloud build, full rootfs rebuild or release took place.
 
 | Output | Native #197 | EFI Stub experiment |
 | --- | --- | --- |

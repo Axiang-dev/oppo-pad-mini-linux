@@ -4,20 +4,27 @@
 
 ## Upstream alignment branch
 
-**#195 is the latest build tested on the tablet.** [Candidate #197](experiments.md#native-test-197)
-passed local builds of the native and isolated EFI Stub profiles. The
-native build includes the newer Bluetooth, audio suspend, Mesa, display,
-touch and governor changes. The matching system files update Turnip,
-Gamescope and the performance menu. Only the native build is a candidate
-for the next device test. The separate EFI Stub still needs a firmware
-memory map and boot handoff review.
+**[Native #198](experiments.md#native-test-198) reached KDE.** #197
+showed flicker and horizontal bands at desktop entry. The #198 control
+restored the #195 display output code and reproduced the fault. KWin
+had selected llvmpipe because it loaded the stock Mesa library. A private
+library mapping and a desktop restart restored Adreno 829 rendering,
+a clean picture and touch. This temporary override also broke X11
+startup and was excluded from the build. With Adreno active, turning
+the screen off and on produced colored noise once at 144 Hz. A second
+cycle cleared it without restarting KDE. System suspend counters stayed
+at zero. The initial bands and later noise may have different causes.
 
-The [offline upgrade and rollback](opd2515-offline-update.zh-CN.md)
-from #195 to #197 passed on a private directory fixture. [#196](experiments.md#native-test-196)
-remains a historical comparison. Check cold boot, actual power policies,
-speaker playback across sleep, USB, Bluetooth, touch, installed software
-and a round trip through Game Mode on the new combination. The USB
-administrator console is for private testing only.
+Balanced retained its CPU governors after boot on both versions.
+On #198 Wi-Fi connected and the owner confirmed Bluetooth mouse input,
+desktop selection release and speaker playback. Full suspend, Game Mode,
+Steam and sustained graphics load need further checks.
+
+**[Native #199](experiments.md#native-test-199) is offline only.** It
+restores two panel initialization delays. The lab images include
+diagnostic interrupts and an administrator console. The independent
+EFI Stub remains untested. [Offline rehearsals](opd2515-offline-update.zh-CN.md)
+covered #195 to #197, #197 to #198 and #198 to #199. #196 is archived.
 
 The branch can pair its kernel, boot files, Windows Agent and rootfs in
 [one manual Actions run](experiments.md#development-build-pairing).
@@ -32,7 +39,7 @@ display. Plasma remains the default. [On #195](experiments.md#native-test-195-de
 the owner confirmed touch in KDE. SteamOS Manager detected OPD2515.
 Eco and Balanced matched kernel caps after explicit CLI selection.
 TuneD set both CPU governors to schedutil at boot despite Armada's
-Balanced selection. Startup policy coordination, the graphical selector,
+Balanced selection. The graphical selector,
 Performance under load and Gamescope session switching remain open.
 
 The [#190 config audit](opd2515-kernel-config.zh-CN.md) identified missing
@@ -44,8 +51,7 @@ game scheduling, policy routing and the system swap unit. The
 [#191 hardware test](experiments.md#native-test-191) reached KDE with
 both GuestOS mounts and SteamOS Manager active. Touch, Bluetooth mouse,
 speakers and the Steam store and community passed the first check. The
-system build lock stays at #188. The [#195 installation](experiments.md#nativetest195-installation)
-now points the ArmadaLab menu at #195. It is the only Armada EFI pair.
+system build lock stays at #188. The lab menu now targets #198, the only Armada pair on this tablet.
 [Direct boot](experiments.md#native-test-194) showed BFQ on all six UFS
 logical disks. With simulated Proton settings in the ARM Steam runtime,
 Vulkan detected Adreno 829 with Devel and WinNative. The tested Stable
@@ -78,7 +84,7 @@ is included in #194 and awaits a timed restart.
 now share the verified radio DTB format. The #188 packaging comparison passed.
 
 The [Armada EFI lab](experiments.md#armada-efi-lab) stages an optional menu
-for a pinned native test loader through #197. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
+for a pinned native test loader through #199. The [first manual boot](experiments.md#first-armada-menu-boot) reached KDE through #188. Direct EFI Stub boot remains untested. No change
 to the installer, default boot path or published image.
 
 The offline rootfs builders now add an exact OPD2515 model entry. After the isolated
