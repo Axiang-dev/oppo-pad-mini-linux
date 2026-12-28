@@ -49,6 +49,9 @@ def check(source, root):
         d.env = g["shell_env"]()
     assert d.cpu_device_class() == "SM8845"
     d.load_config()
+    menu = runpy.run_path(str(helpers / "opd2515-power.py"))
+    assert tuple(d.label_for(pid) for pid in g["PROFILES"]) == menu["PROFILES"]
+    assert [d.profile_for_label(label) for label in menu["PROFILES"]] == g["PROFILES"]
     d.apply_underclock_refs()
     d.cpu_policies = []
     for policy, table in TABLES.items():

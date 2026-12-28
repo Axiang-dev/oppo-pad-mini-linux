@@ -10,6 +10,7 @@ POWER = "/usr/bin/armada-power"
 CPU = Path("/sys/devices/system/cpu/cpufreq")
 GPU = Path("/sys/class/devfreq/3d00000.gpu")
 ZH = (locale.getlocale()[0] or "").startswith("zh")
+PROFILES = ("Eco", "Balanced", "Performance")
 
 
 def tr(en, zh):
@@ -29,10 +30,28 @@ def number(path):
     return int(path.read_text().strip())
 
 
+def profile_labels():
+    # armada-power status omits AvailableProfiles. The daemon resolves labels
+    # before IDs, so even stock-looking names could be assigned to other modes.
+    from gi.repository import Gio, GLib
+    try:
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        reply = bus.call_sync(
+            "org.armada.Power", "/org/armada/Power", "org.freedesktop.DBus.Properties", "Get",
+            GLib.Variant("(ss)", ("org.armada.Power1", "AvailableProfiles")),
+            GLib.VariantType.new("(v)"), Gio.DBusCallFlags.NONE, 2000, None)
+    except GLib.Error as error:
+        raise OSError(str(error)) from error
+    return tuple(reply.unpack()[0])
+
+
 def read_status():
     data = dict(line.split("=", 1) for line in power("status").splitlines() if "=" in line)
     if data["suspended"] != "False" or data["gpu_level"] not in ("auto", "manual"):
         raise ValueError("Power management unavailable")
+    if data["profile"] not in PROFILES or profile_labels() != PROFILES:
+        raise ValueError(tr("This menu requires the standard Armada profile names and order.",
+                            "此菜单需要 Armada 原有的档位名称和顺序。"))
     return data
 
 
@@ -70,12 +89,20 @@ def limits(status):
     return text
 
 
+def selection_state(status):
+    # Ignore changing fan/temperature samples. Check the displayed kernel
+    # policy as well as the daemon targets, which Steam can change separately.
+    return tuple(status.get(k) for k in ("profile", "gpu_level", "manual_gpu_clock",
+                                         "gpu_auto_min", "gpu_auto_max", "cpu_caps"))
+
+
 def main():
-    profiles = {"Eco": tr("Eco", "省电"), "Balanced": tr("Balanced", "均衡"),
-                "Performance": tr("Performance", "性能")}
+    profiles = {name: tr(name, zh) for name, zh in zip(PROFILES, ("省电", "均衡", "性能"))}
     state = read_status()
     label = profiles[state["profile"]]
-    text = tr("Current profile", "当前模式") + " · " + label + "\n" + limits(state)
+    before = selection_state(state)
+    displayed = limits(state)
+    text = tr("Current profile", "当前模式") + " · " + label + "\n" + displayed
     options = list(profiles.items())
     if state["gpu_level"] == "manual":
         text += tr("\nProfile changes keep your manual GPU clock.", "\n切换模式会保留手动 GPU 频率。")
@@ -87,20 +114,28 @@ def main():
     choice = result.stdout.strip()
     if choice not in dict(options):
         raise ValueError("Invalid selection")
-    if choice == "Performance" and dialog("--warningyesno", tr(
+    requested = state["profile"] if choice == "gpu-auto" else choice
+    if requested == "Performance" and dialog("--warningyesno", tr(
             "Performance can hold the GPU at its maximum clock and increase heat and power use. Continue?",
             "性能模式可能让 GPU 持续使用最高频率，增加发热和耗电。继续吗？")).returncode:
+        return
+    current = read_status()
+    if selection_state(current) != before or limits(current) != displayed:
+        dialog("--msgbox", tr("Power settings changed. Reopen the menu to review them.",
+                              "性能设置已变化，请重新打开菜单确认。"))
         return
     if choice == "gpu-auto":
         power("gpu-auto")
     else:
         power("profile", choice)
     after = read_status()
-    if choice == "gpu-auto":
-        if after["gpu_level"] != "auto":
-            raise ValueError("GPU mode mismatch")
-    elif after["profile"] != choice:
+    if after["profile"] != requested:
         raise ValueError("Profile mismatch")
+    expected_gpu = "auto" if choice == "gpu-auto" else current["gpu_level"]
+    if after["gpu_level"] != expected_gpu:
+        raise ValueError("GPU mode mismatch")
+    if expected_gpu == "manual" and after["manual_gpu_clock"] != current["manual_gpu_clock"]:
+        raise ValueError("Manual GPU clock mismatch")
     dialog("--msgbox", profiles[after["profile"]] + "\n" + limits(after))
 
 

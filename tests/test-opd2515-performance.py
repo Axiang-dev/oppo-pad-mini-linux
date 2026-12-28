@@ -123,24 +123,61 @@ class DesktopPower(unittest.TestCase):
         self.assertIn("589 MHz", text)
         self.assertNotIn("differ", text)
 
-    def exercise(self, choice, cancel=False, decline=False):
+    def exercise(self, choice, cancel=False, decline=False, on_select=None, on_confirm=None, on_apply=None):
         def power(*args):
             self.calls.append(args)
             if args[0] == "profile":
                 self.status["profile"] = args[1]
             if args[0] == "gpu-auto":
                 self.status["gpu_level"] = "auto"
+            if on_apply:
+                on_apply()
 
         def dialog(*args):
             from types import SimpleNamespace
             if "--menu" in args:
                 self.assertEqual("gpu-auto" in args, self.status["gpu_level"] == "manual")
+                if on_select:
+                    on_select()
                 return SimpleNamespace(returncode=int(cancel), stdout=choice)
+            if "--warningyesno" in args and on_confirm:
+                on_confirm()
             return SimpleNamespace(returncode=int(decline))
 
-        with patch.dict(self.menu.__globals__, power=power, read_status=lambda: self.status,
+        with patch.dict(self.menu.__globals__, power=power, read_status=self.status.copy,
                         dialog=dialog):
             self.menu()
+
+    def test_stock_profile_labels_and_order(self):
+        g = self.menu.__globals__
+        status = "suspended=False\nprofile=Balanced\ngpu_level=auto"
+        with patch.dict(g, power=lambda *_: status, profile_labels=lambda: ("Eco", "Balanced", "Performance")):
+            self.assertEqual(g["read_status"]()["profile"], "Balanced")
+        for labels in (("Performance", "Balanced", "Eco"), ("Low", "Balanced", "Performance"),
+                       ("Eco", "Balanced"), ("Eco", "Balanced", "Balanced")):
+            with self.subTest(labels=labels), patch.dict(g, power=lambda *_: status,
+                                                        profile_labels=lambda: labels):
+                with self.assertRaises(ValueError):
+                    g["read_status"]()
+
+    def test_recheck_before_applying_and_after_confirmation(self):
+        self.exercise("Performance", on_confirm=lambda: self.status.update(profile="Eco"))
+        self.exercise("Balanced", on_select=lambda: self.status.update(gpu_level="manual",
+                                                                       manual_gpu_clock="589"))
+        self.exercise("gpu-auto", on_select=lambda: self.status.update(manual_gpu_clock="660"))
+        self.exercise("gpu-auto", on_select=lambda: self.set_gpu(660, 660, "userspace"))
+        self.assertFalse(self.calls)
+        self.exercise("Balanced", on_select=lambda: self.status.update(temperature="45"))
+        self.assertEqual(self.calls, [("profile", "Balanced")])
+
+    def test_gpu_auto_warning_and_manual_readback(self):
+        self.status.update(profile="Performance", gpu_level="manual", manual_gpu_clock="589")
+        self.exercise("gpu-auto", decline=True)
+        self.assertFalse(self.calls)
+        with self.assertRaisesRegex(ValueError, "Manual GPU clock"):
+            self.exercise("Eco", on_apply=lambda: self.status.update(manual_gpu_clock="660"))
+        with self.assertRaisesRegex(ValueError, "GPU mode"):
+            self.exercise("Balanced", on_apply=lambda: self.status.update(gpu_level="auto"))
 
     def test_keep_gpu_manual_until_explicit_auto(self):
         self.status.update(gpu_level="manual", manual_gpu_clock="589")
