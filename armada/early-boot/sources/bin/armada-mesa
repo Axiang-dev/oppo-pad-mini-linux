@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-2.0-only
-# Only this Mesa build needs the Adreno 829 ID fix. Never turn an RPM file
-# into a mount point. A different SONAME falls back to the installed library.
+# Only this Mesa build needs the Adreno 829 ID fix. Leave the installed
+# library and its mount point in the system namespace untouched.
 set -eu
 root=$1
 base=$2
@@ -18,10 +18,12 @@ printf '%s  %s\n' b44a8aa6b88d78230e20343bfd5628980446da2e642702c32ab9b713e69d5e
 umask 022
 lib=$base/mesa
 "$bb" mkdir "$lib"
-"$bb" xz -dc "$archive" >"$lib/$name"
-printf '%s  %s\n' da4f2cb3100845bb80233d1ac49307d69ad9b326e903e2c165de0113e2296337 "$lib/$name" |
+"$bb" xz -dc "$archive" >"$lib/$name.new"
+printf '%s  %s\n' da4f2cb3100845bb80233d1ac49307d69ad9b326e903e2c165de0113e2296337 "$lib/$name.new" |
     "$bb" sha256sum -c - >/dev/null
-"$bb" chmod 0644 "$lib/$name"
+"$bb" chmod 0644 "$lib/$name.new"
+"$bb" mv "$lib/$name.new" "$lib/$name"
+
 # Plasma starts some clients through systemd --user. Gamescope also uses
 # a user unit. Leave the system manager, DNF and other system services alone.
 envdir=${base%/*}/environment.d

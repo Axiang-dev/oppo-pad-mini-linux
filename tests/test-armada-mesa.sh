@@ -7,7 +7,11 @@ trap 'rm -rf -- "$tmp"' EXIT
 root=$tmp/root
 lib=libgallium-26.2.6.so
 target=$root/usr/lib64/$lib
-mkdir -p "$root/usr/lib64"
+unit=plasma-kwin_wayland.service
+dropin=systemd/user/$unit.d/50-opd2515-mesa.conf
+mkdir -p "$root/usr/lib64" "$root/usr/lib/systemd/user" "$root/usr/bin"
+touch "$root/usr/lib/systemd/user/$unit" "$root/usr/bin/kwin_wayland"
+chmod 0755 "$root/usr/bin/kwin_wayland"
 printf stock >"$target"
 printf patched >"$tmp/patch"
 xz -c "$tmp/patch" >"$tmp/lib.xz"
@@ -25,6 +29,8 @@ cmp "$base/mesa/$lib" "$tmp/patch"
 test "$(stat -c %a "$base/mesa/$lib")" = 644
 test "$(cat "$target")" = stock
 test -x "$base/mesa-session"
+# A private user mount namespace breaks Xwayland socket ownership.
+test ! -e "$tmp/exact/run/$dropin"
 test -s "$tmp/exact/run/environment.d/60-opd2515-mesa.conf"
 sed 's|^exec /usr/share/sddm/scripts/wayland-session |printf "%s\\n" "$LD_LIBRARY_PATH" |' \
     "$base/mesa-session" > "$tmp/fake"
@@ -36,10 +42,13 @@ done
 printf corrupted | xz -c > "$tmp/lib.xz"
 if stage bad 2>/dev/null; then exit 1; fi
 test ! -e "$base/mesa-session"
+test ! -e "$base/mesa/$lib"
+test ! -e "$tmp/bad/run/$dropin"
 test ! -d "$tmp/bad/run/environment.d"
 printf upgraded > "$tmp/replacement"
 mv "$tmp/replacement" "$target"
 stage changed
+test ! -e "$tmp/changed/run/$dropin"
 test ! -d "$base/mesa"
 mv "$target" "$tmp/orig"
 ln -s "$tmp/orig" "$target"
