@@ -336,10 +336,17 @@ START_TOUCH
 [Unit]
 Description=OPD2515 calibrated touch on the internal display
 After=systemd-udev-trigger.service
+# Keep even three full readiness timeouts within the retry window.
+StartLimitIntervalSec=10min
+StartLimitBurst=3
 
 [Service]
 Type=exec
 ExecStart=/bin/sh /run/opd2515-armada/start-touch
+# The HBP reader exits on a short frame or stream error. Reopen it
+# through the same readiness checks without restarting the compositor.
+Restart=on-failure
+RestartSec=2s
 TOUCH
     [ $? -eq 0 ] || fail 'write delayed HBP service'
     $bb ln -s ../opd2515-armada-touch.service "$units/opd2515-armada-probe.target.wants/opd2515-armada-touch.service" ||
