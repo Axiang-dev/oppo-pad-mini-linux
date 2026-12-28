@@ -80,13 +80,21 @@ with tempfile.TemporaryDirectory() as tmp:
     run(candidate=195)
     assert (output / entry).read_text().splitlines() == [
         "title Armada OPD2515 lab 195", "efi /EFI/Armada/NativeTest195.efi"]
+    fixed = b"split firmware and microcode"
+    lab["menu_pins"].__globals__["SPLIT_BOARD"] = hashlib.sha256(fixed).hexdigest()
+    reject_board = root / "board"
     for version in sorted(v for v in lab["PAIRS"] if v > 195):
+        reject_board.write_bytes(lab["BOARD"].encode())
+        output = root / f"stale-menu{version}"
+        reject(candidate=version)
+        reject_board.write_bytes(fixed)
         output = root / f"menu{version}"
         image = root / f"NativeTest{version}.img"
         image.write_bytes(b"wrong")
         reject(candidate=version)
         image.write_bytes(image.name.encode())
         run(candidate=version)
+        assert (output / lab["BOARD"]).read_bytes() == fixed
         assert (output / entry).read_text().splitlines() == [
             f"title Armada OPD2515 lab {version}", f"efi /EFI/Armada/NativeTest{version}.efi"]
 print("Offline EFI lab layout and refusal checks passed")

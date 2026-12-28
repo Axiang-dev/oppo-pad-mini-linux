@@ -44,9 +44,9 @@
 
 [Armada EFI 0.8](https://github.com/armada-os/armada-efi/releases/tag/0.8) 是启动菜单。它尝试加载设备树驱动，扫描 `dtbloader/dtbs/qcom`，随后调用 `EFI/systemd/systemd-bootaa64.efi`。平板仍从 GBL 的 BDS 选择启动文件。不要把另一条路线的 [OpenABL 更新脚本](https://github.com/armada-os/armada/blob/fdc6f924ebd16b64755ea4af5fd219053e85a9ea/system_files/usr/libexec/armada/armada-efi-update) 用在这里，它会删除这条路线需要的 systemd-boot。
 
-1. **先验证菜单和接力。** 用[离线组装脚本](../scripts/stage-armada-efi-lab.py)生成五个增量文件。首次验证使用 #188。现用 `--candidate 194` 生成单一菜单项，路径为 BDS → `EFI/Armada/ArmadaLab.efi` → systemd-boot → `NativeTest194.efi`。菜单读取完整板级 DTB。直接选择 #194 也需要 `NativeRadio.dtb`、配套 img、根分区配置和五个无线文件。
+1. **先验证菜单和接力。** 用[离线组装脚本](../scripts/stage-armada-efi-lab.py)生成五个增量文件。首次验证使用 #188。平板上一次核实的路径为 BDS → `EFI/Armada/ArmadaLab.efi` → systemd-boot → `NativeTest195.efi`。在电脑上为 #196 准备菜单时，改用与内核一致的板级 DTB，消除旧菜单树中 8 KiB 的 GPU 保留区重叠。直接选择内核 也需要 `NativeRadio.dtb`、配套 img、根分区配置和五个无线文件。
 2. **上机前先只读核对。** 检查实际 EFI 卷、可用容量、目标版本文件哈希和固件大小。核对已有同名路径、其他启动条目、默认选择和自动更新服务。有冲突先停。确认写入范围后只添加测试文件，不替换默认入口。首次选机可能写入 EFI 变量 `ArmadaDevice`。记录菜单显示、按键、设备树选择、进入桌面、直接启动目标版本和 Normal Boot 回 ColorOS 的结果。当前设备从 Normal Boot 恢复，不清空 EFI。
-3. **再验证直接启动。** 单独准备标准内核和 initramfs，逐项核对早期无线固件、启动参数、内置设备树与外部内存布局、保留区和低地址需求。只在独立测试条目里尝试 EFI Stub。要用串口确认进入 Linux，验证根分区、屏幕、触控和无线。菜单出现不代表这些已通过。
+3. **再验证直接启动。** [离线检查](experiments.md#standard-efi-handoff-review)发现 #196 内置树会丢弃标准 EFI 内存交接信息。不能只给 img 换后缀。单独准备标准内核和 initramfs，逐项核对早期无线固件、启动参数、内置设备树与外部内存布局、保留区和低地址需求。只在独立测试条目里尝试 EFI Stub。要用串口确认进入 Linux，验证根分区、屏幕、触控和无线。菜单出现不代表这些已通过。
 4. **最后对齐更新。** 验证断线冷启动、重复重启、双系统往返、版本回退和升级后应用保留。当前没有验证 OSTree 部署或自动回退。确认所有功能由上游接管后再删对应本地代码，安装流程继续保留每台设备自己的固件。
 
 ## #195 性能管理和触控
@@ -67,7 +67,7 @@
 4. 从桌面使用官方入口转入游戏模式再返回。确认触屏方向和外接手柄操作。启动选择只保留到本轮结束，重新开机回到 KDE。运行期间对 `/etc/sddm.conf.d` 的编辑同样只在本轮有效。自定义旧入口保留原设置。
 5. 从 Steam 进入《Alien Swarm》，查 DXVK 和 Adreno 829 负载，再测试按游戏选择驱动。检查手动指定驱动和自定义 Proton 配置未被覆盖。保留历史上成功的 #194 游戏记录，单独记 #196 的结果。
 
-[增量工具](../scripts/stage-armada-update.py)只在电脑上准备指定的 EFI、菜单、模块、Turnip 和性能面板文件。[检查工具](../scripts/inspect-armada-update.py)默认只查电脑上的文件，指定设备后再只读核对平板上的旧文件、空闲空间和禁止覆盖的路径。保留五份引导无线固件、机型配置、本机校准、macOS 和游戏。调试镜像带管理员串口，不能作为公开安装包。
+[增量工具](../scripts/stage-armada-update.py)只在电脑上准备指定的 EFI、菜单和板级设备树、模块、Turnip、蓝牙助手和性能面板文件。[检查工具](../scripts/inspect-armada-update.py)默认只查电脑上的文件，指定设备后再只读核对平板上的旧文件、空闲空间和禁止覆盖的路径。保留五份引导无线固件、机型配置、本机校准、macOS 和游戏。调试镜像带管理员串口，不能作为公开安装包。
 
 ## 下次接着做
 

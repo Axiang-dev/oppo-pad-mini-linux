@@ -50,6 +50,13 @@ PIN = {
     BOARD: "91e42c47b51c7e12d86aee67d7235e5d8f7a11d7cdcf88ab8a814830130cfbf3",
 }
 ENTRY = "loader/entries/armada-opd2515-lab.conf"
+# #194 split the last 8 KiB of firmware-hold into gpu-microcode.
+# #195 on the tablet still uses the original menu DTB.
+SPLIT_BOARD = "17fedd934cb707455b10cde98d718e00f1e2baea5a9d6cc9903f58d93f3ccf6a"
+
+
+def menu_pins(candidate):
+    return PIN if candidate <= 195 else PIN | {BOARD: SPLIT_BOARD}
 
 
 def verify(path, digest):
@@ -82,11 +89,12 @@ def stage(manager, rootfs, board, native, radio, output, *, candidate=188):
     # Never write a default boot path, loader.conf, or an EFI variable.
     with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         tree = Path(tmp) / "delta"
+        pins = menu_pins(candidate)
         for name, src in sources.items():
             dst = tree / name
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(src.read_bytes())
-            verify(dst, PIN[name])
+            verify(dst, pins[name])
         entry = tree / ENTRY
         entry.parent.mkdir(parents=True)
         entry.write_bytes(f"title Armada OPD2515 lab {candidate}\n"

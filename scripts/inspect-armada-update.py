@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 LAB = runpy.run_path(str(HERE / "stage-armada-efi-lab.py"))
 COLOR = runpy.run_path(str(HERE / "collect-opd2515-coloros.py"))
 # Pin the whole plan, including every module, old-file allowlist and absent path.
-PLANS = {196: "0c3a5fa62f360f069e284083067c480aa588fef8ffe0a6e166abe6242897f37b"}
+PLANS = {196: "e6ab56c4be6b8759a5165027c31e283bcd08fcc55866810886635d234e675133"}
 
 
 def verify_delta(directory, candidate):
@@ -107,8 +107,8 @@ check_hash() {
 
 def probe(plan):
     # All paths come from trusted source constants and a digest-pinned plan.
-    pins = dict(plan["required_sha256"])
-    pins.update({"esp/" + key: [sha] for key, sha in LAB["PIN"].items()})
+    pins = {"esp/" + key: [sha] for key, sha in LAB["menu_pins"](plan["from"]).items()}
+    pins.update(plan["required_sha256"])
     pins.update({"esp/EFI/Armada/" + key: [sha] for key, sha in LAB["BASE"].items()})
     parser = HERE.parent / "armada/early-boot/sources/bin/read-armada-root-config"
     lines = [MOUNT.replace("__READ_ROOT_CONFIG__", parser.read_text(encoding="utf-8"))]

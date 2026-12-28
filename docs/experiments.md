@@ -61,6 +61,30 @@ a different kernel lock, changed template, missing or duplicate entries
 and mismatched job digest. Workflow YAML and embedded bash parsed locally.
 No workflow was dispatched. No build lock was promoted or release created.
 
+### Standard EFI handoff review
+
+The [offline inspector](../scripts/inspect-armada-efi-stub.py) verified
+the Android v4 wrapper and the 87,759,360-byte AArch64 PE image inside
+#196, SHA-256 `7d33e1191deaa810e46cb80b2009fe00477ecdb03699ee52ec6f580735502ad5`.
+It checked the embedded board, kernel config and initramfs. The initial
+ArmadaLab device tree overlapped 8 KiB of the GPU microcode reservation.
+The menu staging path for #196 now requires the same non-overlapping tree
+as the kernel. A second inspection of that menu found no overlap. Neither
+menu was installed in this experiment.
+
+Both trees have a zero-length RAM placeholder. The current native loader
+adds the RAM map at runtime. The built-in-tree kernel path imports RAM and
+reservations only, discarding the EFI Stub's /chosen UEFI fields. Exit 3
+from the inspector therefore blocks reusing this binary for direct boot.
+Four fixture tests exercised the wrapper, embedded data, memory layout
+and five-file radio initrd. No private package was used for those tests.
+The root binding test only checked formatting and partition correspondence.
+
+```sh
+python3 -B scripts/inspect-armada-efi-stub.py --native "$native" \
+    --prepared "$menu" --board "$board"
+```
+
 ## Native test 196
 
 **Offline build and checks only.** The tablet still runs [#195](#native-test-195-desktop).
@@ -163,11 +187,13 @@ python3 -B scripts/stage-armada-update.py --native "$native" --prepared "$menu" 
 
 The original 1,790-file rehearsal used plan
 `cb6fe08c6b448aca91de71044a3d3bdfd608b0666f96d4c65b3ad4cb6d871b4e`.
-The updated offline plan also checks and replaces the #195 desktop power
-menu. All 1,790 earlier files remained byte-identical. The new plan has
-1,785 module files, two EFI files, one menu entry, two Turnip files and
-one desktop helper. Its digest is
-`0c3a5fa62f360f069e284083067c480aa588fef8ffe0a6e166abe6242897f37b`.
+The revised offline plan checks the #195 desktop power menu and Bluetooth
+helper before replacement. It includes the corrected device tree for
+ArmadaLab and specifies mode 0755 for the Bluetooth helper. All 1,790
+earlier files remained byte-identical. The 1,793-file plan digest is
+`e6ab56c4be6b8759a5165027c31e283bcd08fcc55866810886635d234e675133`.
+This exercise still uses the original #196 binary. Do not deploy it
+as a test of changes to boot-armada made after that build.
 The [inspection tool](../scripts/inspect-armada-update.py) checks the pinned
 plan and every staged file offline. Add `--serial "$serial"` only for a
 connected, rooted ColorOS tablet. It uses temporary mount points, mounts

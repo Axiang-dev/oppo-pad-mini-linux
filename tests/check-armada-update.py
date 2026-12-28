@@ -19,13 +19,16 @@ with tempfile.TemporaryDirectory() as tmp:
     archive = path / "kernel-modules.tar.xz"
     prefix = "lib/modules/synthetic"
     pins = lab["LAB"]["PIN"]
+    # The real update replaces the menu's overlapping firmware reservation.
+    lab["LAB"]["menu_pins"].__globals__["SPLIT_BOARD"] = digest(b"file")
     for name in pins:
         (path / name).parent.mkdir(parents=True, exist_ok=True)
         (path / name).write_bytes(b"file")
         pins[name] = digest(b"file")
+    pins[lab["LAB"]["BOARD"]] = digest(b"old menu tree")
     (path / entry).parent.mkdir(parents=True)
     (path / entry).write_bytes(lab["menu"](951))
-    pairs[950] = {"old.efi": digest(b"old")}
+    pairs[195] = {"old.efi": digest(b"old")}
     pairs[951] = {"test.efi": digest(b"efi"), "test.img": digest(b"img")}
     (path / "test.efi").write_bytes(b"efi")
     (path / "test.img").write_bytes(b"img")
@@ -39,7 +42,7 @@ with tempfile.TemporaryDirectory() as tmp:
                     if name == extra:
                         member.type = kind
                     tar.addfile(member, io.BytesIO(b"x"))
-        lab["UPDATES"][951] = (950, "synthetic", digest(archive.read_bytes()))
+        lab["UPDATES"][951] = (195, "synthetic", digest(archive.read_bytes()))
 
     def reject():
         try:
@@ -61,25 +64,29 @@ with tempfile.TemporaryDirectory() as tmp:
     (path / "test.img").write_bytes(b"wrong")
     reject()
     (path / "test.img").write_bytes(b"img")
-    (path / entry).write_bytes(lab["menu"](950))
+    (path / entry).write_bytes(lab["menu"](195))
     reject()
     assert not out.exists()
     (path / entry).write_bytes(lab["menu"](951))
     plan = lab["stage"](path, path, out, 951)
-    assert set(plan["files"]) == {"esp/" + entry, "esp/EFI/Armada/test.efi", "esp/EFI/Armada/test.img",
+    board = "esp/" + lab["LAB"]["BOARD"]
+    assert plan["required_sha256"][board] == [digest(b"old menu tree"), digest(b"file")]
+    assert set(plan["files"]) == {board, "esp/" + entry, "esp/EFI/Armada/test.efi", "esp/EFI/Armada/test.img",
                                   "root/usr/" + prefix + "/kernel/hub.ko", "root/usr/" + prefix + "/modules.dep.bin",
-                                  "root/usr/libexec/armada/opd2515-power.py",
+                                  "root/usr/libexec/armada/opd2515-power.py", "root/" + lab["BLUETOOTH"],
                                   "root/etc/opd2515/turnip-proton.py", "root/etc/systemd/system/opd2515-turnip.path"}
     assert "root/usr/" + prefix in plan["must_be_absent"]
+    assert plan["executable"] == ["root/" + lab["BLUETOOTH"]]
+    assert (out / plan["executable"][0]).stat().st_mode & 0o777 == 0o755
     power = "root/usr/libexec/armada/opd2515-power.py"
     assert plan["files"][power] not in plan["required_sha256"][power]
-    assert plan["required_sha256"]["esp/" + entry] == [digest(lab["menu"](950))]
+    assert plan["required_sha256"]["esp/" + entry] == [digest(lab["menu"](195))]
     assert all(digest((out / p).read_bytes()) == d for p, d in plan["files"].items())
     reject()
     reader = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/inspect-armada-update.py"))
     reader["PLANS"][951] = digest((out / "plan.json").read_bytes())
     verified, sizes = reader["verify_delta"](out, 951)
-    assert plan == verified and sizes["esp"] == len(lab["menu"](951)) + 6
+    assert plan == verified and sizes["esp"] == len(lab["menu"](951)) + 10
     assert sizes["root"] > 0
 
     def refuse_read():

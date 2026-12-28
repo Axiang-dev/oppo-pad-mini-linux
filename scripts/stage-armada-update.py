@@ -19,7 +19,11 @@ UPDATES = {
     196: (195, "7.4.0-rc1-opd2515-maint12", "68854e923e5f92f8506c545f51cf37b01c1e8947d41f2829c8b8ed51e6bc6c2d"),
 }
 # #195 desktop files. Abort on a locally customized target.
+BLUETOOTH = "etc/opd2515/bluetooth-address-setup"
 DESKTOP = {
+    BLUETOOTH: [
+        "cc85d7c6f10dc3f9a048826c4f5c237aa4ddcff65ef6cceb297c3669a62734a8",
+    ],
     "usr/libexec/armada/opd2515-power.py": [
         "fde6df6efabe0d8d735f4afc9943a2bf3ab6eb937ce6fa9a3c21b3dfd3b42381",
     ],
@@ -72,7 +76,8 @@ def stage(native, prepared, output, candidate):
     previous, release, archive_sha = UPDATES[candidate]
     archive = native / "kernel-modules.tar.xz"
     LAB["verify"](archive, archive_sha)
-    for name, pin in LAB["PIN"].items():
+    pins = LAB["menu_pins"](candidate)
+    for name, pin in pins.items():
         LAB["verify"](prepared / name, pin)
     if (prepared / ENTRY).read_bytes() != menu(candidate):
         raise ValueError("unexpected lab menu target")
@@ -81,6 +86,12 @@ def stage(native, prepared, output, candidate):
         boot, root = delta / "esp", delta / "root"
         modules(archive, root, release)
         before = {"esp/" + ENTRY: [digest(menu(previous))]}
+        board = LAB["BOARD"]
+        if pins[board] != LAB["menu_pins"](previous)[board]:
+            before["esp/" + board] = [LAB["menu_pins"](previous)[board], pins[board]]
+            (boot / board).parent.mkdir(parents=True)
+            shutil.copyfile(prepared / board, boot / board)
+            LAB["verify"](boot / board, pins[board])
         absent = [f"root/usr/lib/modules/{release}"]
         for name, pin in LAB["PAIRS"][previous].items():
             before["esp/EFI/Armada/" + name] = [pin]
@@ -99,11 +110,12 @@ def stage(native, prepared, output, candidate):
             shutil.copyfile(REPO / "armada/device-config" / target.name, target)
         files = sorted(p for p in delta.rglob("*") if p.is_file())
         for p in delta.rglob("*"):
-            p.chmod(0o755 if p.is_dir() else 0o644)
+            p.chmod(0o755 if p.is_dir() or p == root / BLUETOOTH else 0o644)
         # These are constraints for a later, independently authorized install.
         # This tool never mounts a partition or writes to a tablet.
         plan = {"from": previous, "to": candidate, "release": release,
                 "required_sha256": before, "must_be_absent": absent,
+                "executable": ["root/" + BLUETOOTH],
                 "files": {p.relative_to(delta).as_posix(): digest(p.read_bytes()) for p in files}}
         (delta / "plan.json").write_text(json.dumps(plan, indent=2, sort_keys=True) + "\n")
         delta.chmod(0o700)
