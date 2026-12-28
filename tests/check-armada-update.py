@@ -68,8 +68,11 @@ with tempfile.TemporaryDirectory() as tmp:
     plan = lab["stage"](path, path, out, 951)
     assert set(plan["files"]) == {"esp/" + entry, "esp/EFI/Armada/test.efi", "esp/EFI/Armada/test.img",
                                   "root/usr/" + prefix + "/kernel/hub.ko", "root/usr/" + prefix + "/modules.dep.bin",
+                                  "root/usr/libexec/armada/opd2515-power.py",
                                   "root/etc/opd2515/turnip-proton.py", "root/etc/systemd/system/opd2515-turnip.path"}
     assert "root/usr/" + prefix in plan["must_be_absent"]
+    power = "root/usr/libexec/armada/opd2515-power.py"
+    assert plan["files"][power] not in plan["required_sha256"][power]
     assert plan["required_sha256"]["esp/" + entry] == [digest(lab["menu"](950))]
     assert all(digest((out / p).read_bytes()) == d for p, d in plan["files"].items())
     reject()

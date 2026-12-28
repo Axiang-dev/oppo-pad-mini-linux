@@ -77,6 +77,51 @@ class DesktopPower(unittest.TestCase):
         self.status = dict(profile="Balanced", gpu_level="auto", gpu_auto_min="195",
                            gpu_auto_max="1225", cpu_caps="{'policy0': 3321600, 'policy6': 3436800}")
         self.calls = []
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.cpu = Path(temp.name)
+        self.gpu = self.cpu / "3d00000.gpu"
+        self.gpu.mkdir()
+        for name, cap in (("policy0", 3321600), ("policy6", 3436800)):
+            policy = self.cpu / name
+            policy.mkdir()
+            (policy / "scaling_max_freq").write_text(str(cap))
+            (policy / "scaling_governor").write_text("conservative\n")
+        self.set_gpu(195, 1225, "simple_ondemand")
+        self.menu.__globals__.update(CPU=self.cpu, GPU=self.gpu, ZH=False)
+        self.limits = self.menu.__globals__["limits"]
+
+    def set_gpu(self, low, high, governor):
+        (self.gpu / "min_freq").write_text(str(low * 1000000))
+        (self.gpu / "max_freq").write_text(str(high * 1000000))
+        (self.gpu / "governor").write_text(governor)
+
+    def test_governors_are_visible_even_when_limits_match(self):
+        for name in ("policy0", "policy6"):
+            (self.cpu / name / "scaling_governor").write_text("schedutil")
+        self.assertIn("schedutil / schedutil", self.limits(self.status))
+        (self.cpu / "policy6/scaling_governor").write_text("conservative")
+        text = self.limits(self.status)
+        self.assertIn("schedutil / conservative", text)
+        self.assertIn("different governors", text)
+        self.assertNotIn("CPU limits differ", text)
+        (self.cpu / "policy0/scaling_max_freq").write_text("2016000")
+        self.assertIn("CPU limits differ", self.limits(self.status))
+
+    def test_gpu_readback_in_both_modes(self):
+        self.assertNotIn("differ", self.limits(self.status))
+        self.set_gpu(195, 1225, "userspace")
+        self.assertIn("GPU settings differ", self.limits(self.status))
+        self.status.update(gpu_level="manual", manual_gpu_clock="589")
+        text = self.limits(self.status)
+        self.assertIn("195–1225 MHz", text)
+        self.assertIn("Requested 589 MHz", text)
+        self.set_gpu(589, 589, "simple_ondemand")
+        self.assertIn("GPU settings differ", self.limits(self.status))
+        self.set_gpu(589, 589, "userspace")
+        text = self.limits(self.status)
+        self.assertIn("589 MHz", text)
+        self.assertNotIn("differ", text)
 
     def exercise(self, choice, cancel=False, decline=False):
         def power(*args):
@@ -93,13 +138,8 @@ class DesktopPower(unittest.TestCase):
                 return SimpleNamespace(returncode=int(cancel), stdout=choice)
             return SimpleNamespace(returncode=int(decline))
 
-        def number(path):
-            if path.name == "min_freq":
-                return 195000000
-            return {"policy0": 3321600, "policy6": 3436800, "3d00000.gpu": 1225000000}[path.parent.name]
-
         with patch.dict(self.menu.__globals__, power=power, read_status=lambda: self.status,
-                        dialog=dialog, number=number):
+                        dialog=dialog):
             self.menu()
 
     def test_keep_gpu_manual_until_explicit_auto(self):

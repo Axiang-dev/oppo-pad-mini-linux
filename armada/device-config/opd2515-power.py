@@ -41,16 +41,32 @@ def limits(status):
     caps = ast.literal_eval(status["cpu_caps"])
     if not isinstance(caps, dict) or set(caps) != {"policy0", "policy6"}:
         raise ValueError("Unexpected CPU topology")
-    cpu = [number(CPU / key / "scaling_max_freq") for key in ("policy0", "policy6")]
+    policies = ("policy0", "policy6")
+    cpu = [number(CPU / key / "scaling_max_freq") for key in policies]
+    # GetStatus reports CPU caps only. Steam may override a governor at runtime.
+    governors = [(CPU / key / "scaling_governor").read_text().strip() for key in policies]
     low, high = [number(GPU / k) // 1000000 for k in ("min_freq", "max_freq")]
+    gpu_governor = (GPU / "governor").read_text().strip()
     manual = status["gpu_level"] == "manual"
-    gpu = (tr("Manual", "手动") + " " + status["manual_gpu_clock"] if manual
-           else tr("Auto", "自动") + f" {low}–{high}")
+    if manual:
+        target = int(status["manual_gpu_clock"])
+        expected = (target, target, "userspace")
+        mode = tr("Manual", "手动")
+    else:
+        expected = (int(status["gpu_auto_min"]), int(status["gpu_auto_max"]), "simple_ondemand")
+        mode = tr("Auto", "自动")
+    span = str(low) if low == high else f"{low}–{high}"
     text = (tr("CPU limits", "CPU 上限") + f"   {cpu[0]/1000:g} / {cpu[1]/1000:g} MHz\n"
-            + f"GPU   {gpu} MHz")
-    if (cpu != [caps["policy0"], caps["policy6"]] or
-            (not manual and [low, high] != [int(status["gpu_auto_min"]), int(status["gpu_auto_max"])])):
-        text += tr("\nKernel limits differ from the requested profile.", "\n当前内核上限与档位请求有差异。")
+            + tr("CPU governors", "CPU 调频策略") + "   " + " / ".join(governors)
+            + f"\nGPU   {mode} · {span} MHz · {gpu_governor}")
+    if governors[0] != governors[1]:
+        text += tr("\nCPU groups use different governors.", "\n两组 CPU 的调频策略不同。")
+    if cpu != [caps[key] for key in policies]:
+        text += tr("\nCPU limits differ from the profile.", "\nCPU 上限与当前档位不一致。")
+    if (low, high, gpu_governor) != expected:
+        text += tr("\nGPU settings differ from the request.", "\nGPU 实际设置与请求不一致。")
+        if manual:
+            text += tr(" Requested", " 目标") + f" {target} MHz"
     return text
 
 

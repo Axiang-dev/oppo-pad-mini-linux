@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 LAB = runpy.run_path(str(HERE / "stage-armada-efi-lab.py"))
 COLOR = runpy.run_path(str(HERE / "collect-opd2515-coloros.py"))
 # Pin the whole plan, including every module, old-file allowlist and absent path.
-PLANS = {196: "cb6fe08c6b448aca91de71044a3d3bdfd608b0666f96d4c65b3ad4cb6d871b4e"}
+PLANS = {196: "0c3a5fa62f360f069e284083067c480aa588fef8ffe0a6e166abe6242897f37b"}
 
 
 def verify_delta(directory, candidate):
@@ -77,7 +77,8 @@ m1=1
 mount -t ext4 -o ro,noload,nosuid,nodev,noexec /dev/block/sda17 "$tmp/root"
 m2=1
 cd "$tmp"
-for p in root/etc root/etc/opd2515 root/etc/systemd root/etc/systemd/system root/usr root/usr/lib root/usr/lib/modules; do
+for p in root/etc root/etc/opd2515 root/etc/systemd root/etc/systemd/system root/usr root/usr/lib root/usr/lib/modules \
+         root/usr/libexec root/usr/libexec/armada; do
     test -d "$p"
     test ! -L "$p"
 done

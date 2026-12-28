@@ -18,7 +18,11 @@ ENTRY = LAB["ENTRY"]
 UPDATES = {
     196: (195, "7.4.0-rc1-opd2515-maint12", "68854e923e5f92f8506c545f51cf37b01c1e8947d41f2829c8b8ed51e6bc6c2d"),
 }
-TURNIP = {
+# #195 desktop files. Abort on a locally customized target.
+DESKTOP = {
+    "usr/libexec/armada/opd2515-power.py": [
+        "fde6df6efabe0d8d735f4afc9943a2bf3ab6eb937ce6fa9a3c21b3dfd3b42381",
+    ],
     "etc/opd2515/turnip-proton.py": [
         "15c2d207b3dd1d53feb337b0000595ec5ba95356f13e5871061f965a5eadd111",
         "47990c1b1b0ccb0d507d699c527e284512e27d18c77c0a215d1fca6bc190c2f2",
@@ -88,7 +92,7 @@ def stage(native, prepared, output, candidate):
             absent.append("esp/EFI/Armada/" + name)
         (boot / ENTRY).parent.mkdir(parents=True)
         (boot / ENTRY).write_bytes(menu(candidate))
-        for name, accepted in TURNIP.items():
+        for name, accepted in DESKTOP.items():
             before["root/" + name] = accepted
             target = root / name
             target.parent.mkdir(parents=True, exist_ok=True)

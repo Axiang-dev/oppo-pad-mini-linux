@@ -8,6 +8,18 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Development after the local 196 build
+
+The desktop performance menu now reads both CPU governors and the GPU
+governor and limits directly from sysfs. It distinguishes a manual clock
+request from what the kernel actually permits. This reports a range,
+not an instantaneous clock sample. The CPU policy can also be changed
+by Steam, so the menu shows the actual values without forcing a reset.
+Seven offline image and [menu checks](../tests/test-opd2515-performance.py)
+passed. The fake sysfs cases included equal CPU limits with different
+governors and a rejected GPU request. The pinned Armada daemon passed
+three simulated profile and resume sequences. Hardware checks remain open.
+
 ## Native test 196
 
 **Offline build and checks only.** The tablet still runs [#195](#native-test-195-desktop).
@@ -108,10 +120,13 @@ python3 -B scripts/stage-armada-update.py --native "$native" --prepared "$menu" 
     --candidate 196 --output "$update"
 ```
 
-Verified all 1,790 staged files and the prior versions against offline
-artifacts. The update contains 1,785 files under the maint12 module tree,
-the EFI pair, one menu entry and two Turnip files. The plan digest is
+The original 1,790-file rehearsal used plan
 `cb6fe08c6b448aca91de71044a3d3bdfd608b0666f96d4c65b3ad4cb6d871b4e`.
+The updated offline plan also checks and replaces the #195 desktop power
+menu. All 1,790 earlier files remained byte-identical. The new plan has
+1,785 module files, two EFI files, one menu entry, two Turnip files and
+one desktop helper. Its digest is
+`0c3a5fa62f360f069e284083067c480aa588fef8ffe0a6e166abe6242897f37b`.
 The [inspection tool](../scripts/inspect-armada-update.py) checks the pinned
 plan and every staged file offline. Add `--serial "$serial"` only for a
 connected, rooted ColorOS tablet. It uses temporary mount points, mounts

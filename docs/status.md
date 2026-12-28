@@ -4,6 +4,10 @@
 
 ## Upstream alignment branch
 
+The [updated desktop menu](experiments.md#development-after-the-local-196-build)
+shows kernel CPU policies and the applied GPU range. This was checked
+only against simulated sysfs and is included in the offline update plan.
+
 [Candidate #196](experiments.md#native-test-196) passed the local ARM64
 build and offline checks. It scopes the panel workarounds, keeps CPU
 governor selection with Armada, allows a temporary Gamescope selection,
