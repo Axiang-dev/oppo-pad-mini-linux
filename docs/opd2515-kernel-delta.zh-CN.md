@@ -15,6 +15,47 @@
 - GPU 负载有明确调用方。[服务配置](../armada/device-config/90-opd2515-adreno.conf)检查 `/sys/class/devfreq/3d00000.gpu/load`，[监视器插件](../armada/system-monitor/AdrenoGpuPlugin.cpp)读取该值和频率。改为通用采样方案前，要同时验证空闲、负载和休眠后的显示，也要排除采样唤醒 GPU。
 - [显示组件匹配](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/blob/378ab7b763d177058c4a6f28c233898bbc04b40d/drivers/gpu/drm/msm/msm_drv.c#L992-L1036)会跳过未启用的接口。已核对 #188 启动包的 NativeRadio.dtb。DPU 含一条到已启用 DSI0 的链路，DSI1 关闭。本机正常显示路径预期能找到组件。#195 上显示控制器已绑定 DSI0 和 GPU。#196 恢复通用组件框架、命令模式编码器及两个头文件，移除诊断中断。设备树检查要求显示控制器、DSI 和内屏双向连接，单屏压缩及两项行号设置只对 OPD2515 生效。实机冷启和唤醒仍待确认。
 
+## Linux 7.4 与 Armada 补丁的三方对照
+
+本次静态对照固定在 [`38f898f5b` 到 `ce823002b` 的三个提交](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/compare/38f898f5bab4117c7dee112d795f2aa0b26b21ec...ce823002bc324e812daa6373ff0df6693643b147)。两端相对高通基线 `6a876df4` 都有 136 个差异路径。正式 Linux 7.4（`87b69755`）相对同一基线有 9,902 个差异路径，双方重叠 32 个。这里按两棵树的文件内容和模式统计，保留下方 #188 的原始 116 项清单供历史对照。
+
+| Armada 输入 | 内核版本 | 补丁数 | 触及路径数 | 与本机重叠的补丁数 | 重叠路径数 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [锁定版 dfed5d6](https://github.com/armada-os/armada/tree/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/packages/kernel) | 7.2.6 | 305 | 364 | 36 | 23 |
+| [对照版 5fe5baf](https://github.com/armada-os/armada/tree/5fe5bafb3743eef51ed72998622ef484412b497c/packages/kernel) | 7.4 | 317 | 371 | 33 | 22 |
+| 对照版临时排除 0045、1166、1006 | 7.4 | 314 | 369 | 30 | 20 |
+
+按启用的补丁文件名对照，旧版独有 53 个，新版独有 65 个，同名但内容有变化的有 82 个。锁定版只统计补丁和路径。另两组分别从干净的 7.4 文件副本开始，保持原有顺序。以高通基线为共同参照，对每个本机差异文件运行 `git merge-file -p`。下表统计冲突文件数，同一文件有多处冲突也只计一次。
+
+| 与本机对照的源码 | 已应用的补丁块数 | 双方都修改的文件数 | 38f898f5b 冲突 | ce823002b 冲突 |
+| --- | ---: | ---: | ---: | ---: |
+| 原版 7.4 | 0 | 32 | 1 | 0 |
+| 7.4 加全部 317 个补丁 | 1,605 | 41 | 6 | 4 |
+| 7.4 加其余 314 个补丁 | 1,558 | 40 | 3 | 0 |
+
+**冲突减少的原因**
+
+- [GMU 改动](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/4bc009a00bdd2d4d105e99d3496a3a3bc6a16fe8)让 `a6xx_gmu.c` 的 GMxC 电源轨选择与 1117 一致，清理关机诊断输出，保留平板 A829 的空闲策略。[DSI 改动](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/aa849ab68396473d910cb211ab00a12c41a77832)让 `dsi_phy_7nm.c` 用 0048b 的方式初始化 PLL 复用器，仅本机使用额外的偏置时序和较长锁定等待。两处消除了完整序列中的两个冲突文件。
+- [蓝牙改动](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/ce823002bc324e812daa6373ff0df6693643b147)把 WCN7750 查询固件版本的 `case` 调到 WCN7850 之后，避开原版 7.4 新增的 QCA2066 分支。完整序列的 0045 引入 WCN7860，1166 在它的基础上添加 WCN7750，仍与本机的枚举、固件选择和供电判断重叠，涉及 `btqca.c`、`btqca.h` 和 `hci_qca.c`。本机已区分通用的八路供电与 OPD2515 的六路供电和关断流程。
+- 第四个文件是 `qcom_geni_serial.c`。1006 对非控制台串口从挂起到恢复屏蔽 IRQ。本机只在 OPD2515 的 WCN7750 串口执行 `uart_suspend_port()` 期间额外屏蔽 IRQ，随后恢复原来的屏蔽层数。两套处理不能直接叠加。
+
+**排除三项只用于定位冲突。** 余下 314 个补丁仍包含修改蓝牙的 0501 和修改串口的 1303。40 个重叠文件都能在文本上合并，无法据此判断其余路径、配置、外部模块或设备树的依赖是否满足，也无法排除重复逻辑。没有整批覆盖内核或更换公开构建锁。采用单项改动仍需检查机型条件，编译内核、模块和 DTB，再分别验证冷启动、蓝牙、睡眠唤醒及显示。
+
+**#197 复查。** [候选 68c1c0f6f](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/68c1c0f6ff8a3b43814e8050bb39ce0c769da784)与高通基线有 144 个不同路径。新增的八个路径是随仓库保存的音频补丁、来源说明、顺序和 Git 属性。三组冲突数仍为 0、4、0。完整序列模拟的四个冲突与蓝牙和串口有关。实际构建取用 [Armada 的四个 AudioReach 补丁](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/68c1c0f6ff8a3b43814e8050bb39ce0c769da784/tools/opd2515/armada-qdsp6)，在临时模块目录应用后才加入本机反馈与扬声器校准。今后换到预先含有这些改动的源码时，先去掉重复应用的步骤。
+
+### 离线复查
+
+在系统仓库执行[静态对照脚本](../scripts/audit-opd2515-kernel.py)。`kernel` 指向含高通基线、两次历史提交和当前开发候选的内核 Git 仓库，`linux` 指向含正式 7.4 提交的 Git 仓库。两者可指向同一完整仓库。`locked_armada` 和 `new_armada` 分别指向表中两个 Armada 提交的源码目录，保留原始换行。复查环境为 Python 3.12、Git 2.43 和 GNU patch 2.7.6。
+
+```bash
+python3 -B scripts/audit-opd2515-kernel.py \
+  --kernel "$kernel" --linux "$linux" \
+  --locked "$locked_armada/packages/kernel" \
+  --armada "$new_armada/packages/kernel"
+```
+
+脚本按原始 `series` 文件和顺序排列的各补丁 SHA-256 校验输入，读取固定提交的 Git 对象。缺少对象时停止，不联网补取。补丁仅应用到临时目录，使用 `-F0` 且逐个核对成功块数，允许行号偏移。输出中 `parallel` 表示两侧改动可在文本上合并，`redundant` 表示合并结果与对照版完全相同，`conflicts` 列出需要人工审查的路径。此次各组 `redundant` 均为零。复查没有编译或实机测试。
+
 ## 以哪个版本为准
 
 1. 从 Linux v7.4-rc1 到高通 for-next 基线 `6a876df4` 已有 317 个提交和 248 个差异文件，含面向后续版本的改动。
