@@ -41,12 +41,15 @@ unit = pathlib.Path(sys.argv[1]).read_text().splitlines()
 stop = next(line.split("=", 1)[1] for line in unit if line.startswith("KillSignal="))
 pid, fd = pty.fork()
 if not pid:
-    os.execve("/bin/bash", ["/bin/sh", "-i"], {"PATH": os.defpath, "HOME": "/nonexistent"})
+    os.execve("/bin/bash", ["/bin/sh", "-i"],
+              {"PATH": os.defpath, "HOME": "/nonexistent", "PS1": "WAITING$ "})
 try:
     os.write(fd, b"echo READY_$((10+3))\n")
     output = b""
     deadline = time.monotonic() + 5
-    while b"READY_13" not in output:
+    # Sending HUP during the echo builtin can race the return to readline.
+    # This test models a console waiting for input, so require its next prompt.
+    while b"READY_13\r\nWAITING$ " not in output:
         if not select.select([fd], [], [], max(0, deadline - time.monotonic()))[0]:
             raise TimeoutError("interactive shell did not start")
         output += os.read(fd, 4096)
