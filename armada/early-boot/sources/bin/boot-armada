@@ -17,9 +17,7 @@ watchdog=
 old_panic=
 lower_mounted=0
 root_mounted=0
-mesa_mounted=0
 sessions_mounted=0
-mesa_target=$root/usr/lib64/libgallium-26.2.6.so
 
 fail() {
     echo "IVY_ARMADA_ABORT $*" >&2
@@ -30,7 +28,6 @@ fail() {
         $bb mount --move "$root/$tree" "/$tree" || echo "restore failed: /$tree" >&2
     done
     [ "$sessions_mounted" -eq 0 ] || $bb umount "$root/etc/sddm.conf.d"
-    [ "$mesa_mounted" -eq 0 ] || $bb umount "$mesa_target"
     [ "$root_mounted" -eq 0 ] || $bb umount "$root" 2>/dev/null || :
     [ "$lower_mounted" -eq 0 ] || $bb umount "$lower" 2>/dev/null || :
     if [ -n "$old_panic" ]; then
@@ -159,16 +156,8 @@ else
     units=$root/etc/systemd/system
 fi
 if [ "$mode" = --stay-desktop ] || [ "$mode" = --persist-desktop ]; then
-    if [ -f "$mesa_target" ] && [ ! -L "$mesa_target" ] &&
-        printf '%s  %s\n' b44a8aa6b88d78230e20343bfd5628980446da2e642702c32ab9b713e69d5e6f "$mesa_target" |
-        $bb sha256sum -c - >/dev/null 2>&1; then
-        $bb xz -dc /modules/armada/libgallium.xz >"$base/libgallium.so" ||
-            fail 'unpack Armada Mesa'
-        printf '%s  %s\n' da4f2cb3100845bb80233d1ac49307d69ad9b326e903e2c165de0113e2296337 "$base/libgallium.so" |
-            $bb sha256sum -c - || fail 'Armada Mesa checksum mismatch'
-        $bb mount --bind "$base/libgallium.so" "$mesa_target" || fail 'mount Armada Mesa'
-        mesa_mounted=1
-    fi
+    $bb sh /bin/armada-mesa "$root" "$base" /modules/armada/libgallium.xz "$bb" ||
+        fail 'prepare Armada Mesa compatibility library'
 fi
 $bb mkdir -p "$units" || fail 'create RAM-only unit directory'
 for unit in systemd-fsck-root.service systemd-remount-fs.service fstrim.timer fstrim.service \
@@ -284,6 +273,13 @@ SDDM
         # Keep Relogin=true from Armada so an intentional logout can switch.
         $bb sed '/^Relogin=/d' "$base/desktop-default" >"$view/zz-holo-autologin.conf" ||
             fail 'seed desktop session'
+        if [ -x "$base/mesa-session" ] && [ -x "$root/usr/share/sddm/scripts/wayland-session" ] &&
+           [ ! -e "$view/60-opd2515-mesa.conf" ] && [ ! -L "$view/60-opd2515-mesa.conf" ] &&
+           ! $bb grep -Eq '^[[:space:]]*SessionCommand[[:space:]]*=' "$view"/*.conf \
+               "$root"/usr/lib/sddm/sddm.conf.d/*.conf "$root/etc/sddm.conf" 2>/dev/null; then
+            printf '[Wayland]\nSessionCommand=/run/opd2515-armada/mesa-session\n' >"$view/60-opd2515-mesa.conf" ||
+                fail 'register Armada Mesa session'
+        fi
         $bb mount --bind "$view" "$login_dir" || fail 'mount runtime login settings'
         sessions_mounted=1
         # Armada resets zz-holo-autologin.conf *after* the initramfs runs.

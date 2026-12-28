@@ -49,6 +49,7 @@ jobs:
           python3 -B tests/test-speaker-hardware.py
           bash tests/test-armada-sessions.sh
           bash tests/test-armada-governors.sh
+          bash tests/test-armada-mesa.sh
 
       - name: Test device service staging
         run: |

@@ -24,6 +24,8 @@ start() {
     base=$tmp/$1
     units=$base/systemd/system
     mkdir -p "$units"
+    touch "$base/mesa-session"
+    chmod +x "$base/mesa-session"
     sessions_mounted=0
     # shellcheck disable=SC1090
     source "$tmp/session"
@@ -31,7 +33,15 @@ start() {
 session() { awk -F= '/^Session=/{s=$2}END {print s}' "$base"/sddm.conf.d/*.conf; }
 printf '[Autologin]\nSession=gamescope-session-steam.desktop\nUser=armada\nRelogin=true\n' > "$dir/armada.conf"
 echo 'InputMethod=qtvirtualkeyboard' > "$dir/virtualkbd.conf"
+mkdir -p "$root/usr/share/sddm/scripts"
+touch "$root/usr/share/sddm/scripts/wayland-session"
+chmod +x "$root/usr/share/sddm/scripts/wayland-session"
 start clean
+grep -Fxq SessionCommand=/run/opd2515-armada/mesa-session "$base/sddm.conf.d/60-opd2515-mesa.conf"
+printf '[Wayland]\nSessionCommand=/opt/owner\n' > "$dir/local.conf"
+start custom_command
+test ! -e "$base/sddm.conf.d/60-opd2515-mesa.conf"
+rm "$dir/local.conf"
 test "$sessions_mounted" = 1
 test "$(session)" = armada-plasma.desktop
 override=armada-session-default.service.d/50-opd2515-desktop.conf

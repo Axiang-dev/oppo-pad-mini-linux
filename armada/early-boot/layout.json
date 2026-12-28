@@ -14,6 +14,7 @@
   {"path": "armada-wifi/load.sh", "mode": "0755", "kind": "source"},
   {"path": "armada-wifi/modules", "mode": "0755", "kind": "dir"},
   {"path": "bin/armada-governors", "mode": "0755", "kind": "source"},
+  {"path": "bin/armada-mesa", "mode": "0755", "kind": "source"},
   {"path": "bin/armada-wake", "mode": "0755", "kind": "source"},
   {"path": "bin/boot-armada", "mode": "0755", "kind": "source"},
   {"path": "bin/busybox", "mode": "0755", "kind": "runtime", "input": "busybox"},

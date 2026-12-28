@@ -1,0 +1,42 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Only this Mesa build needs the Adreno 829 ID fix. Never turn an RPM file
+# into a mount point. A different SONAME falls back to the installed library.
+set -eu
+root=$1
+base=$2
+archive=$3
+bb=$4
+name=libgallium-26.2.6.so
+target=$root/usr/lib64/$name
+[ -f "$target" ] && [ ! -L "$target" ] || exit 0
+printf '%s  %s\n' b44a8aa6b88d78230e20343bfd5628980446da2e642702c32ab9b713e69d5e6f "$target" |
+    "$bb" sha256sum -c - >/dev/null 2>&1 || exit 0
+
+# /run is a fresh root-owned tmpfs. Limit the lookup directory to one
+# versioned SONAME, with no generic libGL or Vulkan loader overrides.
+umask 022
+lib=$base/mesa
+"$bb" mkdir "$lib"
+"$bb" xz -dc "$archive" >"$lib/$name"
+printf '%s  %s\n' da4f2cb3100845bb80233d1ac49307d69ad9b326e903e2c165de0113e2296337 "$lib/$name" |
+    "$bb" sha256sum -c - >/dev/null
+"$bb" chmod 0644 "$lib/$name"
+# Plasma starts some clients through systemd --user. Gamescope also uses
+# a user unit. Leave the system manager, DNF and other system services alone.
+envdir=${base%/*}/environment.d
+"$bb" mkdir -p "$envdir"
+"$bb" cat >"$envdir/60-opd2515-mesa.conf" <<'ENVIRONMENT'
+LD_LIBRARY_PATH=/run/opd2515-armada/mesa${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+ENVIRONMENT
+# Cover the initial Wayland session before the first user unit is started.
+# Keep the stock login shell and preserve the session command and arguments.
+"$bb" cat >"$base/mesa-session" <<'SESSION'
+#!/bin/sh
+case ":${LD_LIBRARY_PATH-}:" in
+    *:/run/opd2515-armada/mesa:*) ;;
+    *) export LD_LIBRARY_PATH=/run/opd2515-armada/mesa${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} ;;
+esac
+exec /usr/share/sddm/scripts/wayland-session "$@"
+SESSION
+"$bb" chmod 0755 "$base/mesa-session"
