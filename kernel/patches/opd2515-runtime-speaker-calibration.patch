@@ -94,7 +94,7 @@ diff --git a/speaker-apm/speaker-alsa-rx-graft.inc b/speaker-apm/speaker-alsa-rx
 +
 +	ret = opd_alsa_send(apm, original, APM_CMD_GRAPH_OPEN,
 +			    opd_alsa_rx_graft, sizeof(opd_alsa_rx_graft));
-+	pr_info("opd-alsa-nxp RX graph open rc=%d\n", ret);
++	pr_debug("opd-alsa-nxp RX graph open rc=%d\n", ret);
 +	if (!ret)
 +		ret = opd_alsa_configure(apm, original, nxp->data, nxp->size, 0x40cc);
 +	release_firmware(nxp);
@@ -118,7 +118,7 @@ diff --git a/speaker-apm/speaker-alsa-rx-graft.inc b/speaker-apm/speaker-alsa-rx
 +
 +	ret = opd_alsa_send(apm, original, APM_CMD_GRAPH_OPEN,
 +			    opd_alsa_tx_graft, sizeof(opd_alsa_tx_graft));
-+	pr_info("opd-alsa-nxp TX graph open rc=%d\n", ret);
++	pr_debug("opd-alsa-nxp TX graph open rc=%d\n", ret);
 +	if (!ret)
 +		ret = opd_alsa_configure(apm, original, vi->data, vi->size, 0x40ee);
 +	if (!ret)
