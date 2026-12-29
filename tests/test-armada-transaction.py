@@ -179,6 +179,26 @@ class OfflineUpdate(unittest.TestCase):
             update.preflight()
         put(self.work, TX["SOURCE_MODULES"][198] + "/modules.dep.bin", b"index")
         update.preflight()
+        lab["PAIRS"][200] = lab["PAIRS"][951]
+        config = "root/" + TX["STAGE"]["MESA_CONF"]
+        self.plan["to"] = 200
+        with self.assertRaisesRegex(ValueError, "incomplete"):
+            TX["Update"](self.work, self.plan)
+        self.plan["files"].update({SESSION: sha(b"new session"), config: sha(b"loader")})
+        self.plan["must_be_absent"].append(config)
+        update = TX["Update"](self.work, self.plan)
+        self.assertEqual(update.replace, {MENU, SESSION})
+        (self.work / config).parent.mkdir()
+        update.preflight()
+        put(self.work, config, b"custom")
+        with self.assertRaises(ValueError):
+            update.preflight()
+        (self.work / config).unlink()
+        put(self.work, SESSION, b"owner configuration")
+        with self.assertRaises(ValueError):
+            update.preflight()
+        put(self.work, SESSION, b"existing")
+        update.preflight()
         (self.work / HELPER).write_bytes(b"local override")
         with self.assertRaises(ValueError):
             update.preflight()

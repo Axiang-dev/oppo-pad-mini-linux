@@ -86,6 +86,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     def synthetic_stage(target, candidate):
         expected = {
+            200: "8ec07a50204047393740450c07be8301c99cbe503f7866de1a6208bfb5259ee9",
             197: "5f3e1e910b0a5563b36a3392236390432dce1a04e890a7c00b5b85748286f528",
             198: "dac8d8bfad24070d2309b0f73c74028a87cb89b0f28c8960ee03eab63349fdce",
             199: "cf1fc9de282d6764961387e4dcb860be9b292f3745ca47379da3cba604234655",
@@ -167,6 +168,22 @@ with tempfile.TemporaryDirectory() as tmp:
     query199 = reader["probe"](timing)
     assert "maint14/modules.dep.bin" in query199 and "maint13/modules.dep.bin" not in query199
     subprocess.run(["sh", "-n"], input=query199, text=True, check=True)
+    # #200 is a direct update from the deployed #198 even without #199.
+    assert lab["UPDATES"][200][:2] == (198, "7.4.0-rc1-opd2515-maint16")
+    (path / entry).write_bytes(lab["menu"](200))
+    pairs[200] = pairs[199]
+    lab["UPDATES"][200] = (198, "synthetic", digest(archive.read_bytes()))
+    upgraded = synthetic_stage(path / "combined", 200)
+    conf = "root/etc/ld.so.conf.d/00-opd2515-mesa.conf"
+    assert upgraded["required_sha256"][session] == [plan["files"][session]]
+    assert upgraded["files"][session] != plan["files"][session]
+    assert set(upgraded["files"]) == set(timing["files"]) | {conf, session}
+    assert conf in upgraded["must_be_absent"] and session not in upgraded["must_be_absent"]
+    assert (path / "combined" / conf).read_bytes() == b"/run/opd2515-armada/mesa-cache\n"
+    query200 = reader["probe"](upgraded)
+    assert "maint14/modules.dep.bin" in query200 and "test -x root/usr/bin/ldconfig" in query200
+    assert "test ! -L root/etc/ld.so.conf.d" in query200 and "test -d root/etc/ld.so.conf.d" in query200
+    subprocess.run(["sh", "-n"], input=query200, text=True, check=True)
     (path / entry).write_bytes(lab["menu"](197))
 
     def refuse_read():

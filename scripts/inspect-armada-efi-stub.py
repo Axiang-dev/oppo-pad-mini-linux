@@ -17,6 +17,7 @@ LAB = runpy.run_path(str(HERE / "stage-armada-efi-lab.py"))
 READER = HERE.parent / "armada/early-boot/sources/bin/read-armada-root-config"
 BOARD = LAB["SPLIT_BOARD"]
 RAMDISKS = {
+    200: "17033918a0ad8e70d91e6b6dd12ce0e916621f09d2101c70b878cf5bec268715",
     199: "d3c662fc79a5e41043cbe0a104a77cd987475bec2d6e73645502818cd5617d3f",
     198: "3d3c332e8e4e2d964245eb81cbe335c2a1eda8ef25d85c15e0b946e86911849c",
     196: "f8eb8c59be843bf33001bc520ca0a4aff052dd8805c59ab8f55b1f9f30e90c24",

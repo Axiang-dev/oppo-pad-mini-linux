@@ -134,7 +134,7 @@ def copy_file(source, target, owner, mode):
 
 class Update:
     def __init__(self, work, plan):
-        # Only adjacent display comparisons can use the preserved desktop.
+        # Only explicitly pinned source versions may use each candidate.
         source = plan["from"]
         expected = STAGE["UPDATES"].get(plan["to"])
         if source not in SOURCE_MODULES or expected is None or source != expected[0]:
@@ -155,6 +155,11 @@ class Update:
             # The control changes only the pair, menu target and a private module tree.
             replaceable = {MENU}
             additions = pair | {self.tree}
+            if plan["to"] == 200:
+                replaceable.add(SESSION)
+                additions.add("root/" + STAGE["MESA_CONF"])
+                if self.replace != replaceable or self.add != additions or plan["executable"]:
+                    raise ValueError("incomplete or unexpected #200 desktop changes")
         if (not self.replace <= replaceable or MENU not in self.replace
                 or not (pair | {self.tree}) <= self.add <= additions
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]*", plan["release"])

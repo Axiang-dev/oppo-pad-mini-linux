@@ -17,6 +17,7 @@ LAB = INSPECT["LAB"]
 ENTRY = LAB["ENTRY"]
 # Only add an edge after the matching local kernel and modules pass the build.
 UPDATES = {
+    200: (198, "7.4.0-rc1-opd2515-maint16", "de612d3ae6c8e2ac37bb2e73162e6d9ea6a460ada03dc66aa26a0ceaabda8b8b"),
     199: (198, "7.4.0-rc1-opd2515-maint15", "d56efee401db45616073804d24f95c29dc401047105474e2f97d72706f2864ca"),
     198: (197, "7.4.0-rc1-opd2515-maint14", "2bd2b082148b7da5392ac0622de945f81e919cf3f5d00f111e48529d45261bce"),
     196: (195, "7.4.0-rc1-opd2515-maint12", "68854e923e5f92f8506c545f51cf37b01c1e8947d41f2829c8b8ed51e6bc6c2d"),
@@ -26,6 +27,7 @@ UPDATES = {
 BLUETOOTH = "etc/opd2515/bluetooth-address-setup"
 GAMESCOPE = "usr/libexec/armada/opd2515-gamescope"
 SESSION = "etc/gamescope-session-plus/sessions.d/steam"
+MESA_CONF = "etc/ld.so.conf.d/00-opd2515-mesa.conf"
 DESKTOP = {
     BLUETOOTH: [
         "cc85d7c6f10dc3f9a048826c4f5c237aa4ddcff65ef6cceb297c3669a62734a8",
@@ -131,6 +133,19 @@ def stage(native, prepared, output, candidate):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(config / target.name, target)
             executable = ["root/" + BLUETOOTH]
+        if candidate == 200:
+            # On this edge only the stock session is replaced. A new loader
+            # fragment keeps the verified Gallium on ordinary cache rebuilds.
+            before["root/etc/ld.so.conf"] = [
+                "239c865e4c0746a01f82b03d38d620853bab2a2ba8e81d6f5606c503e0ea379f"]
+            before["root/usr/lib64/libgallium-26.2.6.so"] = [
+                "b44a8aa6b88d78230e20343bfd5628980446da2e642702c32ab9b713e69d5e6f"]
+            profile = runpy.run_path(str(REPO / "armada/stage-opd2515-profile.py"))
+            (root / MESA_CONF).parent.mkdir(parents=True, exist_ok=True)
+            (root / MESA_CONF).write_bytes(profile["MESA_CONF"])
+            absent.append("root/" + MESA_CONF)
+            (root / SESSION).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(config / "opd2515-gamescope-session", root / SESSION)
         if candidate == 197:
             # Never replace an existing local Steam session or compositor wrapper.
             for name, data in ((GAMESCOPE, (config / "opd2515-gamescope").read_bytes()), (SESSION, session_197())):
