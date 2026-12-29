@@ -1,0 +1,33 @@
+# shellcheck shell=bash
+# SPDX-License-Identifier: GPL-2.0-only
+# Sourced after Armada's Steam defaults and before the user's session and
+# environment.d files. Keep the stock launch command, gestures and client.
+if [[ ${ARMADA_DEVICE_ID-} == oppo-pad-mini &&
+      -z ${GAMESCOPECMD-} && -z ${GAMESCOPE_BIN-} &&
+      -x /usr/libexec/armada/opd2515-gamescope ]]; then
+    GAMESCOPE_BIN=/usr/libexec/armada/opd2515-gamescope
+    : "${OUTPUT_CONNECTOR=*,${ARMADA_PRIMARY_CONNECTOR:-DSI-1}}"
+    : "${ORIENTATION=${ARMADA_PANEL_ORIENTATION:-normal}}"
+    : "${TOUCH_MODE=4}"
+
+    # A compositor failure is no reason to reset the Steam installation.
+    # Use the same user-bus request as Armada's Switch to Desktop hook.
+    short_session_recover() {
+        if [[ -e ${REBOOT_SENTINEL-} || -e ${SHUTDOWN_SENTINEL-} ]]; then
+            return 0
+        fi
+        "${ARMADA_STEAMOSCTL:-/usr/bin/steamosctl}" switch-to-desktop-mode ||
+            echo 'OPD2515 could not select the desktop session' >&2
+    }
+    export -nf short_session_recover
+
+    # The pinned launcher exits 1 on startup FIFO timeout. Recover on the
+    # first failed handshake, leaving normal Steam exit and teardown alone.
+    if [[ -z $(trap -p EXIT) ]]; then
+        trap 'if [[ $? == 1 && -n ${gamescope_pid-} && -z ${response_x_display-} &&
+                    ${GAMESCOPE_BIN-} == /usr/libexec/armada/opd2515-gamescope &&
+                    ${GAMESCOPECMD-} == "$GAMESCOPE_BIN "* ]]; then
+                  short_session_recover
+              fi' EXIT
+    fi
+fi

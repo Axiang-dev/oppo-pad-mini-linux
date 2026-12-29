@@ -80,7 +80,20 @@ with tempfile.TemporaryDirectory() as tmp:
             raise AssertionError("published a new manifest under an archived number")
     assert not out.exists()
     (path / entry).write_bytes(lab["menu"](197))
-    plan = lab["stage"](path, path, out, 197)
+    # The synthetic module set cannot replace an actual pinned update plan.
+    reject()
+    assert not out.exists()
+
+    def synthetic_stage(target, candidate):
+        expected = {
+            197: "5f3e1e910b0a5563b36a3392236390432dce1a04e890a7c00b5b85748286f528",
+            198: "dac8d8bfad24070d2309b0f73c74028a87cb89b0f28c8960ee03eab63349fdce",
+            199: "cf1fc9de282d6764961387e4dcb860be9b292f3745ca47379da3cba604234655",
+        }
+        with patch.dict(reader["PLANS"], {candidate: expected[candidate]}):
+            return lab["stage"](path, path, target, candidate)
+
+    plan = synthetic_stage(out, 197)
     board = "esp/" + lab["LAB"]["BOARD"]
     gamescope = "root/usr/libexec/armada/opd2515-gamescope"
     session = "root/etc/gamescope-session-plus/sessions.d/steam"
@@ -97,7 +110,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (out / session).stat().st_mode & 0o777 == 0o644
     config = lab["REPO"] / "armada/device-config"
     assert (out / gamescope).read_bytes() == (config / "opd2515-gamescope").read_bytes()
-    assert (out / session).read_bytes() == (config / "opd2515-gamescope-session").read_bytes()
+    assert digest((out / session).read_bytes()) == "162a6cc50f05387b14a94fb0fb77fadb1af083e8c087f35d71566f43cb573e4d"
+    with patch.dict(lab["session_197"].__globals__, {"REPO": path}):
+        old = path / "armada/archive/197/opd2515-gamescope-session"
+        old.parent.mkdir(parents=True)
+        old.write_bytes(b"changed")
+        try:
+            lab["session_197"]()
+        except ValueError as exc:
+            assert "archived #197 Gamescope" in str(exc)
+        else:
+            raise AssertionError("modified historic session accepted")
     power = "root/usr/libexec/armada/opd2515-power.py"
     assert plan["files"][power] not in plan["required_sha256"][power]
     assert plan["required_sha256"]["esp/" + entry] == [digest(lab["menu"](195))]
@@ -116,7 +139,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert lab["UPDATES"][198][:2] == (197, "7.4.0-rc1-opd2515-maint14")
     pairs[198] = {"control.img": digest(b"control"), "control.efi": digest(b"loader")}
     lab["UPDATES"][198] = (197, "synthetic", digest(archive.read_bytes()))
-    compare = lab["stage"](path, path, control, 198)
+    compare = synthetic_stage(control, 198)
     assert set(compare["files"]) == {"esp/" + entry, "esp/EFI/Armada/control.efi",
                                      "esp/EFI/Armada/control.img", "root/usr/" + prefix + "/modules.dep.bin",
                                      "root/usr/" + prefix + "/kernel/hub.ko"}
@@ -135,7 +158,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (path / "panel.img").write_bytes(b"panel")
     pairs[199] = {"panel.img": digest(b"panel"), "panel.efi": digest(b"loader")}
     lab["UPDATES"][199] = (198, "synthetic", digest(archive.read_bytes()))
-    timing = lab["stage"](path, path, path / "timing", 199)
+    timing = synthetic_stage(path / "timing", 199)
     assert timing["required_sha256"]["esp/" + entry] == [digest(lab["menu"](198))]
     assert timing["executable"] == [] and len(timing["files"]) == 5
     assert board not in timing["files"]

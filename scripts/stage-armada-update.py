@@ -74,6 +74,14 @@ def modules(archive, root, release):
         raise ValueError("missing kernel modules or dependency index")
 
 
+def session_197():
+    # The archived #197 payload is also an input constraint for #198 and #199.
+    data = (REPO / "armada/archive/197/opd2515-gamescope-session").read_bytes()
+    if digest(data) != "162a6cc50f05387b14a94fb0fb77fadb1af083e8c087f35d71566f43cb573e4d":
+        raise ValueError("archived #197 Gamescope session changed")
+    return data
+
+
 def stage(native, prepared, output, candidate):
     if candidate not in UPDATES:
         raise ValueError("no verified update for this candidate")
@@ -113,8 +121,8 @@ def stage(native, prepared, output, candidate):
         # Preserve the exact desktop from #197 while isolating the display driver.
         if previous in (197, 198):
             for name in (*DESKTOP, GAMESCOPE, SESSION):
-                source = "opd2515-gamescope-session" if name == SESSION else Path(name).name
-                before["root/" + name] = [digest((config / source).read_bytes())]
+                data = session_197() if name == SESSION else (config / Path(name).name).read_bytes()
+                before["root/" + name] = [digest(data)]
             executable = []
         else:
             for name, accepted in DESKTOP.items():
@@ -125,10 +133,10 @@ def stage(native, prepared, output, candidate):
             executable = ["root/" + BLUETOOTH]
         if candidate == 197:
             # Never replace an existing local Steam session or compositor wrapper.
-            for name, source in ((GAMESCOPE, "opd2515-gamescope"), (SESSION, "opd2515-gamescope-session")):
+            for name, data in ((GAMESCOPE, (config / "opd2515-gamescope").read_bytes()), (SESSION, session_197())):
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(config / source, target)
+                target.write_bytes(data)
                 absent.append("root/" + name)
             executable.append("root/" + GAMESCOPE)
         files = sorted(p for p in delta.rglob("*") if p.is_file())
@@ -141,8 +149,8 @@ def stage(native, prepared, output, candidate):
                 "executable": executable,
                 "files": {p.relative_to(delta).as_posix(): digest(p.read_bytes()) for p in files}}
         raw = (json.dumps(plan, indent=2, sort_keys=True) + "\n").encode("utf-8")
-        if candidate == 196 and digest(raw) != INSPECT["PLANS"][196]:
-            raise ValueError("sources differ from archived #196; use its preserved delta or build #197")
+        if digest(raw) != INSPECT["PLANS"][candidate]:
+            raise ValueError(f"sources differ from archived #{candidate}, use its preserved delta")
         (delta / "plan.json").write_bytes(raw)
         delta.chmod(0o700)
         delta.rename(output)
