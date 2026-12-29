@@ -150,6 +150,25 @@ class DeviceProfile(unittest.TestCase):
         self.assertEqual(session.stat().st_mode & 0o777, 0o644)
         self.assertEqual(user.read_bytes(), b"TOUCH_MODE=1\n")
 
+    def test_gamescope_cache_migrates_only_original_session(self):
+        helper, session = self.gamescope_fixture()
+        session.parent.mkdir(parents=True)
+        old = (stage.PROFILE.parents[1] / "archive/197/opd2515-gamescope-session").read_bytes()
+        self.assertEqual(hashlib.sha256(old).hexdigest(), stage.GAMESCOPE_197_SHA256)
+        session.write_bytes(old + b"# local settings\n")
+        stage.stage(self.root)
+        self.assertFalse(helper.exists())
+        self.assertEqual(session.read_bytes(), old + b"# local settings\n")
+        session.write_bytes(old)
+        stage.stage(self.root)
+        current = (stage.PROFILE.parent / "opd2515-gamescope-session").read_bytes()
+        self.assertNotEqual(current, old)
+        self.assertEqual(session.read_bytes(), current)
+        self.assertTrue(helper.exists())
+        first = session.stat().st_ino
+        stage.stage(self.root)
+        self.assertEqual(first, session.stat().st_ino)
+
     def test_keep_custom_gamescope_session(self):
         helper, session = self.gamescope_fixture()
         session.parent.mkdir(parents=True)

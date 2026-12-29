@@ -27,7 +27,10 @@ PY
     grep -Fq '${CLIENT_CONFIG_DIR_ETC}/${CLIENT} ${CLIENT_CONFIG_DIR_LOCAL}/${CLIENT}' "$launcher"
     grep -Fq 'export GAMESCOPE_INTERNAL_DEVICE_ID="${ARMADA_DEVICE_ID:-}"' "$launcher"
     grep -Fq 'GAMESCOPECMD="$(get_gamescope_binary)' "$launcher"
-    grep -Fq 'response_x_display response_wl_display' "$launcher"
+    grep -Fq 'unset-environment DISPLAY XAUTHORITY' "$1/usr/bin/gamescope-session-plus"
+    grep -Fq 'if read -r -t 15 response_x_display response_wl_display <>"$socket"; then' "$launcher"
+    grep -Fq 'export DISPLAY="$response_x_display"' "$launcher"
+    grep -Fq 'export GAMESCOPE_WAYLAND_DISPLAY="$response_wl_display"' "$launcher"
     grep -Fq 'switch-to-desktop-mode' "$1/usr/libexec/os-session-select"
 fi
 
@@ -48,6 +51,7 @@ STUB
 cat > "$tmp/usr/bin/steamosctl" <<'STUB'
 #!/bin/bash
 printf '%s\n' "$@" >> "$0.args"
+exit "${MANAGER_RC:-0}"
 STUB
 chmod 755 "$wrapper" "$tmp/usr/bin/"*
 
@@ -61,7 +65,7 @@ test "$("${base[@]}" VK_DRIVER_FILES=/owner "$wrapper" --steam)" = '/owner|unset
 test "$("${base[@]}" VK_ICD_FILENAMES= "$wrapper" --steam)" = 'unset|'
 test "$("${base[@]}" VK_LOADER_DRIVERS_SELECT=owner "$wrapper" --steam)" = 'unset|unset'
 test "$("${base[@]}" GAMESCOPE_INTERNAL_DEVICE_ID=other "$wrapper" --steam)" = 'unset|unset'
-for arg in --help --prefer-vk-device --; do
+for arg in --help --version --prefer-vk-device --prefer-vk-device=owner --; do
     test "$("${base[@]}" "$wrapper" "$arg")" = 'unset|unset'
 done
 rc=0
@@ -73,14 +77,16 @@ while read -r _ path; do
     printf '%s' "$path" > "$tmp$path"
 done < "$tmp/digests"
 
-# Mirror the pinned launcher's set -a, per-user overrides and startup FIFO
-# result in an isolated shell. No Steam process, session bus or GPU required.
+# Use the pinned launcher's set -a, override order and FIFO read semantics.
+# No Steam process, session bus or GPU required.
 cat > "$tmp/launch" <<'LAUNCH'
 set -eu
 ARMADA_DEVICE_ID=oppo-pad-mini
 case "$1" in
     other) ARMADA_DEVICE_ID=other ;;
     early) GAMESCOPE_BIN=/opt/custom ;;
+    command) GAMESCOPECMD='/opt/owner --steam' ;;
+    trap) trap 'echo owner > "$2.owner"' EXIT ;;
     prefs) OUTPUT_CONNECTOR=DP-2 ORIENTATION=left TOUCH_MODE=1 ;;
 esac
 set -a
@@ -90,18 +96,34 @@ set +a
 case "$1" in
     other) [[ ! -v GAMESCOPE_BIN ]] && exit 0; exit 91 ;;
     early) [[ $GAMESCOPE_BIN == /opt/custom && ! -v TOUCH_MODE ]] && exit 0; exit 92 ;;
+    command) [[ $GAMESCOPECMD == '/opt/owner --steam' && ! -v GAMESCOPE_BIN ]] && exit 0; exit 95 ;;
     prefs) [[ "$OUTPUT_CONNECTOR $ORIENTATION $TOUCH_MODE" == 'DP-2 left 1' ]] && exit 0; exit 93 ;;
 esac
 [[ $GAMESCOPE_BIN == "$3" && "$OUTPUT_CONNECTOR $ORIENTATION $TOUCH_MODE" == '*,DSI-1 normal 4' ]] || exit 94
 GAMESCOPECMD="$GAMESCOPE_BIN --steam"
+if [[ $1 == repeated ]]; then
+    short_session_recover
+    exit 1
+fi
 gamescope_pid=123
+socket=$2.fifo
+mkfifo "$socket"
+exec 3<>"$socket"
+unlink "$socket"
 case "$1" in
-    normal) response_x_display=:0; exit 0 ;;
-    teardown) response_x_display=:0 ;;
+    normal|teardown) printf ':0 gamescope-0\n' >&3 ;;
+    partial) printf ':0' >&3 ;;
+    truncated) printf ':0 gamescope-0' >&3 ;;
     late) GAMESCOPECMD='/opt/owner --steam' ;;
     shutdown) SHUTDOWN_SENTINEL=$2 ;;
-    repeated) unset gamescope_pid; short_session_recover ;;
+    reboot) REBOOT_SENTINEL=$2 ;;
+    manager-failure) export MANAGER_RC=1 ;;
 esac
+if read -r -t 0.1 response_x_display response_wl_display <&3; then
+    export DISPLAY="$response_x_display"
+    export GAMESCOPE_WAYLAND_DISPLAY="$response_wl_display"
+    if [[ $1 == normal ]]; then exit 0; fi
+fi
 exit 1
 LAUNCH
 check_session() {
@@ -111,8 +133,12 @@ check_session() {
     test "$rc" = "$2"
     test "$(cat "$log")" = "${3-}"
 }
-for scenario in normal prefs early other; do check_session "$scenario" 0; done
-for scenario in late teardown shutdown; do check_session "$scenario" 1; done
-check_session timeout 1 switch-to-desktop-mode
-check_session repeated 1 switch-to-desktop-mode
+for scenario in normal prefs early command other; do check_session "$scenario" 0; done
+for scenario in late teardown shutdown reboot trap; do check_session "$scenario" 1; done
+test "$(cat "$tmp/session.owner")" = owner
+for scenario in timeout partial truncated repeated; do
+    check_session "$scenario" 1 switch-to-desktop-mode
+done
+check_session manager-failure 1 switch-to-desktop-mode 2>"$tmp/error"
+grep -Fxq 'OPD2515 could not select the desktop session' "$tmp/error"
 echo 'Gamescope driver, session defaults and desktop fallback fixtures passed'

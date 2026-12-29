@@ -39,6 +39,8 @@ DESKTOP_MARKERS = {
 BOOTSTRAP_SHA256 = "988e2d474ba892f9a897012dde97c6faf2ffa0956b48b3def61f129744f1e415"
 
 # The hook relies on this launcher's configuration order and FIFO timeout.
+# Only this exact earlier OPD2515 default is eligible for cache migration.
+GAMESCOPE_197_SHA256 = "162a6cc50f05387b14a94fb0fb77fadb1af083e8c087f35d71566f43cb573e4d"
 GAMESCOPE_INPUTS = {
     "usr/share/gamescope-session-plus/gamescope-session-plus": "6854e3d21fd410fb65d884adae7157bb2a21844a0149b83f8012efa07300010e",
     "usr/share/gamescope-session-plus/sessions.d/steam": "fc74b27718e6e3405a80eea26c85ccd1cde4b89fd932af968ba347346b7192df",
@@ -57,8 +59,10 @@ def gamescope_changes(root):
     if session.is_symlink() or session.resolve() != session or (session.exists() and not session.is_file()):
         raise ValueError("unexpected Gamescope session path")
     defaults = (PROFILE.parent / "opd2515-gamescope-session").read_bytes()
-    if session.exists() and session.read_bytes() != defaults:
-        return []  # A local system configuration takes precedence over our defaults.
+    if session.exists():
+        previous = session.read_bytes()
+        if previous != defaults and hashlib.sha256(previous).hexdigest() != GAMESCOPE_197_SHA256:
+            return []  # Preserve local sessions, including edits to the old default.
 
     for name, digest in GAMESCOPE_INPUTS.items():
         if hashlib.sha256(checked_file(root, name).read_bytes()).hexdigest() != digest:

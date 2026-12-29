@@ -38,6 +38,21 @@ touch "$root/usr/share/sddm/scripts/wayland-session"
 chmod +x "$root/usr/share/sddm/scripts/wayland-session"
 start clean
 grep -Fxq SessionCommand=/run/opd2515-armada/mesa-session "$base/sddm.conf.d/60-opd2515-mesa.conf"
+cmp "$dir/armada.conf" "$base/sddm.conf.d/armada.conf"
+if grep -q '^Relogin=' "$base/sddm.conf.d/zz-holo-autologin.conf"; then exit 1; fi
+# SDDM can also pick up an owner command outside /etc/sddm.conf.d.
+mkdir -p "$root/usr/lib/sddm/sddm.conf.d"
+for file in "$root/etc/sddm.conf" "$root/usr/lib/sddm/sddm.conf.d/custom.conf"; do
+    printf '[Wayland]\n  SessionCommand = /opt/owner\n' > "$file"
+    start "command-${file##*/}"
+    test ! -e "$base/sddm.conf.d/60-opd2515-mesa.conf"
+    rm "$file"
+done
+ln -s missing-owner-command "$dir/60-opd2515-mesa.conf"
+start command-link
+test "$(readlink "$base/sddm.conf.d/60-opd2515-mesa.conf")" = missing-owner-command
+test ! -e "$base/sddm.conf.d/missing-owner-command"
+unlink "$dir/60-opd2515-mesa.conf"
 printf '[Wayland]\nSessionCommand=/opt/owner\n' > "$dir/local.conf"
 start custom_command
 test ! -e "$base/sddm.conf.d/60-opd2515-mesa.conf"
@@ -88,8 +103,27 @@ mkdir -p "$root/etc/systemd/system/armada-session-default.service.d"
 start owner
 test ! -e "$units/$override"
 rmdir "$root/etc/systemd/system/armada-session-default.service.d"
+ln -s /dev/null "$root/etc/systemd/system/armada-session-default.service"
+start masked
+test ! -e "$units/$override"
+unlink "$root/etc/systemd/system/armada-session-default.service"
+printf '[Service]\nExecStart=/opt/custom default-gamemode\n' > "$vendor"
+start vendor-changed
+test ! -e "$units/$override"
+printf '[Service]\nExecStart=%s default-gamemode\n' "$control" > "$vendor"
 echo 'Session=custom.desktop' > "$dir/zzz-opd2515-desktop.conf"
 start custom
 test "$sessions_mounted" = 0
 test ! -e "$units/$override"
+mv "$dir/zzz-opd2515-desktop.conf" "$dir/saved-selector"
+ln -s saved-selector "$dir/zzz-opd2515-desktop.conf"
+start custom-link
+test "$sessions_mounted" = 0
+test ! -e "$units/$override"
+test "$(cat "$dir/saved-selector")" = Session=custom.desktop
+rm "$dir/saved-selector"
+start custom-dangling
+test "$sessions_mounted" = 0
+test ! -e "$units/$override"
+test -L "$dir/zzz-opd2515-desktop.conf"
 echo 'Desktop default and temporary session selection passed'

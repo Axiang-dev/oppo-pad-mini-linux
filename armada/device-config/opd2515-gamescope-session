@@ -21,10 +21,15 @@ if [[ ${ARMADA_DEVICE_ID-} == oppo-pad-mini &&
     }
     export -nf short_session_recover
 
-    # The pinned launcher exits 1 on startup FIFO timeout. Recover on the
-    # first failed handshake, leaving normal Steam exit and teardown alone.
+    # A timed-out Bash read still sets the response variables when a reply
+    # lacks its final newline. Only a completed read publishes both displays.
+    # The stock session clears DISPLAY before starting the launcher.
     if [[ -z $(trap -p EXIT) ]]; then
-        trap 'if [[ $? == 1 && -n ${gamescope_pid-} && -z ${response_x_display-} &&
+        # gamescope_pid and the response variables belong to the launcher.
+        # shellcheck disable=SC2154
+        trap 'if [[ $? == 1 && -n ${gamescope_pid-} &&
+                    ( -z ${response_x_display-} || ${DISPLAY-} != "${response_x_display-}" ||
+                      ${GAMESCOPE_WAYLAND_DISPLAY-} != "${response_wl_display-}" ) &&
                     ${GAMESCOPE_BIN-} == /usr/libexec/armada/opd2515-gamescope &&
                     ${GAMESCOPECMD-} == "$GAMESCOPE_BIN "* ]]; then
                   short_session_recover
