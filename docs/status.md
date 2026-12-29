@@ -6,23 +6,27 @@
 
 ## Upstream alignment
 
-**[Native #198](experiments.md#native-test-198) reached KDE.** #197
-showed flicker and horizontal bands at desktop entry. The #198 control
-restored the #195 display output code and reproduced the fault. KWin
-had selected llvmpipe because it loaded the stock Mesa library. A private
-library mapping and a desktop restart restored Adreno 829 rendering,
-a clean picture and touch. This temporary override also broke X11
-startup and was excluded from the build. With Adreno active, turning
-the screen off and on produced colored noise once at 144 Hz. A second
-cycle cleared it without restarting KDE. System suspend counters stayed
-at zero. The initial bands and later noise may have different causes.
+**[Native #198](experiments.md#native-test-198) reached KDE with visible
+corruption on the original startup path.** #197 and #198 switched the
+Adreno 829 Mesa workaround to a session lookup path. KWin's secure loader
+ignored it and the compositor selected llvmpipe. Restoring the #195 DPU
+and DSI files alone did not resolve the problem. The first temporary
+mapping restored the picture but broke X11. It was discarded.
 
-Balanced retained its CPU governors after boot on both versions.
-On #198 Wi-Fi connected and the owner confirmed Bluetooth mouse input,
-ordinary selection release and speaker playback. A [three-finger swipe followed
-by a single drag](experiments.md#selection-after-a-three-finger-swipe)
-later left a box on the desktop. Full suspend, Game Mode,
-Steam and sustained graphics load need further checks.
+In a [second, RAM-only desktop test](experiments.md#native-198-desktop-control),
+KWin rendered on Adreno 829 at 144 Hz with working Xwayland. The owner
+confirmed a clean picture, three consecutive gesture checks, normal
+operation after menu sleep, Clash and the preinstalled Steam menus.
+The kernel recorded two suspend cycles with zero failures for one request.
+The first cycle was short. CPU and GPU limits remained at Balanced.
+Games and USB hub hotplug were deferred. A rare colored-noise event
+after screen power cycling with Adreno active remains unexplained.
+
+**NativeDesk198 has only been built and checked locally.** It packages
+both session changes in a diagnostic initramfs using the #198 kernel
+baseline. Cold boot, real-time scheduling impact, RPM upgrades and
+Game Mode still need checks. Rebooting the installed NativeTest198
+discards the session changes.
 
 **[Native #199](experiments.md#native-test-199) is offline only.** It
 restores two panel initialization delays. The [kernel CI build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52328493024)

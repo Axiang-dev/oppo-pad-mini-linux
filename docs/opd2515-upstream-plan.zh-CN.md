@@ -36,14 +36,14 @@
 | --- | --- | --- |
 | 01 [实机识别通过，整镜像待验](experiments.md#native-test-194-installed-profile) | 在上游的设备表和配置目录加入 OPD2515。覆盖云端镜像、本地全新构建和缓存复用。 | 核对实机的型号、ID、SoC，其他设备和未知机型输出不变，重复组装一致。脚本漂移时停止构建，回退到原始识别脚本。 |
 | 02 [已核对正式 7.4 和 317 个补丁，候选 #199 有五个冲突文件需人工处理](opd2515-kernel-delta.zh-CN.md) | 对 #188 的 116 个路径、#199 的 147 个路径、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
-| 03 [省电和均衡已实测，#197 和 #198 开机均衡档已核对](experiments.md#native-test-198) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
+| 03 [省电和均衡已实测，#198 睡醒仍为均衡](experiments.md#native-198-desktop-control) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
 | 04 [继承 #189 的 #191 已连上 Wi-Fi 和蓝牙鼠标](experiments.md#wcn7750-driver-candidate) | 比较上游 WCN7750 蓝牙和 ath12k 支持与本机 UART、电源、固件和唤醒路径。 | 断线冷启、Wi-Fi 重连、蓝牙鼠标和手柄、反复睡眠唤醒。地址匹配只记录通过与否。失败退回 #188 的板级实现。 |
 | 04A [官方菜单手动启动 #188 已通过](experiments.md#armada-efi-lab) | 保留 GBL、BDS 和 ColorOS，先用官方菜单转交 #188，单独验证成功后再试标准 EFI Stub。 | 冷启、双系统往返、固件、内存和回退全部通过后才考虑移除本地加载器。 |
 | 05 [上游选项已接入，《Alien Swarm》默认 Devel 实测通过](experiments.md#native-test-194-alien-swarm) | 对照 [armada-game-launch](https://github.com/armada-os/armada/blob/dfed5d61e344c473c6e3c654f4090d7f618f3a5a/system_files/usr/libexec/armada/armada-game-launch) 与 Proton 容器的实际 ICD。核查 GPU、Mesa Turnip、DXVK 和 Steam。 | 《Alien Swarm》关卡能移动和开火，DXVK 选中 Adreno 829，游戏期间 GPU 时间增加。仅 630 使用其专用参数。没有等效证据就保留现有修复。 |
-| 06 [#195 两项服务已启动，Manager 已识别 OPD2515](experiments.md#native-test-195-desktop) | 查 `armada-guestos` 和 `steamos-manager` 失败日志，分开复核 Steam 初次设置、商店及社区灰色菜单、Xwayland 与桌面会话。 | 从任务栏正常启动，首次和再次启动均能打开菜单，已有用户偏好得到保留。单独撤回有问题的服务改动，不清游戏库。 |
+| 06 [#195 识别机型，#198 预装 Steam 菜单通过](experiments.md#native-198-desktop-control) | 查 `armada-guestos` 和 `steamos-manager` 失败日志，分开复核 Steam 初次设置、商店及社区灰色菜单、Xwayland 与桌面会话。 | 从任务栏正常启动，首次和再次启动均能打开菜单，已有用户偏好得到保留。单独撤回有问题的服务改动，不清游戏库。 |
 | 07 [三种手柄模式和一次集线器重接通过，手柄端口仍有重试](experiments.md#native-test-194-usb-hotplug) | 对照通用 UCSI 和本机 PMIC GLINK 的 USB 角色与供电事件。保留 CID 复查、超时和保护。 | 接集线器冷启、电脑直连、至少三次直接拔插及睡眠恢复。保留日志辨别自动恢复与手动干预。异常回退驱动，不强制供电。 |
-| 08 [#197 已接入音频挂起恢复，#198 普通播放通过，睡醒待验](experiments.md#native-test-197) | 逐项核对高通音频驱动、ADSP、本机校准和开机服务。保持 /usr 持久化。 | 启动和睡醒有声、音量键正常、已安装 RPM 重启仍在。录音和外设路由单测。失败还原对应驱动或服务，禁止恢复整棵 /usr 的临时覆盖。 |
-| 09 [#198 三指后选框残留，游戏模式待测](experiments.md#selection-after-a-three-finger-swipe) | 解开触控与 KDE 启动顺序的依赖。复核屏幕唤醒、选框残留和 Game Mode 返回桌面。 | 拔线触控冷启，120/144 Hz 唤醒，锁屏、触摸与鼠标松手正常，游戏模式可进可退。有黑屏或无法操作时继续默认 KDE，偶发问题不能以单次成功关闭。 |
+| 08 [#198 普通播放和暂停后唤醒通过，播放中待验](experiments.md#native-198-desktop-control) | 逐项核对高通音频驱动、ADSP、本机校准和开机服务。保持 /usr 持久化。 | 启动和睡醒有声、音量键正常、已安装 RPM 重启仍在。录音和外设路由单测。失败还原对应驱动或服务，禁止恢复整棵 /usr 的临时覆盖。 |
+| 09 [#198 临时修正后三指选框连测三次正常，冷启动和游戏模式待验](experiments.md#native-198-desktop-control) | 解开触控与 KDE 启动顺序的依赖。复核屏幕唤醒、选框残留和 Game Mode 返回桌面。 | 拔线触控冷启，120/144 Hz 唤醒，锁屏、触摸与鼠标松手正常，游戏模式可进可退。有黑屏或无法操作时继续默认 KDE，偶发问题不能以单次成功关闭。 |
 | 10 [#195 到 #197 的目录副本更新和回退通过](opd2515-offline-update.zh-CN.md) | 核对 Actions、分段镜像、Agent、首启扩容和后续保留数据更新。合并重复的构建步骤，保留可复查的输入和摘要。 | 通用包不含个人数据和默认调试 Shell。对照可回退的安装、首次启动、重启、软件持久性和外设结果。只扩大现有文件系统，不更改 GPT。异常停止发版，继续使用原公开版。 |
 
 ## 官方 EFI 重构

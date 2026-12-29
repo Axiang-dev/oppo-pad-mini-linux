@@ -8,6 +8,136 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Native 198 desktop control
+
+### What ran on the tablet
+
+After another boot of the original [NativeTest198](#native-test-198) the
+owner again saw flicker and noise. KWin used llvmpipe at 144 Hz. The
+packaged KWin binary had `cap_sys_nice` and ran with `AT_SECURE=1`.
+Its library map showed the stock Gallium despite the session lookup path.
+Plasma Shell already used the corrected library.
+
+For this session only, a root-owned copy under `/run` kept the KWin
+executable bytes and dropped the file capability. The stock wrapper
+resolved it through a service-specific PATH. The service saw the corrected
+Gallium without a private mount namespace. After one approved graphical
+login restart, KWin reported freedreno and Adreno 829 at 144 Hz. The
+owner confirmed the picture was clear. Xwayland accepted an X11 client
+on the normal session display. The system library stayed unchanged.
+KWin reported a failure to obtain real-time thread priority. Measure the
+latency impact before considering wider use. The evidence does not isolate
+the cause of the separate [screen power fault](#display-power-cycles-with-gpu-rendering).
+
+The [selection change](#selection-after-a-three-finger-swipe) was also
+loaded in RAM. The running FolderView override had SHA-256
+`315f2c4e1c4095d0124e076f15e217833ab99276856b5590dcd7f7a3dad6cde3`.
+The owner repeated the three-finger swipe, full release and one-finger
+drag three times. The gesture worked and the selection cleared each time.
+
+One requested menu sleep test produced two s2idle entry/exit pairs,
+approximately 2 and 18 seconds long. The counters went from 0/0 to
+2 successes and 0 failures. The short first cycle remains unexplained.
+The same KWin and Plasma processes resumed with Adreno at 144 Hz.
+Wi-Fi and USB device mode recovered. The owner reported normal picture,
+mouse, selection and audio. A subsequent sample showed no connected
+Bluetooth device and a muted sink. Continuous connectivity and
+suspend during active playback remain open. Both CPU governors stayed
+conservative at the Balanced ceilings of 3,321,600 and 3,436,800 kHz.
+The GPU stayed on simple_ondemand with 195–1,225 MHz limits.
+
+All six UFS logical disks reported BFQ. The installed Clash Verge
+2.6.0-1.aarch64 executable was on the ext4 root and `rpm -V clash-verge`
+reported no differences. The owner opened Clash and the preinstalled
+Steam launcher and confirmed Store, Community and Library access. Both
+applications had windows on the normal Xwayland display. GuestOS,
+SteamOS Manager, TuneD and armada-powerd were active. The owner deferred
+game execution and USB hub hotplug. The direct cable check covers only
+device mode. No new RPM was installed in this test.
+
+### Where the renderer changed
+
+Inspection of the embedded initramfs in all four local images confirmed
+the same compressed Gallium bytes. The #195 and #196 images used a bind
+mount at the expected library pathname. #196 was never booted here.
+Starting with #197, [change 486f696](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/486f69654fbcd7d6c072870a024229a1b588c73a)
+moved the lookup to `LD_LIBRARY_PATH` to allow an RPM transaction to
+replace the system file. The #197 and #198 images contain identical
+`boot-armada` and `armada-mesa` scripts. The earlier loader fixture did
+not exercise KWin with file capabilities. The [dynamic loader](https://man7.org/linux/man-pages/man8/ld.so.8.html)
+ignores this variable in secure execution mode.
+
+The retained #195 KWin journal had no `fd_pipe_new2` unsupported GPU
+errors. Both #198 boots recorded six at login. On the latest boot the
+errors preceded the session change and did not recur for the replacement
+compositor. An older Vulkan probe warning also occurred on #195.
+It cannot distinguish these desktop paths. There is no saved #195
+process mapping proving which renderer it used.
+
+Comparing [#195 to #198](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/compare/c18a974843710d76f3065cb030ae0ce8fd62eb9d...0fe2c9d184b4591d3ecc999d9c3c2af45eaf91e8)
+under the kernel GPU and display drivers leaves the Adreno GMU file
+changed. The eight DPU and DSI files were already restored. The desktop
+test kept the same running kernel and GPU firmware. This localizes the
+renderer fallback to library selection. It leaves the exact mechanism
+of the visible bands and any additional effect of kernel changes open.
+
+### Separate cold boot pair
+
+**Local build only.** The [system tree](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/8170b61b7549153e714e1975e2b2648ed250f8aa)
+and [kernel tree](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/0fe2c9d184b4591d3ecc999d9c3c2af45eaf91e8)
+produce a separate `NativeDesk198` entry. The kernel, DTB and maint14
+modules use the #198 baseline. Of 130 initramfs entries only
+[armada-mesa](../armada/early-boot/sources/bin/armada-mesa) and
+[armada-wake](../armada/early-boot/sources/bin/armada-wake) differed by
+content or mode from #198. The KWin workaround requires the diagnostic
+marker, the tablet profile and exact hashes of the installed Mesa,
+KWin, wrapper and unit. These inputs matched on the live device.
+The ordinary installation image does not enable this diagnostic path.
+
+Follow the [native procedure](#native-test-196) in an isolated build
+directory. Use the #198 configuration, unchanged board DTB, runtime,
+module tree and overrides. With the ARM64 cross toolchain and build
+version 198, the changed steps were
+
+```sh
+python3 -B "$early/build-initramfs.py" --modules "$modules" --overrides "$overrides" \
+  --runtime "$runtime" --efi-root-config --external-firmware \
+  --external-speaker-calibration --diagnostic-console --output "$work/desktop.cpio"
+scripts/config --file "$out/.config" --set-str INITRAMFS_SOURCE "$work/desktop.cpio"
+make O="$out" olddefconfig
+make O="$out" -j8 -o arch/arm64/boot/dts/qcom/molokai-oppo-ivy.dtb Image
+python3 -B "$early/efi/build-boot-pair.py" "$out/arch/arm64/boot/Image" "$edk2" \
+  "$work/result" --entry-name NativeDesk198 --radio-dtb-template "$template"
+```
+
+The board and config checks passed. Only the initramfs input path
+changed in the configuration. The extracted kernel config and unpacked
+embedded initramfs matched their inputs. The local manifest verified.
+Hashes identify this build, including its local initramfs path.
+
+| File | SHA-256 |
+| --- | --- |
+| Configuration | `f2e094b6eaeae8a62194d158d44865ac3a106e98e1a1b7dce655c7248b8a2c20` |
+| desktop.cpio | `4a1a20d7de43f4e8b68abfd293e4c88217413edc25fc783e5ab10b16abbefd13` |
+| NativeDesk198.efi | `4f1fb0e715c1483981c5737f46446a948d79290e0a85b368b420d47a992cbce9` |
+| NativeDesk198.img | `d3a1afe1e4a2f81caa1092a9dce4f7164bf2ce2d5e86d034b68fd830d233f307` |
+| NativeRadio.dtb, reused | `ff9bd9c76ed3e63fb4957e2641d4c5425027bc5da4113742f3c3e6bf3d61dc7f` |
+
+The original pair and radio DTB on the tablet matched the local #198
+hashes. All five external radio files were present. The mounted ESP had
+115,920,896 bytes free at inspection. The new pair totals 87,777,792
+bytes before filesystem rounding. Recheck before any approved addition.
+Keep the original files, menu, radio inputs and macOS intact. The numeric
+update tool targets NativeTest names. Do not use it for this second pair.
+
+Both pairs have identical sizes and kernel release. Check hashes and
+choose `EFI/Armada/NativeDesk198.efi` directly in BDS. Verify the KWin
+user service drop-in, the process executable under `/run/opd2515-armada/kwin`,
+its loaded Gallium, an X11 connection and the actual picture before
+testing gestures. Fall back via `NativeTest198.efi` or ColorOS Normal Boot.
+The original entry can still reproduce the startup fault. Neither a
+cold boot of this pair nor a device boot of #199 has been observed.
+
 ## Native test 199
 
 **Local build only.** The tablet remains on [#198](#native-test-198).
@@ -87,7 +217,7 @@ only. Wi-Fi was disconnected at the time of the checks.
 
 ### KWin renderer
 
-On #198 the live KWin process had `CAP_SYS_NICE` and `AT_SECURE=1`.
+On the initial #198 session the KWin process had `CAP_SYS_NICE` and `AT_SECURE=1`.
 Its maps and file hash showed the installed libgallium despite the Mesa
 directory in the session environment. Plasma Shell loaded the corrected
 copy. KWin reported llvmpipe. In two Wayland EGL probes with the lookup
@@ -156,8 +286,8 @@ for normal release processing and calls the existing cleanup only for
 the same unfinished press. A later press supersedes queued cleanup.
 Host tests run the generated JS against missing and duplicate releases,
 a newer press, an active contact and a long press. ARM64 BusyBox and
-host sed generated identical QML. Neither local #198 nor #199 includes
-this source change. The boundary where release was lost remains open.
+host sed generated identical QML. The original #198 and #199 images lack
+this source change. See the [subsequent session test](#native-198-desktop-control). The boundary where release was lost remains open.
 
 ### Reproduction and hashes
 
@@ -285,6 +415,9 @@ now checks both library digests and provides the one matching SONAME to
 Wayland and systemd user services under /run. Changes to the installed
 library cause the next boot to skip this workaround. A custom SessionCommand
 is preserved. A new Mesa build still needs a separate GPU check.
+
+The [later device check](#where-the-renderer-changed) exposed a KWin
+compatibility gap in this session lookup.
 
 The pinned ARM64 BusyBox staged the corrected library under QEMU. The
 pinned ARM64 loader resolved libEGL_mesa's libgallium dependency there.
