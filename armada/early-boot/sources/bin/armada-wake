@@ -24,7 +24,37 @@ qml=/usr/share/plasma/plasmoids/org.kde.desktopcontainment/contents/ui/FolderVie
 hash=b9ace6951f5cc3a8ef04602d34c3b97212147b0c35081829ff89b16221630c63
 test -f "$root$qml" && test ! -L "$root$qml" || exit 0
 printf '%s  %s\n' "$hash" "$root$qml" | "$bb" sha256sum -c - >/dev/null || exit 0
-"$bb" sed '/^                function close() {$/,/^                }$/c\
+"$bb" sed '
+    /^        property int pressX: -1$/a\
+        // A compositor gesture may cancel the synthetic mouse release.\
+        // Watch touch passively so a real drag can still reach FolderView.\
+        property int opdPress: 0\
+        PointHandler {\
+            id: opdTouch\
+            acceptedDevices: PointerDevice.TouchScreen\
+            target: null\
+            onActiveChanged: {\
+                if (!active) {\
+                    Qt.callLater(listener.finishOpdTouch, listener.opdPress);\
+                }\
+            }\
+        }\
+\
+        function finishOpdTouch(sequence) {\
+            if (sequence === opdPress && !opdTouch.active && (main.rubberBand || pressX !== -1)) {\
+                pressCanceled();\
+            }\
+        }
+    /^        onPressed: mouse => {$/a\
+            ++opdPress;\
+            if (main.rubberBand) {\
+                pressCanceled();\
+            }
+    /^        onPressAndHold: mouse => {$/a\
+            if (pressX === -1 && mouse.source === Qt.MouseEventSynthesizedByQt) {\
+                return;\
+            }
+    /^                function close() {$/,/^                }$/c\
                 function close() {\
                     rubberBand.visible = false;\
                     rubberBand.enabled = false;\
@@ -37,6 +67,7 @@ printf '%s  %s\n' "$hash" "$root$qml" | "$bb" sha256sum -c - >/dev/null || exit 
                 }
     /^                OpacityAnimator {$/,/^                }$/d' "$root$qml" > "$base/FolderView.qml"
 "$bb" grep -q 'Qt.callLater(finishClose);' "$base/FolderView.qml" || exit 1
+"$bb" grep -q 'Qt.callLater(listener.finishOpdTouch, listener.opdPress);' "$base/FolderView.qml" || exit 1
 "$bb" chmod 0644 "$base/FolderView.qml"
 dir=${units%/system}/user/plasma-plasmashell.service.d
 "$bb" mkdir -p "$dir"
