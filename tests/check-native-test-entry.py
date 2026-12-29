@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory() as temp:
         assert not out.exists()
 
     for name in ("NativeTest188", "NativeTest191", "NativeArmadaLocal",
-                 "NativeArmadaMaint", "NativeArmadaRadio"):
+                 "NativeArmadaMaint", "NativeArmadaRadio", "NativeDesk198"):
         check(name, False, "radio firmware variant")
         check(name, True, "ARM64 Linux Image")
     for name in ("NativeTest", "NativeTest0", "NativeTest0191", "NativeTest191x"):
