@@ -43,6 +43,12 @@ No live update, cloud build or EFI Stub trial took place.
 | Module archive | `d56efee401db45616073804d24f95c29dc401047105474e2f97d72706f2864ca` |
 | Update plan | `e029006b643d3871c017ba849aa520a4010765f4903a4b26f80da68283881556` |
 
+The kernel repository subsequently [built this source in Actions](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52328493024).
+The native pair above remains a local artifact. A fresh [7.4 source comparison](opd2515-kernel-delta.zh-CN.md)
+found five conflicts after replaying 317 patches, including the DSI PHY
+file restored in #198. The smaller patch set still overlaps that file.
+This comparison does not identify the cause of the display fault.
+
 ## Native test 198
 
 ### Boot and display comparison
@@ -130,6 +136,28 @@ On the same boot Wi-Fi connected and the kernel registered a Bluetooth
 HID mouse. The owner confirmed mouse input, selection release and sound.
 A later sample showed no connected Bluetooth devices and a muted sink.
 Long-term connection stability and audio after system resume remain open.
+
+### Selection after a three-finger swipe
+
+On the same #198 boot, the owner reproduced a desktop selection box that
+survived a three-finger swipe followed by a one-finger drag. This was
+possible without system suspend. The live Plasma 6.8.2 process had the
+original diagnostic FolderView override. It hides the rectangle inside
+the close handler. The touch device reported zero active slots and
+BTN_TOUCH released after both gestures. Earlier KWin warnings about a
+missing touch down did not recur in the captured replay.
+
+A temporary trace in Plasma Shell observed the end of a single touch
+with the selection still active. The listener reported neither release
+nor cancellation before a hold event about 0.42 seconds later. KWin
+kept its PID across the shell restart. No cursor positions were logged.
+The new diagnostic-only candidate uses a passive touch handler, waits
+for normal release processing and calls the existing cleanup only for
+the same unfinished press. A later press supersedes queued cleanup.
+Host tests run the generated JS against missing and duplicate releases,
+a newer press, an active contact and a long press. ARM64 BusyBox and
+host sed generated identical QML. Neither local #198 nor #199 includes
+this source change. The boundary where release was lost remains open.
 
 ### Reproduction and hashes
 

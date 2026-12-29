@@ -18,6 +18,10 @@
 
 ### 让 AI 帮你安装
 
+本仓库提供 [Codex 安装技能](.agents/skills/install-opd2515-armada/SKILL.md)。在识别到技能的工作区输入「使用 `$install-opd2515-armada` 检查我的平板，按 Preview 2 帮我安装」。技能先检查已准备好的分区，再核对同一版本的工具和镜像，展示覆盖范围，等你确认才写入。需要保留游戏或存档时请先说明。
+
+维护进度见[正在做](docs/opd2515-active.zh-CN.md)、[已完成](docs/opd2515-done.zh-CN.md)和[未完成](docs/opd2515-pending.zh-CN.md)。#197 和 #198 出现过显示异常，#199 尚未上机。合并源码不更换公开镜像。
+
 在 Codex、Claude Code 或 Cursor 中打开解压后的安装工具目录，发送下面这句话。 [AI Agent 指南](docs/agent-install.zh-CN.md)
 
 > 请按 AGENTS.md 和 OPD2515 安装指南帮我安装。先只读检查 GBL/BDS 和现有分区，准备匹配的 Preview 2 文件，告诉我会写哪些分区、出问题怎么回退。等我确认后再写入平板，并带我完成首次启动。

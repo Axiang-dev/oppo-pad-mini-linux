@@ -43,6 +43,8 @@
 
 **#197 复查。** [候选 68c1c0f6f](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/68c1c0f6ff8a3b43814e8050bb39ce0c769da784)与高通基线有 144 个不同路径。新增的八个路径是随仓库保存的音频补丁、来源说明、顺序和 Git 属性。三组冲突数仍为 0、4、0。完整序列模拟的四个冲突与蓝牙和串口有关。实际构建取用 [Armada 的四个 AudioReach 补丁](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/68c1c0f6ff8a3b43814e8050bb39ce0c769da784/tools/opd2515/armada-qdsp6)，在临时模块目录应用后才加入本机反馈与扬声器校准。今后换到预先含有这些改动的源码时，先去掉重复应用的步骤。
 
+**#199 复查。** [候选 d9cdb3a16](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/d9cdb3a1692c35d504dd579818e60ca52e1f6f5f) 与高通基线相差 147 个路径。与正式 Linux 7.4 对照有 32 个重叠路径，文本冲突为零。使用上表的 317 个补丁模拟 1,605 个块，得到 38 个可并行合并文件、零个完全重复文件和 5 个冲突文件。除了三个蓝牙文件和 `drivers/tty/serial/qcom_geni_serial.c`，还包括 `drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c`。#198 将该文件恢复为 #195 的内容。排除 0045、1166 和 1006 后，314 个补丁共 1,558 个块，41 个并行合并，仍有 DSI PHY 一个冲突。这个结果只说明移植新版源码时需要人工处理，不能解释实机花屏。
+
 ### 离线复查
 
 在系统仓库执行[静态对照脚本](../scripts/audit-opd2515-kernel.py)。`kernel` 指向含高通基线、两次历史提交和当前开发候选的内核 Git 仓库，`linux` 指向含正式 7.4 提交的 Git 仓库。两者可指向同一完整仓库。`locked_armada` 和 `new_armada` 分别指向表中两个 Armada 提交的源码目录，保留原始换行。复查环境为 Python 3.12、Git 2.43 和 GNU patch 2.7.6。

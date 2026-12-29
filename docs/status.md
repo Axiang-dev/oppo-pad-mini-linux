@@ -2,7 +2,9 @@
 
 [Rootfs Preview 2](https://github.com/Axiang-dev/oppo-pad-mini-linux/releases/tag/opd2515-rootfs-preview2) is the current public installation image for an OPD2515 with a prepared ColorOS dual-boot layout. [Installation guide](installation.md) · [Build inputs](../armada/opd2515-build.lock.json) · [Upstream alignment work on the development branch (Chinese)](opd2515-upstream-plan.zh-CN.md)
 
-## Upstream alignment branch
+[Current test and next steps](opd2515-active.zh-CN.md) · [Verified results](opd2515-done.zh-CN.md) · [Outstanding tests and packaging](opd2515-pending.zh-CN.md)
+
+## Upstream alignment
 
 **[Native #198](experiments.md#native-test-198) reached KDE.** #197
 showed flicker and horizontal bands at desktop entry. The #198 control
@@ -17,16 +19,20 @@ at zero. The initial bands and later noise may have different causes.
 
 Balanced retained its CPU governors after boot on both versions.
 On #198 Wi-Fi connected and the owner confirmed Bluetooth mouse input,
-desktop selection release and speaker playback. Full suspend, Game Mode,
+ordinary selection release and speaker playback. A [three-finger swipe followed
+by a single drag](experiments.md#selection-after-a-three-finger-swipe)
+later left a box on the desktop. Full suspend, Game Mode,
 Steam and sustained graphics load need further checks.
 
 **[Native #199](experiments.md#native-test-199) is offline only.** It
-restores two panel initialization delays. The lab images include
+restores two panel initialization delays. The [kernel CI build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52328493024)
+passed. The [7.4 comparison](opd2515-kernel-delta.zh-CN.md) still has
+five source conflicts with the full patch series. The lab images include
 diagnostic interrupts and an administrator console. The independent
 EFI Stub remains untested. [Offline rehearsals](opd2515-offline-update.zh-CN.md)
 covered #195 to #197, #197 to #198 and #198 to #199. #196 is archived.
 
-The branch can pair its kernel, boot files, Windows Agent and rootfs in
+The `port/opd2515-armada-alignment` branch can pair its kernel, boot files, Windows Agent and rootfs in
 [one manual Actions run](experiments.md#development-build-pairing).
 Only local fixtures have exercised the pairing. Public downloads remain unchanged.
 

@@ -4,9 +4,17 @@ This project is an unofficial OPD2515 Linux port. Read README.md,
 docs/status.md, and docs/evidence.md before changing code or making a status
 claim.
 
-For upstream alignment, read the [maintenance plan](docs/opd2515-upstream-plan.zh-CN.md).
-Keep work on `port/opd2515-armada-alignment`. Leave the parent test branch, main
-and published images unchanged until the owner requests otherwise.
+At the start of a session or after a context reset, read [the current test
+and interruption point](docs/opd2515-active.zh-CN.md), [verified results](docs/opd2515-done.zh-CN.md)
+and [open items and release checks](docs/opd2515-pending.zh-CN.md). The
+[maintenance plan](docs/opd2515-upstream-plan.zh-CN.md) explains the task IDs.
+Before switching tasks, record the interrupted step, temporary runtime changes,
+next action and remaining checks. For each change, identify the affected
+artifacts and record its verification scope before pushing.
+
+Work on `port/opd2515-armada-alignment` in both repositories. Merge the
+development branch into main when directed by the owner. Preserve the parent
+test branch. Publishing images and writing devices are separate decisions.
 
 ## Technical workflow
 
