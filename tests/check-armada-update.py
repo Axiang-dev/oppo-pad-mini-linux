@@ -181,7 +181,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert conf in upgraded["must_be_absent"] and session not in upgraded["must_be_absent"]
     assert (path / "combined" / conf).read_bytes() == b"/run/opd2515-armada/mesa-cache\n"
     query200 = reader["probe"](upgraded)
-    assert "maint14/modules.dep.bin" in query200 and "test -x root/usr/bin/ldconfig" in query200
+    assert "maint14/modules.dep.bin" in query200 and "test -x root/usr/bin/ldconfig" not in query200
+    assert "stat -c '%a' root/usr/bin/ldconfig" in query200 and "test ! -L root/usr/bin/ldconfig" in query200
     assert "test ! -L root/etc/ld.so.conf.d" in query200 and "test -d root/etc/ld.so.conf.d" in query200
     subprocess.run(["sh", "-n"], input=query200, text=True, check=True)
     (path / entry).write_bytes(lab["menu"](197))

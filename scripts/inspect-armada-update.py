@@ -143,7 +143,12 @@ def probe(plan):
         lines.append(f'test ! -L {p} && {{ test ! -e {p} || test -d {p}; }} || '
                      f'{{ echo "occupied "{p}; exit 1; }}')
     if plan["to"] == 200:
-        lines += ["test -d root/etc/ld.so.conf.d", "test -x root/usr/bin/ldconfig",
+        # The read-only ColorOS mount is noexec. Check the stored owner
+        # execute bit without attempting to execute code from the tablet.
+        lines += ["test -d root/etc/ld.so.conf.d", "test -d root/usr/bin",
+                  "test ! -L root/usr/bin", "test ! -L root/usr/bin/ldconfig",
+                  "test -f root/usr/bin/ldconfig",
+                  "stat -c '%a' root/usr/bin/ldconfig | grep -Eq '^[1357][0-7]{2}$'",
                   "test -f root/usr/lib/systemd/system/sddm.service"]
     for path, allowed in pins.items():
         lines.append(shlex.join(["check_hash", path, *allowed]))
