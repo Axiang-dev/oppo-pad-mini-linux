@@ -10,7 +10,7 @@ mapfile -d '' posix_scripts < <(
     find device/opd2515/initramfs -maxdepth 1 -type f \
         \( -name 'init' -o -name '*.sh' \) -print0 | sort -z
 )
-mapfile -d '' python_files < <(find scripts tests -type f -name '*.py' -print0 | sort -z)
+mapfile -d '' python_files < <(find scripts tests .agents/skills -type f -name '*.py' -print0 | sort -z)
 
 for script in "${bash_scripts[@]}"; do
     bash -n "$script"

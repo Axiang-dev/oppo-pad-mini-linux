@@ -33,6 +33,9 @@ jobs:
 
       - name: Test onboard Bluetooth initialization
         run: python3 -B tests/test-bluetooth-address.py
+      - name: Test the offline Preview 2 installer skill
+        run: python3 -B tests/test-preview2-skill.py
+
       - name: Test root filesystem growth
         run: python3 -B tests/test-grow-armada.py
 

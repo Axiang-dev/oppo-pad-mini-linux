@@ -1,0 +1,4 @@
+interface:
+  display_name: "OPPO Pad Mini 安装 ArmadaOS"
+  short_description: "从 Windows 检查平板，准备匹配的镜像，确认后安装双系统"
+  default_prompt: "使用 $install-opd2515-armada 为我的 OPPO Pad Mini 检查双系统条件，准备 Preview 2 并在我确认写入计划后完成安装。"

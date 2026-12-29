@@ -6,6 +6,12 @@
 
 只想检查平板时，可以说「请按 AGENTS.md 只读检查我的 OPD2515 能不能装 ArmadaOS」。
 
+## 用仓库里的 Codex 技能
+
+本仓库的 [install-opd2515-armada](../.agents/skills/install-opd2515-armada/SKILL.md) 是面向公开 Preview 2 的第一版。打开包含 `.agents/skills` 的仓库，识别到技能后输入「使用 `$install-opd2515-armada` 只读检查我的 OPD2515」或「使用 `$install-opd2515-armada` 帮我安装 Preview 2」。旧版标签压缩包本身没有新技能，助手会另行核验该标签的安装器。
+
+[校验助手](../.agents/skills/install-opd2515-armada/scripts/preview2.py) 默认只读电脑文件，校验 13 个工具文件和选定目录的 9 个镜像文件。准备安装时可复用已有分卷，仅补缺少的文件。已有文件校验失败时停止。机主仍需在平板上授权 USB 调试、核对备份和写入计划、从 BDS 选启动项。这一版没有自动分区或保留数据升级功能，技能的全程真机安装仍待测试。
+
 ## 执行顺序
 
 1. **检查**。确认用户已解锁 Bootloader、能进入 GBL/BDS 且 **Normal Boot** 可回 ColorOS。确认 Windows 能调用 ADB 和 Python 3.11 或更高版本。以已 root 的 ColorOS 连接平板，运行 `Inspect`。多台设备时用 `-Serial` 指定用户选择的一台。原厂布局或分区不符时停在[分区检查](first-install.zh-CN.md)。
