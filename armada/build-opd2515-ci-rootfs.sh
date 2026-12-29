@@ -74,6 +74,11 @@ cmp "$repo/armada/device-config/opd2515-bluetooth-address.service" \
 cmp "$repo/armada/device-config/oppo-pad-mini.conf" \
     "$root/usr/lib/armada/devices/oppo-pad-mini.conf"
 test -x "$root/usr/libexec/armada/device-env"
+test -x "$root/usr/bin/ldconfig"
+cmp <(printf '%s\n' '/run/opd2515-armada/mesa-cache') "$root/etc/ld.so.conf.d/00-opd2515-mesa.conf"
+cmp "$repo/armada/device-config/opd2515-gamescope-session" "$root/etc/gamescope-session-plus/sessions.d/steam"
+cmp "$repo/armada/device-config/opd2515-gamescope" "$root/usr/libexec/armada/opd2515-gamescope"
+test -x "$root/usr/libexec/armada/opd2515-gamescope"
 
 stage="$scratch/output"
 mkdir -m 0700 -- "$stage"

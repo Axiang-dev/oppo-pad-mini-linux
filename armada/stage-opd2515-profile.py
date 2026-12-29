@@ -74,6 +74,25 @@ def gamescope_changes(root):
     return [(helper, wrapper, 0o755), (session, defaults, 0o644)]
 
 
+# Make ordinary RPM cache rebuilds keep the same lookup while the pinned
+# boot helper supplies its one verified SONAME. No library lives in /etc.
+MESA_CONF = b"/run/opd2515-armada/mesa-cache\n"
+
+
+def mesa_changes(root):
+    # A minimal test fixture or a non-desktop root may have no loader config.
+    conf = root / "etc/ld.so.conf"
+    if not conf.is_symlink() and not conf.exists():
+        return []
+    settings = checked_file(root, "etc/ld.so.conf").read_bytes().splitlines()
+    if b"include ld.so.conf.d/*.conf" not in settings:
+        raise ValueError("review the changed Armada dynamic loader configuration")
+    path = checked_file(root, "etc/ld.so.conf.d/00-opd2515-mesa.conf", optional=True)
+    if path.exists() and path.read_bytes() != MESA_CONF:
+        raise ValueError("conflicting OPD2515 Mesa loader configuration")
+    return [(path, MESA_CONF, 0o644)]
+
+
 def desktop_changes(root):
     directory = root / "var/home/armada/.config/armada"
     if directory.resolve() != directory:
@@ -149,8 +168,8 @@ def stage(root: Path) -> None:
     if override.exists() and override.read_bytes() != content:
         raise ValueError("conflicting handheld module override in the offline rootfs")
 
-    # Validate both sets of changes before writing any device settings.
-    desktop = desktop_changes(root)
+    # Check all inputs before writing any device settings.
+    desktop = desktop_changes(root) + mesa_changes(root)
     gamescope = gamescope_changes(root)
     for path, data, mode in gamescope:
         for directory in (path.parent.parent, path.parent):

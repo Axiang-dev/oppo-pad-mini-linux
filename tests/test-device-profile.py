@@ -130,6 +130,33 @@ class DeviceProfile(unittest.TestCase):
         self.addCleanup(mock.stop)
         return self.env.parent / "opd2515-gamescope", self.root / "etc/gamescope-session-plus/sessions.d/steam"
 
+    def test_mesa_cache_directory_reuse_and_owner_settings(self):
+        conf = self.root / "etc/ld.so.conf"
+        conf.write_bytes(b"include ld.so.conf.d/*.conf\n")
+        path = self.root / "etc/ld.so.conf.d/00-opd2515-mesa.conf"
+        path.parent.mkdir()
+        path.write_bytes(b"/opt/custom\n")
+        with self.assertRaisesRegex(ValueError, "conflicting OPD2515 Mesa"):
+            stage.stage(self.root)
+        self.assertFalse(self.target.exists())
+        self.assertEqual(path.read_bytes(), b"/opt/custom\n")
+        path.unlink()
+        path.symlink_to(conf)
+        with self.assertRaises(ValueError):
+            stage.stage(self.root)
+        path.unlink()
+        conf.write_bytes(b"include /etc/other.d/*\n")
+        with self.assertRaisesRegex(ValueError, "dynamic loader configuration"):
+            stage.stage(self.root)
+        self.assertFalse(path.exists())
+        conf.write_bytes(b"include ld.so.conf.d/*.conf\n")
+        stage.stage(self.root)
+        self.assertEqual(path.read_bytes(), b"/run/opd2515-armada/mesa-cache\n")
+        self.assertEqual(path.stat().st_mode & 0o777, 0o644)
+        inode = path.stat().st_ino
+        stage.stage(self.root)
+        self.assertEqual(inode, path.stat().st_ino)
+
     def test_gamescope_session_and_cached_base(self):
         helper, session = self.gamescope_fixture()
         user = self.root / "var/home/armada/.config/gamescope-session-plus/sessions.d/steam"
