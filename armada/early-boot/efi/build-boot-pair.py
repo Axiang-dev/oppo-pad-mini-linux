@@ -17,7 +17,8 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_ENTRY = "NativeGh184Runtime"
 PAGE = 4096
 BASE_RAM_TABLE_OFFSET = 0xE20
-RADIO_ENTRIES = {"NativeArmadaRadio", "NativeArmadaLocal", "NativeArmadaMaint", "NativeDesk198"}
+RADIO_ENTRIES = {"NativeArmadaRadio", "NativeArmadaLocal", "NativeArmadaMaint",
+                 "NativeDesk198", "NativeMesa198", "NativeMesa199"}
 RADIO_DTB = "NativeRadio.dtb"
 
 
