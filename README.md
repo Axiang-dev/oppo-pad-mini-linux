@@ -20,7 +20,7 @@ The installed filesystem starts at **32 GiB**. On a larger existing Armada parti
 
 In a workspace with the [Codex installation skill](.agents/skills/install-opd2515-armada/SKILL.md), ask `$install-opd2515-armada` to check your tablet and prepare Preview 2. The skill verifies the matching tools and files before presenting the write plan for approval. Mention any games or saves you need to keep before starting.
 
-See the [test handoff](docs/opd2515-active.zh-CN.md), [verified results](docs/opd2515-done.zh-CN.md) and [open issues](docs/opd2515-pending.zh-CN.md) in Chinese. Native #197 and #198 exhibited display corruption. #199 still needs a device test. The public image is unchanged.
+See the [test handoff](docs/opd2515-active.zh-CN.md), [verified results](docs/opd2515-done.zh-CN.md) and [open issues](docs/opd2515-pending.zh-CN.md) in Chinese. [Native #200](docs/experiments.md#first-boot-of-200) displayed a clear desktop on its first restart from ColorOS. Wake artifacts remain under investigation. The public image is unchanged.
 
 Open the extracted installer folder in Codex, Claude Code or Cursor and send this prompt. [Agent guide](docs/agent-install.zh-CN.md)
 

@@ -35,7 +35,7 @@
 | 序号和进度 | 对照与动作 | 通过条件和失败处理 |
 | --- | --- | --- |
 | 01 [实机识别通过，整镜像待验](experiments.md#native-test-194-installed-profile) | 在上游的设备表和配置目录加入 OPD2515。覆盖云端镜像、本地全新构建和缓存复用。 | 核对实机的型号、ID、SoC，其他设备和未知机型输出不变，重复组装一致。脚本漂移时停止构建，回退到原始识别脚本。 |
-| 02 [已核对正式 7.4 和 317 个补丁，候选 #199 有五个冲突文件需人工处理](opd2515-kernel-delta.zh-CN.md) | 对 #188 的 116 个路径、#199 的 147 个路径、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
+| 02 [已核对正式 7.4 和 317 个补丁，候选 #200 有五个冲突文件需人工处理](opd2515-kernel-delta.zh-CN.md) | 对 #188 的 116 个路径、#200 的 144 个路径、基线带入的 Qualcomm 依赖和上游补丁分别记账。区分可复用、板级必需、诊断、可删除和待测。 | 能解释每类改动的来源和依赖。对照正式 7.4 时保留 #188，先编译再对照启动。未验证不得批量删补丁。 |
 | 03 [省电和均衡已实测，#198 睡醒仍为均衡](experiments.md#native-198-desktop-control) | 查 CPU 的两组调频策略、内核报告和 Armada 的核心选择程序。核对 powerd、休眠与温控读取。 | 先只验证拓扑，验证普通桌面和游戏可选的核集合。保持 IRQ、频率、电压、散热与充电限制原样，有差异先取消新增映射。 |
 | 04 [继承 #189 的 #191 已连上 Wi-Fi 和蓝牙鼠标](experiments.md#wcn7750-driver-candidate) | 比较上游 WCN7750 蓝牙和 ath12k 支持与本机 UART、电源、固件和唤醒路径。 | 断线冷启、Wi-Fi 重连、蓝牙鼠标和手柄、反复睡眠唤醒。地址匹配只记录通过与否。失败退回 #188 的板级实现。 |
 | 04A [官方菜单手动启动 #188 已通过](experiments.md#armada-efi-lab) | 保留 GBL、BDS 和 ColorOS，先用官方菜单转交 #188，单独验证成功后再试标准 EFI Stub。 | 冷启、双系统往返、固件、内存和回退全部通过后才考虑移除本地加载器。 |
@@ -81,7 +81,7 @@
 
 ## 构建注意事项
 
-[公开附件清单](../armada/opd2515-release-assets.json)仍指向 Preview 2 的 #184，[本地默认锁](../armada/opd2515-build.lock.json)仍是 #188。两者不能混用。开发分支有[单独的内核配置](../armada/opd2515-candidate-kernel.json)，目前是 #199 的内核源码，平板仍运行 #198。后续启动脚本已改，旧的本地 #196 镜像只用于对照。
+[公开附件清单](../armada/opd2515-release-assets.json)仍指向 Preview 2 的 #184，[本地默认锁](../armada/opd2515-build.lock.json)仍是 #188。两者不能混用。开发分支有[单独的内核配置](../armada/opd2515-candidate-kernel.json)，目前指向 [#200](experiments.md#first-boot-of-200)。平板首次从 ColorOS 重启到 #200 时画面正常，仍需断电冷启与锁屏唤醒对照。#199 未单独上机。
 
 在 GitHub Actions 里对 `port/opd2515-armada-alignment` 手动运行 [Build OPD2515 ArmadaOS rootfs](../.github/workflows/armada-rootfs.yml)，同一次任务先生成启动附件，再用同一批摘要制作系统，最后产生三份配套产物。只在任务临时目录生成新锁。开发版不走 Release 下载，不自动发布。
 

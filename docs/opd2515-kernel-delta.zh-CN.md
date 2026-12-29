@@ -45,6 +45,8 @@
 
 **#199 复查。** [候选 d9cdb3a16](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/d9cdb3a1692c35d504dd579818e60ca52e1f6f5f) 与高通基线相差 147 个路径。与正式 Linux 7.4 对照有 32 个重叠路径，文本冲突为零。使用上表的 317 个补丁模拟 1,605 个块，得到 38 个可并行合并文件、零个完全重复文件和 5 个冲突文件。除了三个蓝牙文件和 `drivers/tty/serial/qcom_geni_serial.c`，还包括 `drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c`。#198 将该文件恢复为 #195 的内容。排除 0045、1166 和 1006 后，314 个补丁共 1,558 个块，41 个并行合并，仍有 DSI PHY 一个冲突。这个结果只说明移植新版源码时需要人工处理，不能解释实机花屏。
 
+**#200 复查。** [内核 68c0ef3bc](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/68c0ef3bcb20f662bcf0d2f72a6eced5a901dfd1) 恢复 #197 的七个 DPU 文件，保留 #199 的 DSI PHY 和面板等待。与高通基线相差 144 个路径。对照 Linux 7.4 时有 32 个重叠路径，零文本冲突。完整 317 个补丁的 1,605 块回放成功，36 个文件可并行合并，5 个冲突文件与 #199 一致。排除三项时 314 个补丁的 1,558 块回放成功，39 个文件可并行合并，仍有 1 个 DSI PHY 冲突。回放成功只代表补丁能应用到上游基线。不能把通用 WCN7750 定义重复叠加到本机版本，也不能对同一 IRQ 重复屏蔽。
+
 ### 离线复查
 
 在系统仓库执行[静态对照脚本](../scripts/audit-opd2515-kernel.py)。`kernel` 指向含高通基线、两次历史提交和当前开发候选的内核 Git 仓库，`linux` 指向含正式 7.4 提交的 Git 仓库。两者可指向同一完整仓库。`locked_armada` 和 `new_armada` 分别指向表中两个 Armada 提交的源码目录，保留原始换行。复查环境为 Python 3.12、Git 2.43 和 GNU patch 2.7.6。

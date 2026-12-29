@@ -8,6 +8,127 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Native test 200
+
+### Build and changes
+
+[Kernel #200](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/68c0ef3bcb20f662bcf0d2f72a6eced5a901dfd1)
+uses `7.4.0-rc1-opd2515-maint16` and [system 395f12b](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/395f12bc501e70defc00a16ad177f9c0894366f7).
+Follow the [native #196 procedure](#native-test-196) with build number
+200, the maint16 release, updated diagnostic initramfs and entry
+`NativeTest200`. The Ubuntu ARM64 cross-build reused the #199 output
+directory. A hangup interrupted the final link. Resuming at the Image
+target reused the verified modules and cpio. The extracted config and
+embedded initramfs matched. The menu and built-in board DTBs matched.
+The radio supply check and 17 module lookups covering 41 objects passed.
+
+The #198 control had restored seven DPU files and the DSI PHY from
+#195. Its generic tear-check writes no longer matched the Qualcomm
+baseline. #200 restores the #197 versions of the seven DPU files,
+removes the old interrupt probes and keeps the #199 DSI PHY and panel
+waits. `python3 -B tests/check-dpu-te.py "$kernel"` matched the tablet
+writes to #195 and the generic writes to the baseline in eight synthetic
+modes. This register comparison cannot establish a clean image.
+
+The [startup helper](../armada/early-boot/sources/bin/armada-mesa)
+now indexes one verified Gallium SONAME before SDDM using
+`ldconfig -X`. Both boot modes keep the packaged KWin and its scheduling
+capability. The files in the system library directory stay replaceable.
+A new [loader fragment](../armada/stage-opd2515-profile.py) covers
+ordinary cache rebuilds. The cache is system-wide and can retain a
+reference to the runtime directory across reboot. The helper skips a
+different Mesa digest. [The ARM64 loader test](../tests/check-mesa-loader.sh)
+used QEMU, the pinned loader and EGL library, read-only /usr and a
+temporary cache. With no library environment override it found the
+corrected file after startup and cache regeneration. With the directory
+absent it used the system library both before and after regeneration.
+This tests dependency resolution. Live rendering, scheduling and package
+replacement require separate observations.
+
+The diagnostic build also includes the [gesture fix](#selection-after-a-three-finger-swipe).
+The [Gamescope session](../armada/device-config/opd2515-gamescope-session)
+now detects incomplete display replies even when a timed-out read
+retains part of the reply. The offline test covers normal launch,
+incomplete replies, shutdown, overrides and failed return requests.
+The profile builder migrates only the exact old session. A fresh layer
+and a second pass over the same offline Armada base preserved KWin and
+the installed Gallium. The upstream power daemon and menu tests used
+fake clock files and bus calls. All three profiles resumed their limits.
+The manual 590 MHz request resolved to 589 MHz and automatic mode
+restored the 195–1,225 MHz range. PRIME selection, per-game overrides
+and stale exit handling used simulated events.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| Resolved config | `5d9c84f72e999f5f8432b4781d45bbdfdff9c3635fb84d7fdc401f11715c5890` |
+| Diagnostic cpio | `17033918a0ad8e70d91e6b6dd12ce0e916621f09d2101c70b878cf5bec268715` |
+| NativeTest200.efi | `e95d9ea23828d87b52b1db2085c9347c243f27fda5132d6693fa2bde9e6c8617` |
+| NativeTest200.img | `5ae2df68b39bca79d35a94843dadf9d0fc1df65ea8ed45f79dccb1d0a2f82f48` |
+| Module archive | `de612d3ae6c8e2ac37bb2e73162e6d9ea6a460ada03dc66aa26a0ceaabda8b8b` |
+| Update plan | `1c7afec0db91b63017af1ac5b53b3ab212a13f850a4b41114e6dd0bbbad8f7cb` |
+
+### Install and rollback boundaries
+
+The offline [#198 to #200 rehearsal](opd2515-offline-update.zh-CN.md)
+checked 1,790 files. The partial directory fixture included the previous
+pair and desktop files, real loader inputs and dummy owner data and radio
+files. A customized session was rejected. Only the previous menu and
+session were replaced. Rollback restored all 69 original paths with
+matching bytes, modes, owners and groups. Historical updates for #197,
+#198 and #199 reproduced their original plans.
+
+On the authorized tablet the ColorOS preflight initially failed because
+`test -x` sees the noexec mount. The inspector now checks the mode bits
+of the regular file without executing it. The device passed before
+installation. The update wrote 87,777,855 bytes on sda16 and 105,372,748
+bytes on sda17 before allocation rounding. It added the new pair, maint16
+modules and the loader fragment, replaced the stock Gamescope session
+and switched the existing menu last. After unmount and remount all
+1,790 files verified. Only then were the two old NativeTest198 boot
+files removed at the owner's request. A second readback passed and all
+28 untouched ESP files including 16 macOS files matched. The volumes
+were unmounted. Normal Boot remains the ColorOS recovery route. Restoring
+#198 now requires its files again. The lab console provides administrator
+access to a connected computer. No release was published.
+
+### First boot of 200
+
+After restarting from ColorOS, the serial console identified #200 and
+maint16. The owner reported a normal picture. No session restart or
+manual refresh switch was needed. KWin reported OpenGL ES, freedreno,
+Adreno 829 and 144 Hz. The packaged `/usr/bin/kwin_wayland` retained
+`cap_sys_nice` and ran with `AT_SECURE=1`. Its live map contained the
+verified `mesa-cache` file. The KWin and DSI threads used RR priority 1.
+No matching Gallium rejection or scheduling failure was logged in the
+sample. Xwayland accepted `xdpyinfo` on the session display at 2520 by
+1680. Plasma saw the same FolderView hash as in the #198 gesture test.
+
+SDDM, GuestOS, SteamOS Manager, TuneD and armada-powerd were active.
+Both CPU governors were conservative at 3,321,600 and 3,436,800 kHz.
+GPU simple_ondemand covered 195–1,225 MHz. Six UFS disks used BFQ.
+Clash 2.6.0-1 remained on ext4 and passed package verification. The
+Gamescope session hash matched the updated file. The Wi-Fi interface
+was up, Bluetooth was powered and the speaker card was present.
+
+No suspend was recorded. A successful warm boot leaves cold start,
+screen power cycling, suspend, physical input and playback open.
+The experiment combines changes, so a clean first frame cannot assign
+the visible fault to a single driver. Game execution and hub hotplug
+remain deferred.
+
+### Matched Mesa controls
+
+The local `NativeMesa198` and `NativeMesa199` pairs use system 395f12b
+and their original maint14 and maint15 modules respectively. Use the
+[desktop control procedure](#separate-cold-boot-pair) with the corresponding
+version and entry name. Only armada-mesa and armada-wake changed among
+130 cpio entries for each original. Neither control was installed.
+
+| Control | Config and cpio SHA-256 | EFI and image SHA-256 |
+| --- | --- | --- |
+| NativeMesa198 | `365d36830176b026ac6c828ab8c475ff75a84a3767111b85374e5d945deba1fc` and `53ae8a3b9edeb4c9b7e6b61bc6010cb993f96c1352b048562519a384f2e1e548` | `f76227dd9d75cfc6ae2325aaf14140969884ff41c02799608aea722fe189dd4f` and `b2882736abad404c08330270f87db2247fb0b0a03fde50f16dccc90635b6243e` |
+| NativeMesa199 | `6c337cfb3ce9611ff64dc7805a464e1ad0963e46e8fec4fb4e37c0a4e865e9d7` and `1b3e544b86783e7847c54bc3b00644f3c70c97d97b178e6e8c0217eb9a3c256a` | `ef2f0d501abed7256eaa20a141c5e2f63c203d5e666f1a8c0b392ad90a648659` and `ad299bc4ce54351306812a4cc4b95a01fc3b72b904a87eeff95ae6c4fbdcd4ef` |
+
 ## Native 198 desktop control
 
 ### What ran on the tablet
@@ -140,7 +261,7 @@ cold boot of this pair nor a device boot of #199 has been observed.
 
 ## Native test 199
 
-**Local build only.** The tablet remains on [#198](#native-test-198).
+**Local build only.** The tablet was on [#198](#native-test-198) at the time of this test.
 [Kernel #199](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/d9cdb3a1692c35d504dd579818e60ca52e1f6f5f)
 restores the XN254 post-command waits at zero-based indices 31 and 227.
 The stock panel definition at vendor revision

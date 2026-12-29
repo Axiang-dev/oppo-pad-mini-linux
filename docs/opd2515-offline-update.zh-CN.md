@@ -11,6 +11,14 @@
 
 完整副本、升级包和回退目录都留在本机。调试镜像可能包含管理员串口，不能用作公开安装包。
 
+## #198 直接升级到 #200
+
+无需先装 #199。把下文组装命令中的输入换成已校验的 `NativeTest200` 两个文件、对应的模块包和 #200 菜单目录，使用 `--candidate 200`。检查与回退均使用 `candidate=200`。请保留 #198 的原始副本。
+
+这条路径加入 maint16 模块、新启动文件和 `/etc/ld.so.conf.d/00-opd2515-mesa.conf`，替换原来的 Gamescope 会话，最后切换菜单。配置目录必须存在，Mesa 配置文件必须不存在，原有会话及系统库必须匹配记录。旧版清单使用[存档会话](../armada/archive/197/opd2515-gamescope-session)，不会跟随当前默认值变化。遇到自定义内容先保留，不要手动改摘要。
+
+[本次目录演练](experiments.md#install-and-rollback-boundaries)校验 1,790 项，回退后原有 69 个路径与元数据一致。真机经机主单独授权，在重挂校验后删除了 #198 两个启动文件。目录演练的回退命令仅用于电脑副本，平板现在要回旧版需要重装对应的旧启动文件。
+
 ## #195 直接升级到 #197
 
 #197 的内核模块目录是 `7.4.0-rc1-opd2515-maint13`。直接从 #195 演练，无需先装 #196。旧版 #196 只用作对照，仍可检查已经保存的原包。如果当前源码生成的 #196 清单与历史摘要不一致，组装工具会在生成输出目录前停止。
@@ -39,7 +47,7 @@ python3 -B scripts/stage-armada-update.py --candidate 197 \
 ```sh
 work="$HOME/opd2515-lab/copy"
 delta="$HOME/opd2515-lab/delta"
-candidate=197
+candidate=200  # 按本次准备的升级包选择编号
 python3 -B scripts/transaction-armada-update.py check \
     --workspace "$work" --candidate "$candidate" --delta "$delta"
 ```

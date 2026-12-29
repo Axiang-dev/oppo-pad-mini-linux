@@ -6,6 +6,18 @@
 
 ## Upstream alignment
 
+**[Native #200](experiments.md#first-boot-of-200) reached a clear 144 Hz
+desktop on the first restart from ColorOS.** The installed KWin retained
+real-time scheduling, used Adreno 829 and accepted a client through
+Xwayland. The system now indexes the matching Gallium before login.
+The kernel carries the #199 panel delays and confines the tablet DPU
+changes to the device again. All 1,790 files passed remounted readback.
+The owner authorized removal of the old #198 pair after verification.
+Cold start, wake artifacts and interaction still need device checks.
+The public download and default build lock have not changed.
+
+### Prior display controls
+
 **[Native #198](experiments.md#native-test-198) reached KDE with visible
 corruption on the original startup path.** #197 and #198 switched the
 Adreno 829 Mesa workaround to a session lookup path. KWin's secure loader
@@ -25,16 +37,17 @@ after screen power cycling with Adreno active remains unexplained.
 **NativeDesk198 has only been built and checked locally.** It packages
 both session changes in a diagnostic initramfs using the #198 kernel
 baseline. Cold boot, real-time scheduling impact, RPM upgrades and
-Game Mode still need checks. Rebooting the installed NativeTest198
-discards the session changes.
+Game Mode still need checks. The old NativeTest198 lost its session
+changes on reboot.
 
 **[Native #199](experiments.md#native-test-199) is offline only.** It
 restores two panel initialization delays. The [kernel CI build](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/actions/runs/52328493024)
 passed. The [7.4 comparison](opd2515-kernel-delta.zh-CN.md) still has
-five source conflicts with the full patch series. The lab images include
-diagnostic interrupts and an administrator console. The independent
+five source conflicts with the full patch series. The #198 and #199 lab images include
+diagnostic interrupts and an administrator console. #200 drops the probes
+and keeps the lab console. The independent
 EFI Stub remains untested. [Offline rehearsals](opd2515-offline-update.zh-CN.md)
-covered #195 to #197, #197 to #198 and #198 to #199. #196 is archived.
+covered #195 to #197, #197 to #198 and #198 to both #199 and #200. #196 is archived.
 
 The `port/opd2515-armada-alignment` branch can pair its kernel, boot files, Windows Agent and rootfs in
 [one manual Actions run](experiments.md#development-build-pairing).
