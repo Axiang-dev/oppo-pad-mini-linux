@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
 """Exercise the pinned upstream daemon on a temporary copy and fake sysfs."""
+from contextlib import redirect_stdout
+from copy import deepcopy
+import hashlib
+import io
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
@@ -18,6 +23,68 @@ TABLES = {
                "1996800 2112000 2227200 2476800 2688000 2841600 2995200 3091200 3244800 3436800",
 }
 GPU = "195 301 403 496 589 660 714 732 795 891 975 1025 1075 1150 1225"
+CONTROL = {
+    "usr/libexec/armada/armada-control": "70372b93f88f8929c4523ac05784c3733927f34373e19f3de9a7dd681e04c9b8",
+    "usr/lib/armada/armada_game_tweaks.py": "fef819d936e072fb6c71a0d2e2a139e5c2ff9ccc35e3b2ff8df789096e6f7443",
+}
+
+
+def check_saved_cores(source, root, env):
+    """Exercise the real settings file and session manager without starting a game."""
+    for name, expected in CONTROL.items():
+        data = (source / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f"wrong upstream version: {name}")
+        (root / name).write_bytes(data)
+    import armada_game_tweaks as tweaks
+    import armada_perf as perf
+
+    with patch.object(sys, "path", sys.path.copy()):
+        manager = runpy.run_path(str(root / "usr/libexec/armada/armada-control"))["PerfManager"]
+    tweaks.DEFAULTS_CONFIG = root / "defaults.json"
+    tweaks.OVERRIDES_CONFIG = root / "overrides.json"
+    perf.STATE_FILE = root / "perf-state.json"
+    all_cores = list(range(8))
+    prime = [6, 7]
+
+    def save(global_preset):
+        tweaks.OVERRIDES_CONFIG.write_text(json.dumps({
+            "global": {"gamescopeCores": global_preset},
+            "games": {"1": {"gamescopeCores": "all"}, "2": {"gamescopeCores": "prime"}},
+        }))
+
+    def active():
+        return perf.effective_state(perf.read_state())["gamescopeCores"]
+
+    # Use a harmless descriptor for each synthetic session. The real manager
+    # closes it when the override expires. No live process is looked up.
+    selector = Mock()
+    save("prime")
+    with patch.object(perf, "device_env", return_value=env), \
+            patch.object(perf, "online_cpus", return_value=all_cores), \
+            patch.object(manager, "steam_session_pid", side_effect=lambda pid, _: pid), \
+            patch.object(manager, "pid_alive", return_value=True), \
+            patch.object(os, "pidfd_open", side_effect=lambda *_: os.open(os.devnull, os.O_RDONLY)), \
+            patch.object(os, "setpriority", side_effect=AssertionError("unexpected priority change")):
+        controller = manager(selector)
+        assert active() == prime
+        controller.game_launched("1", 101)
+        assert active() == all_cores
+        first_exit = selector.register.call_args.args[2]
+        controller.game_launched("2", 102)
+        second_exit = selector.register.call_args.args[2]
+        save("all")
+        controller.refresh(keep_override=True)
+        first_exit()
+        assert active() == prime and perf.read_state()["override"]["pid"] == 102
+        second_exit()
+        assert active() == all_cores and "override" not in perf.read_state()
+        # On a fresh session, a stale override must not resurrect a saved mask.
+        perf.write_state({"override": {"pid": 103, "gamescopeCores": prime}})
+        with patch.object(manager, "pid_alive", return_value=False):
+            manager(selector)
+        assert active() == all_cores and "override" not in perf.read_state()
+    print("Saved PRIME, per-game override, stale exit and restore OK")
 
 
 def check(source, root):
@@ -48,6 +115,7 @@ def check(source, root):
                     ARMADA_SLEEP_CONFIG=os.devnull, ARMADA_MEM_SLEEP_PATH=os.devnull), clear=True):
         d.env = g["shell_env"]()
     assert d.cpu_device_class() == "SM8845"
+    check_saved_cores(source, root, d.env)
     d.load_config()
     menu = runpy.run_path(str(helpers / "opd2515-power.py"))
     assert tuple(d.label_for(pid) for pid in g["PROFILES"]) == menu["PROFILES"]
@@ -65,7 +133,34 @@ def check(source, root):
     (d.gpu / "available_frequencies").write_text(" ".join(str(int(n)*1000000) for n in GPU.split()))
     d.gpu_level, d.manual_gpu_clock, d.gpu_manual_shown = "auto", 0, {}
     d.connection, d.fan_pwm, d.suspend_save = None, None, {}
+    d.fan_rpm, d.last_pwm, d.temp_paths, d.suspended = None, 0, [], False
     d.fan_tick = lambda: None
+
+    # Feed real powerd variants through the stock CLI formatter and our
+    # desktop parser. Only the D-Bus transport and sysfs are substitutes.
+    status = runpy.run_path(str(root / "usr/bin/armada-power"))["status"]
+    g["GLib"] = status.__globals__["GLib"]
+    proxy = Mock()
+    status.__globals__["proxy"] = lambda: proxy
+
+    def read_power(cmd):
+        assert cmd == "status"
+        proxy.call_sync.return_value = g["GLib"].Variant("(a{sv})", (d.status(),))
+        with redirect_stdout(io.StringIO()) as out:
+            status()
+        return out.getvalue()
+
+    menu["main"].__globals__.update(
+        CPU=root, GPU=d.gpu, ZH=False, power=read_power,
+        profile_labels=lambda: tuple(d.get_property("AvailableProfiles").unpack()))
+
+    def verify_menu():
+        data = menu["read_status"]()
+        assert data["profile"] == d.label_for(d.profile)
+        assert data["gpu_level"] == d.gpu_level
+        text = menu["limits"](data)
+        assert "differ" not in text, text
+        return data
 
     def write(path, value):
         assert path.parent in [*d.cpu_policies, d.gpu]
@@ -80,10 +175,21 @@ def check(source, root):
     ]:
         d.profile = name
         d.apply_profile()
+        before = verify_menu()
         d.suspend()
+        saved = deepcopy(d.suspend_save)
+        d.suspend()  # A repeated notification must not replace the saved limits.
+        assert saved and d.suspend_save == saved
+        try:
+            menu["read_status"]()
+        except ValueError as error:
+            assert "Power management unavailable" in str(error)
+        else:
+            raise AssertionError("menu accepted a suspended profile")
         assert int((d.gpu / "max_freq").read_text()) == 195000000
         assert all(int((p / "scaling_max_freq").read_text()) == 384000 for p in d.cpu_policies)
         d.resume()
+        assert not d.suspend_save and verify_menu() == before
         assert all((p / "scaling_governor").read_text() == governor for p in d.cpu_policies)
         assert tuple(int((p / "scaling_max_freq").read_text()) for p in d.cpu_policies) == caps
         assert tuple(int((d.gpu / k).read_text()) // 1000000 for k in ("min_freq", "max_freq")) == gpu
@@ -98,6 +204,16 @@ def check(source, root):
     d.apply_profile()
     assert (d.gpu / "governor").read_text() == "userspace"
     assert int((d.gpu / "max_freq").read_text()) == 589000000
+    d.emit_properties = Mock()
+    variant = g["GLib"].Variant
+    d.set_property("Profile", variant("s", "Balanced"))
+    d.suspend()
+    d.resume()
+    assert verify_menu()["manual_gpu_clock"] == "589"
+    d.set_property("GpuPerformanceLevel", variant("s", "auto"))
+    assert verify_menu()["gpu_level"] == "auto"
+    assert d.resolved_gpu_auto_limits() == (195000000, 1225000000)
+    print("Stock status round trip, suspended menu, manual resume and GPU auto OK")
 
 
 if __name__ == "__main__":

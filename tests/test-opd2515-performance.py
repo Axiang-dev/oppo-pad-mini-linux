@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-only
-"""Exercise the offline rootfs installer. No sysfs or live D-Bus writes."""
+"""Check offline image staging and menu behavior without live sysfs or D-Bus."""
 import hashlib
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
 import tomllib
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -56,10 +57,6 @@ class PerformanceImage(unittest.TestCase):
             stage(self.root)
         self.assertEqual(self.target.read_text(), "custom")
         self.target.unlink()
-        self.target.symlink_to(self.root / "absent")
-        with self.assertRaises(ValueError):
-            stage(self.root)
-        self.target.unlink()
         duplicate = self.devices / "other.toml"
         duplicate.write_bytes((assets / "sm8845.toml").read_bytes())
         with self.assertRaises(ValueError):
@@ -69,6 +66,29 @@ class PerformanceImage(unittest.TestCase):
         with self.assertRaises(ValueError):
             stage(self.root)
         self.assertFalse(self.target.exists())
+
+    def test_reject_redirected_profile(self):
+        try:
+            self.target.symlink_to(self.root / "absent")
+        except OSError as error:
+            if getattr(error, "winerror", None) == 1314:
+                self.skipTest("Windows account cannot create symlinks")
+            raise
+        with self.assertRaises(ValueError):
+            stage(self.root)
+        self.assertTrue(self.target.is_symlink())
+        self.assertFalse((self.root / "absent").exists())
+
+    def test_concurrent_profile_wins_and_staging_file_is_removed(self):
+        def race(path, staged):
+            path.write_bytes(b"local")
+            original(path, staged)
+
+        original = Path.hardlink_to
+        with patch.object(Path, "hardlink_to", race), self.assertRaises(FileExistsError):
+            stage(self.root)
+        self.assertEqual(list(self.devices.iterdir()), [self.target])
+        self.assertEqual(self.target.read_bytes(), b"local")
 
 
 class DesktopPower(unittest.TestCase):
@@ -134,7 +154,6 @@ class DesktopPower(unittest.TestCase):
                 on_apply()
 
         def dialog(*args):
-            from types import SimpleNamespace
             if "--menu" in args:
                 self.assertEqual("gpu-auto" in args, self.status["gpu_level"] == "manual")
                 if on_select:
@@ -203,6 +222,33 @@ class DesktopPower(unittest.TestCase):
         self.status["cpu_caps"] = "{}"
         with self.assertRaises(ValueError):
             self.exercise("Eco")
+        self.assertFalse(self.calls)
+
+    def test_suspend_during_confirmation_cancels_change(self):
+        # Run the real status parser at both reads, including the one after
+        # the warning dialog. Never send a stale Performance request.
+        self.status.update(suspended="False")
+
+        def power(*args):
+            self.assertEqual(args, ("status",))
+            return "\n".join(f"{k}={v}" for k, v in self.status.items())
+
+        def dialog(*args):
+            if "--warningyesno" in args:
+                self.status["suspended"] = "True"
+            return SimpleNamespace(returncode=0, stdout="Performance")
+
+        with patch.dict(self.menu.__globals__, power=power, dialog=dialog,
+                        profile_labels=lambda: ("Eco", "Balanced", "Performance")):
+            with self.assertRaisesRegex(ValueError, "Power management unavailable"):
+                self.menu()
+
+    def test_reject_changed_policy_while_menu_is_open(self):
+        # Powerd can still report the same CPU caps after a governor change.
+        for policy in ("policy0", "policy6"):
+            path = self.cpu / policy / "scaling_governor"
+            self.exercise("Performance", on_confirm=lambda: path.write_text("schedutil"))
+            path.write_text("conservative")
         self.assertFalse(self.calls)
 
 

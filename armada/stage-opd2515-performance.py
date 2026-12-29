@@ -58,15 +58,17 @@ def stage(root):
         else:
             pending.append((path, data))
     for path, data in pending:
-        with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
-            tmp = Path(out.name)
-            try:
+        out = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)
+        tmp = Path(out.name)
+        try:
+            with out:
                 out.write(data)
-                out.flush()
-                tmp.chmod(0o644)
-                path.hardlink_to(tmp)
-            finally:
-                tmp.unlink(missing_ok=True)
+            # Close before publishing. A failed close must not expose a
+            # partial target, and Windows cannot unlink the open file.
+            tmp.chmod(0o644)
+            path.hardlink_to(tmp)
+        finally:
+            tmp.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
