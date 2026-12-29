@@ -42,3 +42,36 @@ esac
 exec /usr/share/sddm/scripts/wayland-session "$@"
 SESSION
 "$bb" chmod 0755 "$base/mesa-session"
+
+# The packaged KWin has cap_sys_nice and ignores the Mesa lookup path.
+# Test the same executable without file capabilities on the diagnostic boot.
+# Keep Xwayland in the normal namespace and leave RPM-owned files untouched.
+[ -f "$base/diagnostic-console" ] || exit 0
+[ -f "$root/usr/lib/armada/devices/oppo-pad-mini.conf" ] || exit 0
+kwin=$root/usr/bin/kwin_wayland
+wrapper=$root/usr/bin/kwin_wayland_wrapper
+unit=$root/usr/lib/systemd/user/plasma-kwin_wayland.service
+for file in "$kwin" "$wrapper" "$unit"; do
+    [ -f "$file" ] && [ ! -L "$file" ] || exit 0
+done
+[ -x "$kwin" ] && [ -x "$wrapper" ] || exit 0
+kwin_hash=dd72ca51aa27ab6ee8c922c2e139de4e85a52a31146829055e1bf512827f43c8
+wrapper_hash=65b82814dd700e2da6dcd58952fe58d3d36c9230fed12666e07f2bba918fe5e0
+unit_hash=7b9e88ff3ef0649e503f74fc984c126f7ede0929283d224e9b5e547b798d5458
+printf '%s  %s\n' "$kwin_hash" "$kwin" "$wrapper_hash" "$wrapper" "$unit_hash" "$unit" |
+    "$bb" sha256sum -c - >/dev/null 2>&1 || exit 0
+
+# The pinned wrapper resolves kwin_wayland through PATH. Copy bytes only.
+# Never apply the new PATH to the whole Plasma session.
+bin=$base/kwin
+dir=${base%/*}/systemd/user/plasma-kwin_wayland.service.d
+"$bb" mkdir "$bin"
+"$bb" cat "$kwin" >"$bin/kwin_wayland"
+printf '%s  %s\n' "$kwin_hash" "$bin/kwin_wayland" | "$bb" sha256sum -c - >/dev/null
+"$bb" chmod 0755 "$bin/kwin_wayland"
+"$bb" mkdir -p "$dir"
+"$bb" cat >"$dir/50-opd2515-mesa.conf" <<'KWIN'
+[Service]
+Environment=PATH=/run/opd2515-armada/kwin:/usr/local/bin:/usr/bin:/usr/local/sbin:/usr/sbin
+Environment=LD_LIBRARY_PATH=/run/opd2515-armada/mesa
+KWIN
