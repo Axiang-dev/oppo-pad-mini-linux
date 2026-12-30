@@ -6,6 +6,10 @@
 
 [Turnip on #200](experiments.md#turnip-on-200-and-linux-74-conflict-rehearsal) used Devel for Alien Swarm and WinNative for WRC 9 in a temporary test. The installed helper now selects Devel by default after reboot. The five Linux 7.4 merge resolutions are offline only.
 
+## Linux 7.4 trial
+
+[Native #201](experiments.md#native-test-201) built and linked locally with the resolved board sources. Device testing is pending. The tablet remains on #200.
+
 ## USB keyboard on 200
 
 The owner confirmed keyboard input. Firmware acknowledged host power

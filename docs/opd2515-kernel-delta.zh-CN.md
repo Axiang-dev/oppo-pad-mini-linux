@@ -2,6 +2,10 @@
 
 [维护计划](opd2515-upstream-plan.zh-CN.md) · [内核工作分支](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/tree/port/opd2515-armada-alignment) · [完整差异](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/compare/6a876df4686788cd39128b62d7fcbff62f39278f...378ab7b763d177058c4a6f28c233898bbc04b40d)
 
+## [2026-12-30 · Linux 7.4 本地候选 #201](experiments.md#native-test-201)
+
+在 317 个补丁之后合并 #200 的 144 个本地路径，五处冲突均已处理。完整编译另发现 DWC3 的 UTMI 选择函数多了布尔参数。保留恢复条件并显式选择 UTMI。跳过上游已包含的音频和无线补丁，单独应用板级修改。
+
 ## 本轮进度
 
 [第一批清理](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/999c9111568fe913c623651abf56181430ee34e2)恢复了下表中“仅空白差异”和“UFS 原有调用”共五个文件的高通原文，相比同一基线还剩 **111 个差异文件**。这 111 个文件包含必要的板级适配。下表固定为清理前的 #188，供后续比较。[编译证据](experiments.md#first-kernel-cleanup-on-the-alignment-branch)

@@ -8,6 +8,61 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Native test 201
+
+**Local Linux 7.4 build only.** The tablet and the default build locks
+stay unchanged. [System ea0d6a8](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/ea0d6a83eba3f864beecbbdfad18d76a58f6c2f9)
+assembled the original Linux 7.4 tarball (SHA-256
+`59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6`),
+the 317-patch Armada series at `5fe5bafb3743eef51ed72998622ef484412b497c`
+and 144 local paths from kernel `68c0ef3bcb20f662bcf0d2f72a6eced5a901dfd1`.
+This tree includes changes from the Qualcomm baseline only where carried
+by the board delta. Unchanged Qualcomm dependencies still need hardware
+checks. To reproduce the source and the compile-only build on Linux,
+use the matching Git checkout, tarball and Armada packages/kernel directory.
+
+```sh
+python3 -B scripts/prepare-opd2515-74.py --kernel "$kernel" \
+  --archive "$archive" --package "$package" --output "$tree"
+python3 -B armada/compat-7.4/check-uart.py "$tree/drivers/tty/serial/qcom_geni_serial.c"
+JOBS=8 bash "$tree/tools/opd2515/build-ci.sh" "$out"
+```
+
+The full build caught a DWC3 call with a missing clock selector argument.
+The tablet now explicitly requests UTMI only when the restore check
+requires it. The external module preparation skips already applied Wi-Fi
+and AudioReach series. The adjusted speaker patch reuses the new 32-bit
+audio path and keeps the tablet's delayed DSP readiness query.
+The compiler reported a missing prior prototype for
+`wcd939x_usbss_audio_config`. Linking succeeded with this warning.
+
+The compile-only stage built 1,773 modules. All 17 offline module
+requests resolved to 42 objects. Nine separately built runtime modules
+matched the release. The board check found six Bluetooth supplies, five
+shared with Wi-Fi. All 320 simulated UART cases passed.
+
+For the private diagnostic pair follow the [native procedure](#native-test-196)
+using the assembled tree, `7.4.0-opd2515-74lab1`, the stripped
+in-tree modules, the device calibration patch applied after the external
+staging step and all nine companion modules. Set `KBUILD_BUILD_VERSION=201`
+for the final Image link and use `--entry-name NativeTest201`. The first
+compile-only Image lacks the diagnostic initramfs. Keep the diagnostic
+console out of public distributions. No automatic update edge from #200
+is enabled.
+
+| Local diagnostic output | SHA-256 |
+| --- | --- |
+| Final config | `088fdcadc17ac8d62263291d5a6250e12bea25b3868bb49a419fa8d01e5c04bb` |
+| Embedded cpio | `c5187ba22b08fbd02bde07f01d50cab9238c85ab755e484b4b153aefe16c94f0` |
+| NativeTest201.efi | `97a5af97fd895b0e41627f8d17a4672767e911ed0447612869e9089299e6888a` |
+| NativeTest201.img | `35d57306f57c66fd89e4fe035609ff8455e5428b24c8756f82e00f46bede16f6` |
+| NativeRadio.dtb | `ff9bd9c76ed3e63fb4957e2641d4c5425027bc5da4113742f3c3e6bf3d61dc7f` |
+| Module archive | `0994c485d093757a4011a982f0e0539db4a2b741a3fd8fec14403365bed28470` |
+
+The final image contains the expected board exactly once. The embedded
+cpio matched the build input and the EFI loader references the correct
+image, radio DTB and five external firmware paths. No hardware was written.
+
 ## USB keyboard on 200
 
 The owner confirmed keyboard input. Firmware acknowledged host power
