@@ -128,6 +128,41 @@ def compare(native, local, base, other):
           f"{len(redundant)} redundant, {len(conflicts)} conflicts")
     for name in conflicts:
         print(f"  {name}")
+    return conflicts
+
+
+def resolve_board(local, upstream, conflicts, output):
+    """Resolve just the five overlapping files after the full series."""
+    rules = Path(__file__).resolve().parents[1] / "armada/compat-7.4"
+    inputs = {}
+    for line in (rules / "files.sha256sums").read_text().splitlines():
+        name, ours, resolved = line.split()
+        if (not re.fullmatch(r"drivers/[a-z0-9_/]+\.[ch]", name) or name in inputs
+                or not re.fullmatch("[a-f0-9]{64}", ours) or not re.fullmatch("[a-f0-9]{64}", resolved)):
+            raise ValueError("invalid conflict manifest")
+        inputs[name] = ours, resolved
+    if len(inputs) != 5 or set(inputs) != set(conflicts):
+        raise ValueError("upstream conflict set changed, review the board patch")
+    if output.exists() or output.is_symlink():
+        raise FileExistsError("choose a new output directory")
+    data = (rules / "opd2515-board.patch").read_bytes()
+    for marker, prefix in ((b"---", b"a/"), (b"+++", b"b/")):
+        names = [line[len(marker) + 1:] for line in data.splitlines() if line.startswith(marker + b" ")]
+        if sorted(names) != sorted(prefix + name.encode() for name in inputs):
+            raise ValueError("unexpected file in the board patch")
+    with tempfile.TemporaryDirectory(dir=output.parent) as scratch:
+        dest = Path(scratch) / "board"
+        for name, (ours, _) in inputs.items():
+            if hashlib.sha256((local / name).read_bytes()).hexdigest() != ours:
+                raise ValueError(f"candidate input changed: {name}")
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(upstream / name, dest / name)
+        replay({"opd2515-board.patch": data}, dest)
+        for name, (_, resolved) in inputs.items():
+            if hashlib.sha256((dest / name).read_bytes()).hexdigest() != resolved:
+                raise ValueError(f"unexpected board result: {name}")
+        dest.rename(output)
+    print("Verified the five resolved board sources. Kernel checkout unchanged.")
 
 
 def audit(args, work):
@@ -167,7 +202,11 @@ def audit(args, work):
             shutil.copytree(vanilla, candidate)
             replay(patches, candidate)
         for rev, paths in changes.items():
-            compare(paths, work / rev[:9], base, candidate)
+            conflicts = compare(paths, work / rev[:9], base, candidate)
+            if rev == current and candidate.name == "full":
+                full_conflicts = conflicts
+    if args.resolve_output:
+        resolve_board(work / current[:9], work / "full", full_conflicts, args.resolve_output)
 
 
 if __name__ == "__main__":
@@ -176,5 +215,6 @@ if __name__ == "__main__":
     parser.add_argument("--linux", required=True, type=Path, help="Linux Git repository containing v7.4")
     parser.add_argument("--locked", required=True, type=Path, help="dfed5d6 packages/kernel directory")
     parser.add_argument("--armada", required=True, type=Path, help="5fe5baf packages/kernel directory")
+    parser.add_argument("--resolve-output", type=Path, help="new offline directory for five reviewed source files")
     with tempfile.TemporaryDirectory(prefix="opd2515-audit-") as tmp:
         audit(parser.parse_args(), Path(tmp))

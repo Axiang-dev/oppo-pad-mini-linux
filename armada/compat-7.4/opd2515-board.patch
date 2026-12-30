@@ -1,0 +1,388 @@
+--- a/drivers/bluetooth/btqca.h
++++ b/drivers/bluetooth/btqca.h
+@@ -94,6 +94,7 @@
+ struct qca_fw_config {
+ 	u8 type;
+ 	char fwname[64];
++	char calib_name[64];
+ 	uint8_t user_baud_rate;
+ 	enum qca_tlv_dnld_mode dnld_mode;
+ 	enum qca_tlv_dnld_mode dnld_type;
+--- a/drivers/bluetooth/btqca.c
++++ b/drivers/bluetooth/btqca.c
+@@ -5,6 +5,7 @@
+  *  Copyright (c) 2015 The Linux Foundation. All rights reserved.
+  */
+ #include <linux/module.h>
++#include <linux/of.h>
+ #include <linux/firmware.h>
+ #include <linux/vmalloc.h>
+ 
+@@ -623,6 +624,60 @@
+ 	return hci_recv_frame(hdev, skb);
+ }
+ 
++static void qca_combine_nvm_calib(struct hci_dev *hdev, u8 **data,
++				  int *size, char *calib_name,
++				  size_t max_size)
++{
++	const struct firmware *calib_fw;
++	struct tlv_type_hdr *outer_hdr;
++	size_t inner_len, combined_size;
++	u8 *combined_data;
++	int err;
++
++	err = request_firmware(&calib_fw, calib_name, &hdev->dev);
++	if (err) {
++		if (qca_get_alt_nvm_file(calib_name, max_size))
++			err = request_firmware(&calib_fw, calib_name, &hdev->dev);
++
++		if (err) {
++			bt_dev_err(hdev, "QCA Failed to request file: %s (%d)",
++				   calib_name, err);
++			return;
++		}
++	}
++
++	bt_dev_info(hdev, "QCA Downloading %s", calib_name);
++
++	/* The outer TLV carries a 24-bit length. */
++	if (*size < 0 || *size > 0xffffff || calib_fw->size > 0xffffff - *size) {
++		bt_dev_err(hdev, "QCA combined NVM exceeds TLV length");
++		release_firmware(calib_fw);
++		return;
++	}
++	inner_len = *size + calib_fw->size;
++	combined_size = sizeof(*outer_hdr) + inner_len;
++	combined_data = vmalloc(combined_size);
++	if (!combined_data) {
++		bt_dev_warn(hdev,
++			    "QCA Failed to allocate memory for file: %s",
++			    calib_name);
++		release_firmware(calib_fw);
++		return;
++	}
++
++	outer_hdr = (struct tlv_type_hdr *)combined_data;
++	/* high 24 bits = payload length, low 8 bits = type */
++	outer_hdr->type_len = cpu_to_le32((inner_len << 8) | 4);
++	memcpy(combined_data + sizeof(*outer_hdr), *data, *size);
++	memcpy(combined_data + sizeof(*outer_hdr) + *size,
++	       calib_fw->data, calib_fw->size);
++	release_firmware(calib_fw);
++
++	vfree(*data);
++	*data = combined_data;
++	*size = combined_size;
++}
++
+ static int qca_download_firmware(struct hci_dev *hdev,
+ 				 struct qca_fw_config *config,
+ 				 enum qca_btsoc_type soc_type,
+@@ -668,6 +723,10 @@
+ 	memcpy(data, fw->data, size);
+ 	release_firmware(fw);
+ 
++	if (config->type == TLV_TYPE_NVM && config->calib_name[0])
++		qca_combine_nvm_calib(hdev, &data, &size, config->calib_name,
++				      sizeof(config->calib_name));
++
+ 	ret = qca_tlv_check_data(hdev, config, data, size, soc_type);
+ 	if (ret)
+ 		goto out;
+@@ -824,6 +883,7 @@
+ 		   const char *firmware_name, const char *rampatch_name)
+ {
+ 	struct qca_fw_config config = {};
++	bool opd2515 = soc_type == QCA_WCN7750 && of_machine_is_compatible("oppo,opd2515");
+ 	const char *variant = "";
+ 	int err;
+ 	u8 rom_ver = 0;
+@@ -942,7 +1002,8 @@
+ 	/* Give the controller some time to get ready to receive the NVM */
+ 	msleep(10);
+ 
+-	if (soc_type == QCA_QCA2066 || soc_type == QCA_WCN7850 || soc_type == QCA_WCN7860)
++	if (soc_type == QCA_QCA2066 || soc_type == QCA_WCN7850 ||
++	    soc_type == QCA_WCN7860 || opd2515)
+ 		qca_read_fw_board_id(hdev, &boardid);
+ 
+ 	/* Download NVM configuration */
+@@ -1008,14 +1069,22 @@
+ 				 "gngbtnv", soc_type, ver, rom_ver, boardid);
+ 			break;
+ 		case QCA_WCN7750:
+-			snprintf(config.fwname, sizeof(config.fwname),
+-				 "qca/ornnv%02x.bin", rom_ver);
++			if (opd2515)
++				qca_get_nvm_name_by_board(config.fwname, sizeof(config.fwname),
++							  "ornnv", soc_type, ver, rom_ver, boardid);
++			else
++				snprintf(config.fwname, sizeof(config.fwname),
++					 "qca/ornnv%02x.bin", rom_ver);
+ 			break;
+ 		default:
+ 			snprintf(config.fwname, sizeof(config.fwname),
+ 				 "qca/nvm_%08x.bin", soc_ver);
+ 		}
+ 	}
++
++	if (opd2515)
++		qca_get_nvm_name_by_board(config.calib_name, sizeof(config.calib_name),
++					  "ornbcscal", soc_type, ver, rom_ver, boardid);
+ 
+ 	err = qca_download_firmware(hdev, &config, soc_type, rom_ver);
+ 	if (err < 0 && !firmware_name && soc_type == QCA_WCN6855) {
+@@ -1040,6 +1109,8 @@
+ 	case QCA_WCN7850:
+ 	case QCA_WCN7860:
+ 	case QCA_WCN7750:
++		if (opd2515)
++			break;
+ 		err = qca_disable_soc_logging(hdev);
+ 		if (err < 0)
+ 			return err;
+@@ -1089,6 +1160,10 @@
+ 		break;
+ 	}
+ 
++	/* The tablet provisions the factory address via its board service. */
++	if (opd2515)
++		return qca_check_bdaddr(hdev, &config);
++
+ 	/* Generate BD_ADDR from qcom_serial_number */
+ 	err = generate_bdaddr_from_serial(hdev, &generated_bdaddr);
+ 	if (err) {
+--- a/drivers/bluetooth/hci_qca.c
++++ b/drivers/bluetooth/hci_qca.c
+@@ -2343,6 +2343,21 @@
+ 			QCA_CAP_HFP_HW_OFFLOAD,
+ };
+ 
++/* OPD2515 has six supplies, five shared with Wi-Fi. */
++static const struct qca_device_data qca_soc_data_wcn7750_opd2515 = {
++	.soc_type = QCA_WCN7750,
++	.vregs = (struct qca_vreg []) {
++		{ "vddio", 0 },
++		{ "vddaon", 0 },
++		{ "vdddig", 0 },
++		{ "vddrfa1", 0 },
++		{ "vddrfa2", 0 },
++		{ "vddipa", 0 },
++	},
++	.num_vregs = 6,
++	.capabilities = QCA_CAP_WIDEBAND_SPEECH | QCA_CAP_VALID_LE_STATES,
++};
++
+ static void qca_power_off(struct hci_uart *hu)
+ {
+ 	struct qca_serdev *qcadev;
+@@ -2402,6 +2417,12 @@
+ 		qca_regulator_disable(qcadev);
+ 		break;
+ 
++	case QCA_WCN7750:
++		if (!of_machine_is_compatible("oppo,opd2515")) {
++			gpiod_set_value_cansleep(qcadev->bt_en, 0);
++			break;
++		}
++		fallthrough;
+ 	case QCA_WCN6750:
+ 	case QCA_QCA2066:
+ 	case QCA_WCN6855:
+@@ -2534,6 +2555,8 @@
+ 
+ 	qcadev->serdev_hu.serdev = serdev;
+ 	data = device_get_match_data(&serdev->dev);
++	if (data == &qca_soc_data_wcn7750 && of_machine_is_compatible("oppo,opd2515"))
++		data = &qca_soc_data_wcn7750_opd2515;
+ 	serdev_device_set_drvdata(serdev, qcadev);
+ 	device_property_read_string_array(&serdev->dev, "firmware-name",
+ 					 qcadev->firmware_name, ARRAY_SIZE(qcadev->firmware_name));
+@@ -2627,7 +2650,7 @@
+ 		    (data->soc_type == QCA_WCN6750 ||
+ 		     data->soc_type == QCA_QCA2066 ||
+ 		     data->soc_type == QCA_WCN6855 ||
+-		     data->soc_type == QCA_WCN7750 ||
++		     data == &qca_soc_data_wcn7750 ||
+ 		     data->soc_type == QCA_WCN7850))
+ 			power_ctrl_enabled = false;
+ 
+@@ -2637,7 +2660,7 @@
+ 		    (data->soc_type == QCA_WCN6750 ||
+ 		     data->soc_type == QCA_QCA2066 ||
+ 		     data->soc_type == QCA_WCN6855 ||
+-		     data->soc_type == QCA_WCN7750 ||
++		     data == &qca_soc_data_wcn7750 ||
+ 		     data->soc_type == QCA_WCN7850 ||
+ 		     data->soc_type == QCA_WCN7860)) {
+ 			dev_err(&serdev->dev, "failed to acquire SW_CTRL gpio\n");
+--- a/drivers/tty/serial/qcom_geni_serial.c
++++ b/drivers/tty/serial/qcom_geni_serial.c
+@@ -132,6 +132,7 @@
+ 
+ struct qcom_geni_serial_port {
+ 	struct uart_port uport;
++	bool suspend_irq_masked;
+ 	struct geni_se se;
+ 	const char *name;
+ 	u32 tx_fifo_depth;
+@@ -2100,29 +2101,34 @@
+ 	return 0;
+ }
+ 
++static void qcom_geni_serial_unmask_irq(struct qcom_geni_serial_port *port)
++{
++	if (port->suspend_irq_masked) {
++		port->suspend_irq_masked = false;
++		enable_irq(port->uport.irq);
++	}
++}
++
+ static int qcom_geni_serial_suspend(struct device *dev)
+ {
+ 	struct qcom_geni_serial_port *port = dev_get_drvdata(dev);
+ 	struct uart_port *uport = &port->uport;
+ 	struct qcom_geni_private_data *private_data = uport->private_data;
++	struct device_node *bt = NULL;
+ 	int ret;
+ 
+ 	/*
+-	 * A peer that keeps streaming into a non-console geni UART across the
+-	 * suspend teardown (e.g. the gamepad MCU on irq 190) storms the RX IRQ
+-	 * once uart_suspend_port() sets uport->suspended: the ISR then returns
+-	 * IRQ_NONE without clearing the line, the level IRQ re-asserts, and the
+-	 * spurious-IRQ detector ("nobody cared") permanently disables it -- which
+-	 * kills the gamepad after resume and wedges the next suspend. Mask it
+-	 * here, while the ISR still services and acks the IRQ, so synchronize_irq()
+-	 * drains the last handler cleanly and the masked line delivers no further
+-	 * hardirqs. These geni UARTs are not wakeup sources, so the
+-	 * device_may_wakeup() early-return in uart_suspend_port() is not taken and
+-	 * this disable_irq() is balanced by enable_irq() in
+-	 * qcom_geni_serial_resume().
++	 * Mask RX before the serial core marks the port suspended. WCN7750
++	 * on OPD2515 can wake the system, so release our mask as soon as
++	 * that transition completes. Other non-console ports keep the
++	 * upstream mask through resume. The core owns its own IRQ depth.
+ 	 */
+-	if (!uart_console(uport))
++	if (!uart_console(uport)) {
++		if (of_machine_is_compatible("oppo,opd2515"))
++			bt = of_get_compatible_child(dev->of_node, "qcom,wcn7750-bt");
+ 		disable_irq(uport->irq);
++		port->suspend_irq_masked = true;
++	}
+ 
+ 	/*
+ 	 * This is done so we can hit the lowest possible state in suspend
+@@ -2134,11 +2140,11 @@
+ 	}
+ 
+ 	ret = uart_suspend_port(private_data->drv, uport);
+-	if (ret) {
+-		if (!uart_console(uport))
+-			enable_irq(uport->irq);
++	if (bt || ret)
++		qcom_geni_serial_unmask_irq(port);
++	of_node_put(bt);
++	if (ret)
+ 		return ret;
+-	}
+ 
+ 	/*
+ 	 * When no_console_suspend is set the console must remain active
+@@ -2150,7 +2156,7 @@
+ 	ret = pm_runtime_force_suspend(dev);
+ 	if (ret && !uart_console(uport)) {
+ 		uart_resume_port(private_data->drv, uport);
+-		enable_irq(uport->irq);
++		qcom_geni_serial_unmask_irq(port);
+ 	}
+ 	return ret;
+ }
+@@ -2165,8 +2171,7 @@
+ 	if (console_suspend_enabled || !uart_console(uport)) {
+ 		ret = pm_runtime_force_resume(dev);
+ 		if (ret) {
+-			if (!uart_console(uport))
+-				enable_irq(uport->irq);
++			qcom_geni_serial_unmask_irq(port);
+ 			return ret;
+ 		}
+ 	}
+@@ -2179,8 +2184,7 @@
+ 
+ 	ret = uart_resume_port(private_data->drv, uport);
+ 	/* Balance the disable_irq() taken in qcom_geni_serial_suspend(). */
+-	if (!uart_console(uport))
+-		enable_irq(uport->irq);
++	qcom_geni_serial_unmask_irq(port);
+ 	if (uart_console(uport)) {
+ 		geni_icc_set_tag(&port->se, QCOM_ICC_TAG_ALWAYS);
+ 		geni_icc_set_bw(&port->se);
+--- a/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
++++ b/drivers/gpu/drm/msm/dsi/phy/dsi_phy_7nm.c
+@@ -8,6 +8,7 @@
+ #include <linux/clk.h>
+ #include <linux/clk-provider.h>
+ #include <linux/iopoll.h>
++#include <linux/of.h>
+ 
+ #include "dsi_phy.h"
+ #include "dsi.xml.h"
+@@ -96,6 +97,7 @@
+ 	 */
+ 	spinlock_t pll_enable_lock;
+ 	int pll_enable_cnt;
++	bool opd2515_bias;
+ 
+ 	struct pll_7nm_cached_state cached_state;
+ 
+@@ -380,7 +382,7 @@
+ 	int rc;
+ 	u32 status = 0;
+ 	u32 const delay_us = 100;
+-	u32 const timeout_us = 5000;
++	u32 const timeout_us = pll->opd2515_bias ? 100000 : 5000;
+ 
+ 	rc = readl_poll_timeout_atomic(pll->phy->pll_base +
+ 				       REG_DSI_7nm_PHY_PLL_COMMON_STATUS_ONE,
+@@ -414,10 +416,13 @@
+ 
+ 	data = readl(pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+ 	data &= ~DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB;
++	if (pll->opd2515_bias)
++		data &= ~DSI_7nm_PHY_CMN_CTRL_0_DIGTOP_PWRDN_B;
+ 	writel(0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
+ 	writel(data, pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+ 	spin_unlock_irqrestore(&pll->pll_enable_lock, flags);
+-	ndelay(250);
++	if (!pll->opd2515_bias)
++		ndelay(250);
+ }
+ 
+ static void dsi_pll_enable_pll_bias(struct dsi_pll_7nm *pll)
+@@ -434,11 +439,14 @@
+ 
+ 	data = readl(pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+ 	data |= DSI_7nm_PHY_CMN_CTRL_0_PLL_SHUTDOWNB;
++	if (pll->opd2515_bias)
++		data |= DSI_7nm_PHY_CMN_CTRL_0_DIGTOP_PWRDN_B;
+ 	writel(data, pll->phy->base + REG_DSI_7nm_PHY_CMN_CTRL_0);
+ 
+ 	writel(0xc0, pll->phy->pll_base + REG_DSI_7nm_PHY_PLL_SYSTEM_MUXES);
+ 	spin_unlock_irqrestore(&pll->pll_enable_lock, flags);
+-	ndelay(250);
++	if (!pll->opd2515_bias)
++		ndelay(250);
+ }
+ 
+ static void dsi_pll_cmn_clk_cfg0_write(struct dsi_pll_7nm *pll, u32 val)
+@@ -876,6 +884,7 @@
+ 	spin_lock_init(&pll_7nm->pll_enable_lock);
+ 
+ 	pll_7nm->phy = phy;
++	pll_7nm->opd2515_bias = of_machine_is_compatible("oppo,opd2515");
+ 	phy->pll_data = pll_7nm;
+ 
+ 	ret = pll_7nm_register(pll_7nm, phy->provided_clocks->hws);
