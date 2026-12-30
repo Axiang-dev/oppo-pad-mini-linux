@@ -10,8 +10,7 @@ the source for detailed timing and raw output.
 
 ## Native test 201
 
-**Local Linux 7.4 build only.** The tablet and the default build locks
-stay unchanged. [System ea0d6a8](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/ea0d6a83eba3f864beecbbdfad18d76a58f6c2f9)
+**Local Linux 7.4 build.** The default build locks stay unchanged. [System ea0d6a8](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/ea0d6a83eba3f864beecbbdfad18d76a58f6c2f9)
 assembled the original Linux 7.4 tarball (SHA-256
 `59e4a4492710120c2bbbb4308a230137d40e5c3addfda656ef443153f02c5db6`),
 the 317-patch Armada series at `5fe5bafb3743eef51ed72998622ef484412b497c`
@@ -61,7 +60,19 @@ is enabled.
 
 The final image contains the expected board exactly once. The embedded
 cpio matched the build input and the EFI loader references the correct
-image, radio DTB and five external firmware paths. No hardware was written.
+image, radio DTB and five external firmware paths. The following installation was a separate authorized operation.
+
+### Native 201 installation
+
+ColorOS installed the 12,800-byte EFI loader and 87,830,528-byte
+image on sda16, and 1,786 module files and indexes under the separate
+`7.4.0-opd2515-74lab1` directory on sda17. The Armada menu switched
+last. All 1,788 payload files and the menu verified after remount.
+Only then were NativeTest200.efi and NativeTest200.img removed.
+A final read-only remount verified the payload and the complete ESP
+inventory, including all 16 unchanged macOS files. Staging was removed.
+Use Normal Boot for ColorOS. Returning to #200 requires restoring its
+pair and menu. The maint16 modules remain installed.
 
 ## USB keyboard on 200
 

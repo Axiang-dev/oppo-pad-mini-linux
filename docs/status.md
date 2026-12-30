@@ -4,11 +4,11 @@
 
 [Current test and next steps](opd2515-active.zh-CN.md) · [Verified results](opd2515-done.zh-CN.md) · [Outstanding tests and packaging](opd2515-pending.zh-CN.md)
 
-[Turnip on #200](experiments.md#turnip-on-200-and-linux-74-conflict-rehearsal) used Devel for Alien Swarm and WinNative for WRC 9 in a temporary test. The installed helper now selects Devel by default after reboot. The five Linux 7.4 merge resolutions are offline only.
+[Turnip on #200](experiments.md#turnip-on-200-and-linux-74-conflict-rehearsal) used Devel for Alien Swarm and WinNative for WRC 9 in a temporary test. The installed helper now selects Devel by default after reboot.
 
 ## Linux 7.4 trial
 
-[Native #201](experiments.md#native-test-201) built and linked locally with the resolved board sources. Device testing is pending. The tablet remains on #200.
+[Native #201](experiments.md#native-test-201) built and linked locally with the resolved board sources. [Installation and remounted readback](experiments.md#native-201-installation) passed. Boot acceptance is separate.
 
 ## USB keyboard on 200
 
