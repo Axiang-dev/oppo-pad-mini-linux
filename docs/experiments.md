@@ -10,6 +10,8 @@ the source for detailed timing and raw output.
 
 ## Native test 202
 
+Serial confirmed #202 and Plasma with Adreno 829 at 144 Hz. The initial ath12k insertion lacked qcom_serial_number. Restarting Wi-Fi after socinfo loaded restored connectivity. The early loader fix passed offline checks with both #200 and #202 drivers. Repack and verify a fresh boot before marking Wi-Fi fixed.
+
 On #201 the last visible line announced the impending Linux handoff.
 The message precedes ExitBootServices and cannot establish where execution
 stopped. No ACM port appeared. The 7.4 Qualcomm DWC3 wrapper depends on

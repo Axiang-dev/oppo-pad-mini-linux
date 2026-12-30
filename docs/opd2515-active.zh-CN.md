@@ -4,6 +4,8 @@
 
 ## [#202 启动对照](experiments.md#native-test-202)
 
+串口确认 #202 进入 KDE，USB 已配置，Adreno 829 硬件渲染，144 Hz。Wi-Fi 因 socinfo 加载过晚失败，手动重试已联网。源码修正已通过两版驱动离线检查，仍需重新打包并实测开机联网。
+
 已从 ColorOS 安装 #202。BDS 直选 EFI/Armada/NativeTest202.efi。先核对 COM20、7.4.0-opd2515-74lab2 及画面。若停在交接提示，保留现场，不要直接归因于 EFI。
 
 ## [2026-12-30 · Linux 7.4 本地候选 #201](experiments.md#native-test-201)

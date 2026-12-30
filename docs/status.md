@@ -8,6 +8,8 @@
 
 ## Native 202
 
+Serial confirmed #202 and Plasma with Adreno 829 at 144 Hz. The initial ath12k insertion lacked qcom_serial_number. Restarting Wi-Fi after socinfo loaded restored connectivity. The early loader fix passed offline checks with both #200 and #202 drivers. Repack and verify a fresh boot before marking Wi-Fi fixed.
+
 [Installation and readback](experiments.md#native-test-202) passed. The #201 handoff stalled and the old pair was retired. Boot and display results are tracked separately.
 
 ## Linux 7.4 trial

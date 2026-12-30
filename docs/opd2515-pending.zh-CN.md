@@ -6,6 +6,8 @@
 
 ## [#202 启动对照](experiments.md#native-test-202)
 
+串口确认 #202 进入 KDE，USB 已配置，Adreno 829 硬件渲染，144 Hz。Wi-Fi 因 socinfo 加载过晚失败，手动重试已联网。源码修正已通过两版驱动离线检查，仍需重新打包并实测开机联网。
+
 核实 #202 是否进入桌面，排查 SMMU 超时及 SCMI 通道错误。#201 的残留日志不完整，未证明唯一原因。需要恢复时从 BDS 选 Normal Boot。
 
 ## [2026-12-30 · Linux 7.4 本地候选 #201](experiments.md#native-test-201)
