@@ -76,6 +76,18 @@ def modules(archive, root, release):
         raise ValueError("missing kernel modules or dependency index")
 
 
+def desktop_asset(config, name):
+    # Keep the #197–200 updater reproducible as the live driver selector evolves.
+    if name == "etc/opd2515/turnip-proton.py":
+        data = (REPO / "armada/archive/197/turnip-proton.py").read_bytes()
+        if digest(data) != "395327ef13772e965584b880ae3dcbb5c5d63546ebec2a7fb0df0bd2d133419d":
+            raise ValueError("archived #197 Turnip helper changed")
+        return data
+    if name == SESSION:
+        return session_197()
+    return (config / Path(name).name).read_bytes()
+
+
 def session_197():
     # The archived #197 payload is also an input constraint for #198 and #199.
     data = (REPO / "armada/archive/197/opd2515-gamescope-session").read_bytes()
@@ -123,7 +135,7 @@ def stage(native, prepared, output, candidate):
         # Preserve the exact desktop from #197 while isolating the display driver.
         if previous in (197, 198):
             for name in (*DESKTOP, GAMESCOPE, SESSION):
-                data = session_197() if name == SESSION else (config / Path(name).name).read_bytes()
+                data = desktop_asset(config, name)
                 before["root/" + name] = [digest(data)]
             executable = []
         else:
@@ -131,7 +143,7 @@ def stage(native, prepared, output, candidate):
                 before["root/" + name] = accepted
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(config / target.name, target)
+                target.write_bytes(desktop_asset(config, name))
             executable = ["root/" + BLUETOOTH]
         if candidate == 200:
             # On this edge only the stock session is replaced. A new loader

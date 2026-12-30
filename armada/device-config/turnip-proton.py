@@ -8,6 +8,7 @@ TURNIP = Path("/usr/share/armada/turnip/devel")
 PROTON = Path("/var/home/armada/.local/share/Steam/steamapps/common/Proton 11.0 (ARM64)")
 # Only migrate byte-identical configurations from earlier tablet helpers.
 PREVIOUS = {
+    "300c0f8fb8acb70afcaae73a62282c0e17285c79d8e5e4fea235c9f1fd822404",
     "90cc339b2651f7ef4770980b9e47ebfde99276c37d274c56adf115d925ce43cf",
     "3f1620f40299edad01260b0487cf8e1bda5aebb55c4679833cfd6a463a8872df",
     "d8a3bcfd0753e8dd7305441820d5ba83d5d22235046822311a4af985120dcd55",
@@ -55,10 +56,12 @@ def select_driver():
         preferred = choices.get(app, choices["default"])
         active = choices["_available"]
         digests = choices["_icds"]
+        libraries = choices["_libraries"]
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
     if (preferred not in ("stable", "devel", "winnative")
-            or not isinstance(active, list) or not isinstance(digests, dict)):
+            or not isinstance(active, list) or not isinstance(digests, dict)
+            or not isinstance(libraries, dict)):
         return None
     # A package update or a local edit may have invalidated the selected
     # ICD since staging. Only fall back to another intact, current manifest.
@@ -75,7 +78,9 @@ def select_driver():
                 continue
             lib = json.loads(content)["ICD"]["library_path"]
             if isinstance(lib, str) and lib.startswith("/run/host/") and os.path.isfile(lib):
-                return name, icd
+                with open(lib, "rb") as stream:
+                    if hashlib.file_digest(stream, "sha256").hexdigest() == libraries.get(name):
+                        return name, icd
         except (OSError, ValueError, KeyError, TypeError):
             continue
     return None
@@ -178,20 +183,26 @@ UNSUPPORTED_STABLE = "57af6f7906b117d8ddf3b6605db8e46ac1afd7b13e0dffd19906c0b4de
 
 def supported_choices(choices, available):
     usable = set(available)
-    if "stable" in choices.values() and "stable" in usable:
-        library = Path("/usr/lib64/libvulkan_freedreno.so")
-        try:
-            unsupported = hashlib.sha256(library.read_bytes()).hexdigest() == UNSUPPORTED_STABLE
-        except OSError:
-            unsupported = True
-        if unsupported:
-            print("OPD2515: excluding unreadable or incompatible Stable on Adreno 829")
-            usable.remove("stable")
     # #194: both alternatives enumerated the GPU, automatic discovery
     # found only llvmpipe. Never substitute for a user or unknown driver.
     fallback = next((name for name in ("devel", "winnative") if name in usable), None)
     drivers = {name: name if name in usable else fallback for name in ("stable", "devel", "winnative")}
     return {app: drivers.get(driver) for app, driver in choices.items()}
+
+
+def library_digest(path):
+    # Only index readable ELF64 little-endian AArch64 shared objects.
+    try:
+        with path.open("rb") as stream:
+            header = stream.read(64)
+            if (len(header) < 64 or header[:7] != b"\x7fELF\x02\x01\x01"
+                    or header[16:20] != b"\x03\x00\xb7\x00"):
+                return None
+            stream.seek(0)
+            digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            return None if digest == UNSUPPORTED_STABLE else digest
+    except OSError:
+        return None
 
 
 def stage_icd(target, data, previous):
@@ -205,6 +216,10 @@ def stage_icd(target, data, previous):
             return None
         old = target.read_bytes()
         if old != content.encode():
+            # Older tablet builds copied the factory manifest with its
+            # indentation intact. Recognize that exact output in place.
+            if old == json.dumps(data, indent=4).encode():
+                return hashlib.sha256(old).hexdigest()
             if hashlib.sha256(old).hexdigest() != previous:
                 return None
             write_atomic(target, content)
@@ -236,6 +251,7 @@ def install(proton, turnip, choices, stable=Path("/usr/share/vulkan/icd.d/freedr
     if not isinstance(previous, dict):
         previous = {}
     staged_icds = {}
+    libraries = {}
     for name in ("devel", "winnative", "stable"):
         source = turnip.parent / name
         manifest = stable if name == "stable" else source / "icd.aarch64.json"
@@ -254,6 +270,10 @@ def install(proton, turnip, choices, stable=Path("/usr/share/vulkan/icd.d/freedr
             continue
         if not library.is_file():
             continue
+        fingerprint = library_digest(library)
+        if not fingerprint:
+            print(f"OPD2515: excluding invalid or unsupported {name} library")
+            continue
         data["ICD"]["library_path"] = "/run/host" + str(library)
         target = proton / ("adreno829.json" if name == "devel" else f"adreno829-{name}.json")
         try:
@@ -263,11 +283,13 @@ def install(proton, turnip, choices, stable=Path("/usr/share/vulkan/icd.d/freedr
             continue
         if digest:
             staged_icds[name] = digest
+            libraries[name] = fingerprint
     resolved = supported_choices(choices, staged_icds)
     # Keep ownership across a transient package removal. Only files staged
     # in this run are eligible for selection.
     resolved["_icds"] = {**previous, **staged_icds}
     resolved["_available"] = list(staged_icds)
+    resolved["_libraries"] = libraries
     write_atomic(policy, json.dumps(resolved))
     if current:
         return
