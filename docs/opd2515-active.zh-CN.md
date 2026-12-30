@@ -2,6 +2,10 @@
 
 [已完成及证据](opd2515-done.zh-CN.md) · [未完成及发布检查](opd2515-pending.zh-CN.md) · [原计划及编号](opd2515-upstream-plan.zh-CN.md) · [实验记录](experiments.md)
 
+## [2026-12-30 更新](experiments.md#turnip-on-200-and-linux-74-conflict-rehearsal)
+
+本轮已完成两款游戏及驱动回退验证。平板运行 #200，已永久更新 Turnip 助手，分游戏测试覆盖已撤销。下次先查正式安装后用户自选驱动能否跨重启保留。五个内核文件的合并候选尚未部署。暂缓 OTG、手柄端口和 Steam 窗口拖动。
+
 ## 从这里继续
 
 2026-12-29。#198 已升级到 **NativeTest200 / maint16**。原 #198 的两个启动文件在 #200 重挂读回校验通过后删除。macOS 的 16 个文件与无线固件一致。机主已授权的这次安装到此结束。原来的临时图形会话已结束，不沿用旧测试结论。

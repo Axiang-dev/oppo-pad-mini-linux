@@ -65,7 +65,6 @@ digests of its generated manifests in `opd2515-turnip.json` so a package
 upgrade can refresh unchanged files while leaving local edits alone.
 
 Set Steam launch options to `OPD2515_TURNIP=0 %command%` to bypass the
-tablet helper. Only Alien Swarm (630) has device gameplay evidence and
-receives the sysmem and 720p workarounds. Other titles need gameplay
-testing. Native Linux games and other Proton versions keep their settings.
+tablet helper. Only Alien Swarm (630) receives the sysmem and 720p workarounds.
+[Two games on #200](experiments.md#turnip-on-200-and-linux-74-conflict-rehearsal) exercised different drivers. The helper accepts the original four-space manifest and checks the library digest at launch. Native Linux games and other Proton versions keep their settings.
 The installer migrates known unchanged helpers and preserves custom scripts.

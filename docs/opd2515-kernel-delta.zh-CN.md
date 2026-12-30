@@ -47,6 +47,10 @@
 
 **#200 复查。** [内核 68c0ef3bc](https://github.com/Axiang-dev/oppo-pad-mini-linux-kernel/commit/68c0ef3bcb20f662bcf0d2f72a6eced5a901dfd1) 恢复 #197 的七个 DPU 文件，保留 #199 的 DSI PHY 和面板等待。与高通基线相差 144 个路径。对照 Linux 7.4 时有 32 个重叠路径，零文本冲突。完整 317 个补丁的 1,605 块回放成功，36 个文件可并行合并，5 个冲突文件与 #199 一致。排除三项时 314 个补丁的 1,558 块回放成功，39 个文件可并行合并，仍有 1 个 DSI PHY 冲突。回放成功只代表补丁能应用到上游基线。不能把通用 WCN7750 定义重复叠加到本机版本，也不能对同一 IRQ 重复屏蔽。
 
+### 五个冲突文件的隔离验证
+
+下方命令追加 `--resolve-output "$out"`，指定一个不存在的目录。工具先显示原始冲突，再核对本机五份源码和完整上游序列，应用[机型补丁](../armada/compat-7.4/opd2515-board.patch)，校验输出。保留本机六路供电、校准和工厂地址，避免重复定义 WCN7750。蓝牙串口只在挂起交接期间额外屏蔽中断。DSI 沿用上游 PLL 路由，仅本机调整偏置时序。用 `python3 armada/compat-7.4/check-uart.py "$out/drivers/tty/serial/qcom_geni_serial.c"` 检查中断配对。四个目标文件用 #200 构建环境交叉编译通过，尚未链接完整 7.4 内核。
+
 ### 离线复查
 
 在系统仓库执行[静态对照脚本](../scripts/audit-opd2515-kernel.py)。`kernel` 指向含高通基线、两次历史提交和当前开发候选的内核 Git 仓库，`linux` 指向含正式 7.4 提交的 Git 仓库。两者可指向同一完整仓库。`locked_armada` 和 `new_armada` 分别指向表中两个 Armada 提交的源码目录，保留原始换行。复查环境为 Python 3.12、Git 2.43 和 GNU patch 2.7.6。

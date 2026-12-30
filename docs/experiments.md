@@ -8,6 +8,41 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Turnip on 200 and Linux 7.4 conflict rehearsal
+
+On the tablet the old helper selected WinNative globally. The Devel
+manifest matched the expected data but retained four-space indentation.
+The [new helper](../armada/device-config/turnip-proton.py) accepts that
+exact serialization without rewriting it, rejects the unsupported Stable
+build, validates the library header and checks its digest at launch.
+Explicit user settings still take precedence.
+
+A temporary ARM Proton policy on #200 selected Devel for Alien Swarm
+(630) and WinNative for WRC 9 (1267540). Both game processes mapped the
+requested host driver. The owner reported normal gameplay. Two-second
+GPU counter deltas were 571,675,605 ns and 2,030,685,665 ns respectively.
+These counters do not measure FPS. The WRC 9 configuration specified
+2520 × 1680 and 144 Hz. The frame sampling window lost focus, so no
+race FPS is reported. In Steam Linux Runtime 4 a damaged test manifest
+caused fallback to Devel and a successful 45-frame Vulkan cube run.
+Removing both choices left discovery alone. Restoring the test files
+restored WinNative. The original Proton files matched after unmounting
+both temporary overrides.
+
+With the owner's approval ColorOS then replaced only the helper at
+`/etc/opd2515/turnip-proton.py` on sda17. A fresh read-only mount
+confirmed root ownership, mode 0644 and SHA-256
+`71707f5b7ae933bc42d9185c1d2013bef74d8608d2fb6cc2763d51f47bd4c7b7`.
+After reboot the path watcher was active and the service exited successfully.\nThe generated settings matched the new template. Devel was the default,\nwith Devel and WinNative both available and two library digests.\nThe archived #197 helper preserves the existing #197–200 upgrade plans.
+
+For the [kernel comparison](opd2515-kernel-delta.zh-CN.md), all 317
+Armada patches replayed before the separate 26-hunk board patch.
+All five outputs matched the expected hashes. Four ARM64 objects built
+against the prepared #200 kernel tree including the shared Bluetooth
+header. The host tested 320 synthetic GENI suspend and resume cases.
+The full 7.4 kernel has not been linked or booted. No kernel or EFI
+changes were deployed in this test.
+
 ## Native test 200
 
 ### Build and changes

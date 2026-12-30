@@ -4,6 +4,8 @@
 
 [Current test and next steps](opd2515-active.zh-CN.md) · [Verified results](opd2515-done.zh-CN.md) · [Outstanding tests and packaging](opd2515-pending.zh-CN.md)
 
+[Turnip on #200](experiments.md#turnip-on-200-and-linux-74-conflict-rehearsal) used Devel for Alien Swarm and WinNative for WRC 9 in a temporary test. The installed helper now selects Devel by default after reboot. The five Linux 7.4 merge resolutions are offline only.
+
 ## Upstream alignment
 
 **[Native #200](experiments.md#first-boot-of-200) reached a clear 144 Hz
