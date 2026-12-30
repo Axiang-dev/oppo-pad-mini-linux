@@ -8,6 +8,16 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## USB keyboard on 200
+
+The owner confirmed keyboard input. Firmware acknowledged host power
+at 253.33 s. Linux enumerated the hub, keyboard and receiver using xHCI
+and generic HID. A separate device on 1-1.3 failed its configuration
+descriptor read with -32 before HID binding. Its identity remains unknown.
+After unplug at 348.94 s firmware acknowledged power off at 348.97 s.
+The host buses deregistered. Reconnecting the PC restored configured
+device mode and the serial console. This covers one cycle only.
+
 ## Turnip on 200 and Linux 7.4 conflict rehearsal
 
 On the tablet the old helper selected WinNative globally. The Devel
