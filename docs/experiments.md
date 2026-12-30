@@ -8,6 +8,38 @@ or large build products.
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 
+## Native test 202
+
+On #201 the last visible line announced the impending Linux handoff.
+The message precedes ExitBootServices and cannot establish where execution
+stopped. No ACM port appeared. The 7.4 Qualcomm DWC3 wrapper depends on
+TYPEC. Both resolved to modules missing from the initramfs. Its init
+waits for the USB device controller before reaching the root filesystem.
+A partial retained log contained an SMMU timeout and SCMI errors. It
+did not identify the running build or confirm that init started.
+
+For #202 use the [7.4 preparation script](../scripts/prepare-opd2515-74.py)
+at 89eb852 and the #201 build procedure below with build 202, suffix
+`-opd2515-74lab2` and NativeTest202. The added guard rejected the old
+configuration and accepted the new one. Both Type-C and dwc3-qcom
+appear in modules.builtin. The 17 offline lookups resolved to 41 objects.
+The config and cpio extracted from Image matched the build inputs.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Config | `b6575394ea8c46aa52846aa03f2e41629a6789dd6cf804695d42cd96523de217` |
+| Cpio | `eefb528a027a25c84de3612dc3cbca6061af4e7ef68439bae281d55a53cabfbb` |
+| NativeTest202.efi | `54c71551801fca8626d55a2e766dee8d8a3ba42606c935f89b08198a558d06e4` |
+| NativeTest202.img | `439e1609fbc61d5fe0e1e7bf249055706d4c574eab00bf37c02f286731186424` |
+| Modules | `533a370e8ce355be0a1659f50b35e92ca572ab84bd379303f851fa0b66f51ebb` |
+
+After a directory rehearsal and owner authorization, ColorOS installed
+1,783 files in the separate lab2 module directory on sda17 and the pair
+on sda16. The menu changed last. Only after remounted readback of all
+1,785 files plus the menu did the two old #201 boot files get removed.
+The final ESP had 31 files including 16 unchanged macOS files. Staging
+was removed. Normal Boot remains available for ColorOS.
+
 ## Native test 201
 
 **Local Linux 7.4 build.** The default build locks stay unchanged. [System ea0d6a8](https://github.com/Axiang-dev/oppo-pad-mini-linux/commit/ea0d6a83eba3f864beecbbdfad18d76a58f6c2f9)

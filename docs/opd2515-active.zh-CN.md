@@ -2,6 +2,10 @@
 
 [已完成及证据](opd2515-done.zh-CN.md) · [未完成及发布检查](opd2515-pending.zh-CN.md) · [原计划及编号](opd2515-upstream-plan.zh-CN.md) · [实验记录](experiments.md)
 
+## [#202 启动对照](experiments.md#native-test-202)
+
+已从 ColorOS 安装 #202。BDS 直选 EFI/Armada/NativeTest202.efi。先核对 COM20、7.4.0-opd2515-74lab2 及画面。若停在交接提示，保留现场，不要直接归因于 EFI。
+
 ## [2026-12-30 · Linux 7.4 本地候选 #201](experiments.md#native-test-201)
 
 已从 #200 切换到 #201。当前入口为 EFI/Armada/NativeTest201.efi，菜单已同步。下一步核实运行版本 7.4.0-opd2515-74lab1、串口、画面与触控。回 ColorOS 选 Normal Boot。#200 的两个启动文件已删除，旧模块保留。

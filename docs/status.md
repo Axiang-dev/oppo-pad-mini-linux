@@ -6,6 +6,10 @@
 
 [Turnip on #200](experiments.md#turnip-on-200-and-linux-74-conflict-rehearsal) used Devel for Alien Swarm and WinNative for WRC 9 in a temporary test. The installed helper now selects Devel by default after reboot.
 
+## Native 202
+
+[Installation and readback](experiments.md#native-test-202) passed. The #201 handoff stalled and the old pair was retired. Boot and display results are tracked separately.
+
 ## Linux 7.4 trial
 
 [Native #201](experiments.md#native-test-201) built and linked locally with the resolved board sources. [Installation and remounted readback](experiments.md#native-201-installation) passed. Boot acceptance is separate.
