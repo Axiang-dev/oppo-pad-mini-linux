@@ -1,0 +1,149 @@
+--- a/speaker-apm/q6apm.c
++++ b/speaker-apm/q6apm.c
+@@ -29,6 +29,18 @@
+ 
+ static struct q6apm *g_apm;
+ 
++#include "speaker-alsa-rx-graft.inc"
++
++static bool opd_playback_open;
++
++int opd_alsa_live_gain(struct q6apm *apm, struct audioreach_module *mod, unsigned int control);
++int opd_alsa_live_gain(struct q6apm *apm, struct audioreach_module *mod, unsigned int control)
++{
++	if (!READ_ONCE(opd_playback_open))
++		return 0;
++	return audioreach_gain_set_vol_ctrl(apm, mod, DIV_ROUND_CLOSEST(control * 2048, 82));
++}
++
+ int q6apm_send_cmd_sync(struct q6apm *apm, struct gpr_pkt *pkt,
+ 			uint32_t rsp_opcode)
+ {
+@@ -36,6 +48,41 @@
+ 
+ 	pkt->hdr.dest_domain = audioreach_gpr_dest_domain(gdev);
+ 
++	if (of_machine_is_compatible("oppo,opd2515") && pkt->hdr.opcode == APM_CMD_GRAPH_OPEN) {
++
++		if (opd_alsa_matches(pkt, opd_alsa_playback_original, sizeof(opd_alsa_playback_original))) {
++			struct audioreach_module *mod = idr_find(&apm->modules_idr, 0x6004);
++			unsigned int control, gain;
++			int ret;
++
++			if (!mod || mod->module_id != 0x0700101b)
++				return -EINVAL;
++			/* Resume uses the same bounded control as live playback. */
++			control = READ_ONCE(mod->gain);
++			if (control > 82)
++				return -EINVAL;
++			gain = DIV_ROUND_CLOSEST(control * 2048, 82);
++			ret = opd_alsa_send(apm, pkt, APM_CMD_GRAPH_OPEN,
++					    opd_alsa_playback_original, sizeof(opd_alsa_playback_original));
++			if (ret)
++				return ret;
++			ret = audioreach_gain_set_vol_ctrl(apm, mod, gain);
++			WRITE_ONCE(opd_playback_open, !ret);
++			return ret;
++		}
++		if (opd_alsa_matches(pkt, opd_alsa_rx_original, sizeof(opd_alsa_rx_original)))
++			return opd_alsa_open_rx(apm, pkt);
++#if OPD_ALSA_HAS_TX
++		if (opd_alsa_matches(pkt, opd_alsa_tx_original, sizeof(opd_alsa_tx_original)))
++			return opd_alsa_open_tx(apm, pkt);
++#endif
++#if OPD_ALSA_HAS_RX_TAP
++		if (opd_alsa_matches(pkt, opd_alsa_capture_original, sizeof(opd_alsa_capture_original)))
++			return opd_alsa_send(apm, pkt, APM_CMD_GRAPH_OPEN,
++					     opd_alsa_capture_graft, sizeof(opd_alsa_capture_graft));
++#endif
++	}
++
+ 	return audioreach_send_cmd_sync(&gdev->dev, gdev, &apm->result, &apm->lock,
+ 					NULL, &apm->wait, pkt, rsp_opcode);
+ }
+@@ -117,6 +164,10 @@
+ 
+ 	mgmt_cmd = (void *)pkt + GPR_HDR_SIZE + APM_CMD_HDR_SIZE;
+ 
++	if (opcode == APM_CMD_GRAPH_CLOSE)
++		list_for_each_entry(sg, &info->sg_list, node)
++			if (sg->sub_graph_id == 0x4001)
++				WRITE_ONCE(opd_playback_open, false);
+ 	mgmt_cmd->num_sub_graphs = num_sub_graphs;
+ 
+ 	param_data = &mgmt_cmd->param_data;
+@@ -946,7 +997,9 @@
+ 	dev_set_drvdata(dev, apm);
+ 	g_apm = apm;
+ 
+-	q6apm_wait_ready(apm);
++	/* On OPD2515 the receive callback is installed after probe. */
++	if (!of_machine_is_compatible("oppo,opd2515"))
++		q6apm_wait_ready(apm);
+ 
+ 	ret = snd_soc_register_component(dev, &q6apm_audio_component, NULL, 0);
+ 	if (ret < 0) {
+--- a/speaker-apm/topology.c
++++ b/speaker-apm/topology.c
+@@ -1326,6 +1326,20 @@
+ 	struct snd_soc_dapm_widget *dw = snd_soc_dapm_kcontrol_to_widget(kcontrol);
+ 	struct audioreach_module *mod = dw->dobj.private;
+ 
++	if (mod->instance_id == 0x6004 && of_machine_is_compatible("oppo,opd2515")) {
++		extern int opd_alsa_live_gain(struct q6apm *, struct audioreach_module *, unsigned int);
++		struct snd_soc_component *component = snd_soc_dapm_to_component(dw->dapm);
++		long value = ucontrol->value.integer.value[0];
++		int ret;
++
++		if (value < 0 || value > 82)
++			return -EINVAL;
++		ret = opd_alsa_live_gain(dev_get_drvdata(component->dev), mod, value);
++		if (ret)
++			return ret;
++		WRITE_ONCE(mod->gain, value);
++		return 1;
++	}
+ 	mod->gain = ucontrol->value.integer.value[0];
+ 
+ 	return 1;
+--- a/speaker-fe/q6apm-dai.c
++++ b/speaker-fe/q6apm-dai.c
+@@ -542,8 +542,11 @@
+ 
+ 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+ 		runtime->hw = q6apm_dai_hardware_playback;
+-	else if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
++	else if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
+ 		runtime->hw = q6apm_dai_hardware_capture;
++		if (of_machine_is_compatible("oppo,opd2515") && substream->pcm->device == 1)
++			runtime->hw.formats |= SNDRV_PCM_FMTBIT_S32_LE;
++	}
+ 
+ 	/* Ensure that buffer size is a multiple of period size */
+ 	ret = snd_pcm_hw_constraint_integer(runtime, SNDRV_PCM_HW_PARAM_PERIODS);
+--- a/speaker-lpass/q6apm-lpass-dais.c
++++ b/speaker-lpass/q6apm-lpass-dais.c
+@@ -652,6 +652,23 @@
+ 	cfg.q6tdm_ops = &q6tdm_ops;
+ 	dais = q6dsp_audio_ports_set_config(dev, &cfg, &num_dais);
+ 
++	/*
++	 * The OPD2515 speaker backend uses two 32-bit slots. Keep the
++	 * secondary MI2S format change local to this AudioReach instance.
++	 */
++	if (of_machine_is_compatible("oppo,opd2515")) {
++		dais = devm_kmemdup(dev, dais, sizeof(*dais) * num_dais, GFP_KERNEL);
++		if (!dais)
++			return -ENOMEM;
++
++		for (int i = 0; i < num_dais; i++) {
++			if (dais[i].id == SECONDARY_MI2S_RX)
++				dais[i].playback.formats |= SNDRV_PCM_FMTBIT_S32_LE;
++			if (dais[i].id == SECONDARY_MI2S_TX)
++				dais[i].capture.formats |= SNDRV_PCM_FMTBIT_S32_LE;
++		}
++	}
++
+ 	return devm_snd_soc_register_component(dev, &q6apm_lpass_dai_component, dais, num_dais);
+ }
+ 

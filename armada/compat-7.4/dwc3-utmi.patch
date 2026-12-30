@@ -1,0 +1,11 @@
+--- a/drivers/usb/dwc3/dwc3-qcom.c
++++ b/drivers/usb/dwc3/dwc3-qcom.c
+@@ -921,7 +921,7 @@
+ 		dev_info(dev, "OPD2515 USB wake: Qscratch role=%d clock=%#x PHY=%#x\n",
+ 			 qcom->current_role, cfg, phy);
+ 		if ((cfg & (utmi_mask | PIPE_UTMI_CLK_DIS)) != utmi_mask)
+-			dwc3_qcom_select_utmi_clk(qcom);
++			dwc3_qcom_select_utmi_clk(qcom, true);
+ 		if (qcom->current_role == USB_ROLE_DEVICE &&
+ 		    (phy & vbus_mask) != vbus_mask)
+ 			dwc3_qcom_vbus_override_enable(qcom, true);
