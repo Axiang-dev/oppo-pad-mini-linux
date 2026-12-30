@@ -71,7 +71,20 @@ def prepare(kernel, archive, package, output):
         text = config.read_text()
         if text.count("-opd2515-maint16") != 1:
             raise ValueError("missing expected release suffix")
-        config.write_text(text.replace("-opd2515-maint16", "-opd2515-74lab1"))
+        # The 7.4 Qualcomm wrapper inherits TYPEC's tristate limit.
+        # PID 1 needs the UDC before it can reach the module directory.
+        if text.count("CONFIG_TYPEC=m\n") != 1:
+            raise ValueError("review the changed Type-C configuration")
+        config.write_text(text.replace("-opd2515-maint16", "-opd2515-74lab2")
+                          .replace("CONFIG_TYPEC=m\n", "CONFIG_TYPEC=y\n"))
+        check = tools / "check-armada-config.sh"
+        marker = "# GuestOS mounts"
+        if check.read_text().count(marker) != 1:
+            raise ValueError("missing early boot configuration guard insertion point")
+        check.write_text(check.read_text().replace(marker,
+                         "require_options y TYPEC USB_DWC3_QCOM USB_DWC3 USB_CONFIGFS USB_CONFIGFS_ACM\n" + marker))
+        builder = tools / "build-ci.sh"
+        builder.write_text(builder.read_text().replace("KBUILD_BUILD_VERSION=200", "KBUILD_BUILD_VERSION=202"))
         src.rename(output)
 
 
