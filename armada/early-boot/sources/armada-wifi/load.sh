@@ -1,7 +1,13 @@
 #!/bin/sh
 set -eu
 base=/run/opd2515-armada/wifi
-printf '%s' "$base/firmware" >/sys/module/firmware_class/parameters/path
+# The speaker service links the Wi-Fi inputs into its firmware tree.
+# A later Wi-Fi retry must leave the audio topology and calibration visible.
+fw=/sys/module/firmware_class/parameters/path
+shared=/run/opd2515-speaker-hardware/firmware
+if [ "$(cat "$fw")" != "$shared" ]; then
+    printf '%s' "$base/firmware" >"$fw"
+fi
 while IFS= read -r module; do
     name=${module%.ko}
     name=$(printf '%s' "$name" | tr '-' '_')

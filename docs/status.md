@@ -8,6 +8,8 @@
 
 ## Native 202
 
+On #202 the speaker card registered but graph 18 and 19 opens failed. After releasing audio clients and reinitializing the speaker service, PCM was running and the owner confirmed Firefox playback. Volume feedback is a separate check. A Wi-Fi retry had changed the shared firmware path. Preserve the speaker service's combined tree on retries. The causal link remains unverified.
+
 Serial confirmed #202 and Plasma with Adreno 829 at 144 Hz. The initial ath12k insertion lacked qcom_serial_number. Restarting Wi-Fi after socinfo loaded restored connectivity. The early loader fix passed offline checks with both #200 and #202 drivers. Repack and verify a fresh boot before marking Wi-Fi fixed.
 
 [Installation and readback](experiments.md#native-test-202) passed. The #201 handoff stalled and the old pair was retired. Boot and display results are tracked separately.
