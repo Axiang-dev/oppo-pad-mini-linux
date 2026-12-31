@@ -5,6 +5,12 @@ photographs, original partition images, and firmware. Those files are intentiona
 excluded from Git because they can contain device identifiers, proprietary data,
 or large build products.
 
+## Native test 203
+
+The installed diagnostic pair kept the #202 module release. After remount and readback, the #202 EFI pair was removed. Sixteen macOS files remained unchanged. Serial checks showed wlan0 connected with the combined firmware path intact. The speaker service was active. Listening and repeated cold boots remain separate checks.
+
+[Independent build notes](opd2515-203.zh-CN.md) record the locked source revisions, 317 upstream patches, explicit final link, runtime inputs and output hashes. Both USB console modes packaged successfully. The rebuilt files have not been flashed.
+
 ## Preview 2 assisted install
 
 On 2026-12-31 the Windows runner fetched the 13 allowlisted files at 43483aae0c58b9b1ba29db05f44061cdc0bd73a6 and verified their SHA-256 values. A simulated read-only ADB executable passed Inspect through the actual tagged PowerShell Agent. Offline tests exercise missing and corrupt files, wrong layouts, changed plans and incomplete readbacks. No device write or physical first boot was tested. The upstream stable and latest ARM64 manifest digests matched the existing desktop lock. Keep the Preview 2 image and Windows Agent together.
