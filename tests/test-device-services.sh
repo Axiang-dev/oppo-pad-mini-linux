@@ -51,7 +51,16 @@ EOF
 echo 'stale helper' > "$root/etc/opd2515/bluetooth-address-setup"
 stage="$repo/armada/stage-opd2515-services.sh"
 bash "$stage" "$root"
+grep -Fxq max "$root/etc/opd2515/first-boot-size"
+echo 96 > "$root/etc/opd2515/first-boot-size"
 bash "$stage" "$root"
+grep -Fxq 96 "$root/etc/opd2515/first-boot-size"
+cmp "$assets/opd2515-usb-login.desktop" "$root/usr/share/applications/opd2515-usb-login.desktop"
+cmp "$assets/opd2515-usb-login.service" "$units/opd2515-usb-login.service"
+test ! -L "$units/multi-user.target.wants/opd2515-usb-login.service"
+grep -Fxq 'ConditionPathExists=!/run/opd2515-armada/diagnostic-console' "$units/opd2515-usb-login.service"
+grep -Fq 'ExecStart=/usr/bin/agetty ' "$units/opd2515-usb-login.service"
+if grep -Eq 'autologin|skip-login|/bin/sh|^WantedBy=' "$units/opd2515-usb-login.service"; then exit 1; fi
 cmp "$assets/bluetooth-address-setup" "$root/etc/opd2515/bluetooth-address-setup"
 cmp "$assets/opd2515-usb-otg-load" "$root/etc/modprobe.d/opd2515-usb-otg-load"
 for file in opd2515-steam-setup.path opd2515-grow.service opd2515-turnip.service opd2515-turnip.path; do

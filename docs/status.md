@@ -4,6 +4,8 @@
 
 [Current test and next steps](opd2515-active.zh-CN.md) · [Verified results](opd2515-done.zh-CN.md) · [Outstanding tests and packaging](opd2515-pending.zh-CN.md)
 
+Development images now stage [a first-boot capacity setting and an on-demand USB login](experiments.md#storage-selection-and-usb-login). Both still need hardware testing.
+
 [Native #203](opd2515-203.zh-CN.md) has a separate source build procedure. Both console modes passed offline packaging. The public installer and the default build lock remain unchanged.
 
 The [Preview 2 assistant](agent-install.zh-CN.md) can now fetch and verify the matching Windows tools. [Mock checks](experiments.md#preview-2-assisted-install) passed. The new runner still needs a full installation on hardware.

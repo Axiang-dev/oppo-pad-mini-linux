@@ -5,6 +5,10 @@ photographs, original partition images, and firmware. Those files are intentiona
 excluded from Git because they can contain device identifiers, proprietary data,
 or large build products.
 
+## Storage selection and USB login
+
+The development root uses an explicit first-boot size file. A new image defaults to the previous max setting when staged without a preference. Service staging preserves existing choices. Unit tests checked invalid values and changes of identity, 96 GiB and the partition maximum, and avoiding a second resize. A separate on-demand agetty unit requests normal account authentication. A Linux pseudo-terminal reached its login prompt without submitting credentials. No automatic login, device write, USB login on hardware or hardware resize was tested in this change.
+
 ## Native test 203
 
 The installed diagnostic pair kept the #202 module release. After remount and readback, the #202 EFI pair was removed. Sixteen macOS files remained unchanged. Serial checks showed wlan0 connected with the combined firmware path intact. The speaker service was active. Listening and repeated cold boots remain separate checks.

@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Armada USB login
+Name[zh_CN]=Armada USB 串口登录
+Comment=Start one local account login over USB. Use sudo for administration.
+Comment[zh_CN]=允许通过 USB 登录一次本机账户，管理员操作使用 sudo
+Exec=/usr/bin/pkexec /usr/bin/systemctl start opd2515-usb-login.service
+TryExec=/usr/bin/pkexec
+Icon=utilities-terminal
+Categories=System;TerminalEmulator;
+Keywords=USB;Serial;Debug;COM;Armada;
+Keywords[zh_CN]=串口;调试;USB;COM;管理员;
+Terminal=false
+StartupNotify=false
+Actions=Stop;
+
+[Desktop Action Stop]
+Name=Stop waiting for a login
+Name[zh_CN]=停止等待登录
+Exec=/usr/bin/pkexec /usr/bin/systemctl stop opd2515-usb-login.service

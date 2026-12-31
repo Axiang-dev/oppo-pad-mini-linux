@@ -4,6 +4,7 @@
 
 from pathlib import Path
 from types import ModuleType
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -22,6 +23,25 @@ class GrowthTests(unittest.TestCase):
             for _ in range(3):
                 tool.run("max", first_boot=True)
             call.assert_called_once_with(["resize2fs", str(tool.DEVICE), str(139 * G // 4096)], env=tool.ENV, check=True)
+
+    def test_explicit_first_boot_target(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "choice"
+            with self.assertRaises(ValueError):
+                tool.first_boot_target(path)
+            for bad in ("", "31\n", "32", "032\n", "96\nmax\n", "64;echo\n", "MAX\n", "max\n\n"):
+                path.write_bytes(bad.encode())
+                with self.assertRaises(ValueError):
+                    tool.first_boot_target(path)
+            for value in ("32", "96", "max"):
+                path.write_bytes((value + "\n").encode())
+                self.assertEqual(tool.first_boot_target(path), value)
+            path.write_bytes(b"96\n")
+            after = tool.Root(root.identity, 4096, 96 * G, root.capacity)
+            with patch.object(tool, "inspect", side_effect=[root, root, after, after]), patch.object(tool.subprocess, "run") as call:
+                tool.run(tool.first_boot_target(path), first_boot=True)
+                tool.run(tool.first_boot_target(path), first_boot=True)
+                call.assert_called_once_with(["resize2fs", str(tool.DEVICE), "25165824"], env=tool.ENV, check=True)
 
     def test_bounds(self):
         self.assertEqual(tool.target_bytes(root, "max"), 139 * G)

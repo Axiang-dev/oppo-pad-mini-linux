@@ -7,7 +7,7 @@ root=$(realpath -e -- "${1:?Pass a staging root}")
 [[ "$root" != / && -d "$root/etc/systemd/system" ]]
 assets="$(cd -- "$(dirname -- "$0")" && pwd)/device-config"
 bash "$assets/../stage-opd2515-ufs.sh" "$root"
-for path in etc/modprobe.d etc/opd2515 etc/systemd/system \
+for path in usr/share/applications etc/modprobe.d etc/opd2515 etc/systemd/system \
     etc/systemd/system/armada-controller-type.service.d var/lib/opd2515/usb-otg; do
     [[ "$(realpath -m -- "$root/$path")" == "$root/$path" ]]
 done
@@ -18,6 +18,16 @@ install -D -m 0644 "$assets/opd2515-usb-otg.conf" "$root/etc/modprobe.d/opd2515-
 install -D -m 0755 "$assets/opd2515-otg-sleep-inhibit" "$root/var/lib/opd2515/usb-otg/opd2515-otg-sleep-inhibit"
 install -D -m 0644 "$assets/90-opd2515-no-internal-controller.conf" \
     "$root/etc/systemd/system/armada-controller-type.service.d/90-opd2515-no-internal-controller.conf"
+
+# An operator can choose a smaller root before packaging. Preserve a previous choice.
+size="$root/etc/opd2515/first-boot-size"
+[[ ! -L "$size" && ( ! -e "$size" || -f "$size" ) ]]
+if [[ ! -e "$size" ]]; then
+    printf 'max\n' > "$size"
+fi
+# No enable link. A local administrator starts a single password login.
+install -D -m 0644 "$assets/opd2515-usb-login.service" "$root/etc/systemd/system/opd2515-usb-login.service"
+install -D -m 0644 "$assets/opd2515-usb-login.desktop" "$root/usr/share/applications/opd2515-usb-login.desktop"
 
 install -m 0644 "$assets/../../scripts/grow-armada.py" "$root/etc/opd2515/grow-armada.py"
 install -m 0644 "$assets/turnip-proton.py" "$root/etc/opd2515/turnip-proton.py"

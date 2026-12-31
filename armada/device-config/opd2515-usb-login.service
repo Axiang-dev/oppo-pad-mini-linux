@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[Unit]
+Description=OPD2515 owner-initiated USB serial login
+ConditionPathExists=/dev/ttyGS0
+ConditionPathExists=!/run/opd2515-armada/diagnostic-console
+After=systemd-user-sessions.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/agetty --timeout 300 --noclear - 115200 vt100
+TTYPath=/dev/ttyGS0
+StandardInput=tty
+StandardOutput=tty
+TTYReset=yes
+TTYVHangup=yes
+SendSIGHUP=yes
+UtmpIdentifier=GS0
+Restart=no

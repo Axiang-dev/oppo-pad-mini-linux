@@ -94,15 +94,29 @@ def run(choice, *, first_boot=False):
     print(f"已扩展到 {after.size/GIB:.2f} GiB。")
 
 
+def first_boot_target(path=Path("/etc/opd2515/first-boot-size")):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError("缺少首启容量配置，停止扩容。")
+    data = path.read_bytes()
+    choice = data.rstrip(b"\n").decode("ascii")
+    if data != (choice + "\n").encode("ascii") or not (
+        choice == "max" or (choice.isdecimal() and 32 <= int(choice) and str(int(choice)) == choice)
+    ):
+        raise ValueError("首启容量配置无效，停止扩容。")
+    return choice
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--first-boot-max", action="store_true", help="Grow to partition size without prompting")
+    modes.add_argument("--first-boot-max", action="store_true", help="Legacy development image")
+    modes.add_argument("--first-boot", action="store_true", help="Use the approved installation target")
     modes.add_argument("--grow", metavar="GiB|max")
     options = parser.parse_args()
     if os.geteuid() != 0:
         sys.exit("请在 ArmadaOS 桌面用 sudo python3 -I grow-armada.py 运行。")
     try:
-        run("max" if options.first_boot_max else options.grow, first_boot=options.first_boot_max)
+        choice = first_boot_target() if options.first_boot else options.grow
+        run("max" if options.first_boot_max else choice, first_boot=options.first_boot_max or options.first_boot)
     except (ValueError, KeyError, OSError, EOFError, subprocess.CalledProcessError) as exc:
         sys.exit(f"停止。{exc}")
