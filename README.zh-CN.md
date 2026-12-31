@@ -18,7 +18,7 @@
 
 ### 让 AI 帮你安装
 
-在 Codex 打开[主线源码](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/heads/main.zip)解压后的根目录，输入「使用 `$install-opd2515-armada` 帮我从零安装 ArmadaOS，先检查，写入前等我确认」。[安装技能](docs/agent-install.zh-CN.md)会引导你准备 GBL/BDS 和分区，自动获取、核验配套的 Preview 2 文件。需要保留的游戏或存档请先备份。
+在 Codex 打开[主线源码](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/heads/main.zip)解压后的根目录，输入「使用 `$install-opd2515-armada` 帮我从零安装 ArmadaOS，先推荐容量让我选，保留 USB 串口管理，写入前等我确认」。[安装技能](docs/agent-install.zh-CN.md)会引导你准备 GBL/BDS 和分区，自动获取、核验配套的 Preview 2 文件。需要保留的游戏或存档请先备份。[容量和串口说明](docs/agent-install.zh-CN.md#自选容量和管理员调试)列出了旧版软件重启后可能消失的限制。
 
 维护进度见[正在做](docs/opd2515-active.zh-CN.md)、[已完成](docs/opd2515-done.zh-CN.md)和[未完成](docs/opd2515-pending.zh-CN.md)。[#200 首次从 ColorOS 重启](docs/experiments.md#first-boot-of-200)进入桌面画面正常，锁屏彩噪仍待验证。合并源码不更换公开镜像。
 

@@ -4,6 +4,8 @@
 
 [Current test and next steps](opd2515-active.zh-CN.md) · [Verified results](opd2515-done.zh-CN.md) · [Outstanding tests and packaging](opd2515-pending.zh-CN.md)
 
+The [assistant's optional first-boot files](experiments.md#assisted-first-boot-preferences) passed offline checks. Preview 2 retains its old /usr overlay. RPM persistence needs the later boot changes.
+
 Development images now stage [a first-boot capacity setting and an on-demand USB login](experiments.md#storage-selection-and-usb-login). Both still need hardware testing.
 
 [Native #203](opd2515-203.zh-CN.md) has a separate source build procedure. Both console modes passed offline packaging. The public installer and the default build lock remain unchanged.

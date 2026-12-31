@@ -4,6 +4,7 @@
 import hashlib
 from importlib.util import module_from_spec, spec_from_file_location
 import io
+import tarfile
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -82,7 +83,7 @@ class AssistantFlow(unittest.TestCase):
                            root_partuuid="example", battery_percent=70)
         self.args = argparse.Namespace(action="inspect", serial="example", cache=self.folder,
                                        package=None, approved_plan=None, fetch=False,
-                                       parts=None, assets=None, tools=None)
+                                       parts=None, assets=None, tools=None, size=None, variant=None, usb_login=False)
         self.data = dict(Stage="AWAITING_OWNER_APPROVAL", PlanId=self.approval, Serial="example",
                          Model="OPD2515", Package=str(self.folder), RootPartition=runner.ROOT,
                          RootPartUuid="example", EfiPartition=runner.ESP, EfiEntry=runner.EFI,
@@ -93,6 +94,10 @@ class AssistantFlow(unittest.TestCase):
             mocker = patch.object(runner, name)
             setattr(self, name, mocker.start())
             self.addCleanup(mocker.stop)
+        opts = patch.dict(runner.settings, inspect_package=lambda *_: (None, False))
+        opts.start()
+        self.addCleanup(opts.stop)
+
         self.prepare.return_value = self.folder
         self.invoke.side_effect = self.agent
 
@@ -127,6 +132,18 @@ class AssistantFlow(unittest.TestCase):
                     runner.run(self.args)
         self.prepare.assert_not_called()
 
+    def test_capacity_bound_before_download_and_existing_package_immutable(self):
+        self.args.action = "plan"
+        self.args.size = "128"
+        with self.assertRaises(ValueError):
+            runner.run(self.args)
+        self.prepare.assert_not_called()
+        self.args.size = "32"
+        self.args.package = self.folder
+        with self.assertRaises(ValueError):
+            runner.run(self.args)
+        self.prepare.assert_not_called()
+
     def test_never_install_a_changed_plan(self):
         self.args.action = "install"
         self.args.package = self.folder
@@ -154,6 +171,106 @@ class AssistantFlow(unittest.TestCase):
                 runner.run(self.args)
         self.prepare.assert_not_called()
 
+
+class FirstBootOptions(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        self.opts = runner.settings
+        self.capacity = 139 * (1 << 30) + 512
+        self.addon = self.folder / self.opts["ADDON"]
+        self.files = self.folder / self.opts["FILES"]
+        self.manifest = self.folder / "SHA256SUMS"
+        self.stock = "etc/opd2515/bluetooth-address"
+        self.make_bundle()
+
+    def make_bundle(self):
+        payload = b"local test input\n"
+        with tarfile.open(self.addon, "w:gz") as dst:
+            item = tarfile.TarInfo(self.stock)
+            item.mode = 0o600
+            item.size = len(payload)
+            dst.addfile(item, io.BytesIO(payload))
+        self.opts["save_sums"](self.files, {self.stock: self.opts["digest"](payload)})
+        self.opts["save_sums"](self.manifest, {
+            self.addon.name: self.opts["digest"](self.addon.read_bytes()),
+            self.files.name: self.opts["digest"](self.files.read_bytes()),
+            "armada-root.ext4": runner.IMAGE,
+        })
+
+    def test_sizing(self):
+        self.assertEqual(self.opts["RECOMMENDED"], {"8+256": 96, "12+256": 96, "12+512": 192})
+        for valid in ("32", "64", "96", "128", "139", "max"):
+            expected = 139 if valid == "max" else int(valid)
+            self.assertEqual(self.opts["target"](valid, self.capacity), expected << 30)
+        for bad in ("31", "-1", "096", "140", "192", "MAx", "max\n", "48.5", "0;true"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                self.opts["target"](bad, self.capacity)
+
+    def test_settings_and_checksums_round_trip(self):
+        before = self.manifest.read_bytes()
+        self.assertEqual(self.opts["inspect_package"](self.folder, self.capacity), (None, False))
+        for choice, login in (("96", True), ("32", False), ("max", True), (None, True)):
+            with self.subTest(choice=choice, login=login):
+                self.make_bundle()
+                self.opts["personalize"](self.folder, self.capacity, self.opts["additions"](choice, login, False))
+                self.assertNotEqual(self.manifest.read_bytes(), before)
+                self.assertEqual(self.opts["inspect_package"](self.folder, self.capacity), (choice, login))
+                self.assertEqual(self.opts["read_sums"](self.manifest)["armada-root.ext4"], runner.IMAGE)
+                with tarfile.open(self.addon) as src:
+                    self.assertEqual(src.getmember(self.stock).mode, 0o600)
+                    self.assertEqual(src.extractfile(self.stock).read(), b"local test input\n")
+                    if choice:
+                        self.assertEqual(src.extractfile(self.opts["SIZE"]).read(), (choice + "\n").encode())
+                        self.assertEqual(src.getmember("etc/systemd/system/multi-user.target.d").mode, 0o755)
+                    self.assertEqual(self.opts["LOGIN"] in src.getnames(), login)
+                    self.assertFalse(any("wants/opd2515-usb" in name for name in src.getnames()))
+
+    def test_reject_damaged_firmware_or_incomplete_options(self):
+        data = self.opts["additions"]("96", True, False)
+        data.pop(self.opts["UNIT"])
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            self.opts["personalize"](self.folder, self.capacity, data)
+        self.make_bundle()
+        self.addon.write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "Changed add-on"):
+            self.opts["inspect_package"](self.folder, self.capacity)
+
+    def test_prepare_publishes_a_new_package_after_settings_are_verified(self):
+        from types import SimpleNamespace
+        cache = self.folder / "cache"
+        parts = self.folder / "parts"
+        parts.mkdir()
+        def prepare(tools, serial, action, **params):
+            self.assertEqual(action, "Prepare")
+            staged = params["OutputDirectory"] / "armada-install-test"
+            staged.mkdir()
+            for p in (self.addon, self.files, self.manifest):
+                (staged / p.name).write_bytes(p.read_bytes())
+            return f"OPD2515_PACKAGE_READY={staged}\n"
+
+        with patch.dict(runner.preview, PARTS={}, check_parts=lambda *_: None), \
+                patch.object(runner, "invoke", side_effect=prepare), \
+                patch.object(runner.shutil, "disk_usage", return_value=SimpleNamespace(free=20 << 30)):
+            package = runner.prepare(self.folder, "example", cache, parts, self.folder, False,
+                                     self.capacity, self.opts["additions"]("128", True, False))
+            self.assertEqual(package, cache / "armada-install-test")
+            self.assertEqual(self.opts["inspect_package"](package, self.capacity), ("128", True))
+            self.assertEqual(self.opts["inspect_package"](self.folder, self.capacity), (None, False))
+            with self.assertRaisesRegex(ValueError, "existing package"):
+                runner.prepare(self.folder, "example", cache, parts, self.folder, False, self.capacity, {})
+            self.assertEqual(self.opts["inspect_package"](package, self.capacity), ("128", True))
+
+    def test_plan_size_tamper_and_changed_capacity(self):
+        extra = self.opts["additions"]("96", True, False)
+        self.opts["personalize"](self.folder, self.capacity, extra)
+        with self.assertRaises(ValueError):
+            self.opts["inspect_package"](self.folder, 64 << 30)
+        self.make_bundle()
+        extra[self.opts["LOGIN"]] += b"Modified\n"
+        with self.assertRaisesRegex(ValueError, "Unrecognized"):
+            self.opts["personalize"](self.folder, self.capacity, extra)
 
 class ToolBootstrap(unittest.TestCase):
     def test_fetch_allowlist_reuse_and_tampering(self):

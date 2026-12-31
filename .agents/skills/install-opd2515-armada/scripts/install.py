@@ -13,10 +13,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tarfile
 from urllib.request import urlopen
 from zipfile import BadZipFile, ZipFile
 
 preview = runpy.run_path(str(Path(__file__).with_name("preview2.py")))
+settings = runpy.run_path(str(Path(__file__).with_name("options.py")))
 REV = "43483aae0c58b9b1ba29db05f44061cdc0bd73a6"
 ZIP_URL = "https://codeload.github.com/Axiang-dev/oppo-pad-mini-linux/zip/" + REV
 IMAGE = "df646774459da00f4e267c356fa3f457dd46c8148b6fb83a1d771f7d82ee6c28"
@@ -102,7 +104,7 @@ def inspect(tools, serial):
     return device
 
 
-def prepare(tools, serial, cache, parts, assets, fetch):
+def prepare(tools, serial, cache, parts, assets, fetch, capacity, extra):
     if not fetch:
         require(assets and assets.is_dir(), "Offline preparation needs --assets")
     missing = sum(size for name, (size, _) in preview["PARTS"].items() if not (parts / name).exists())
@@ -113,6 +115,19 @@ def prepare(tools, serial, cache, parts, assets, fetch):
             shutil.disk_usage(cache).free >= combined + 8 * 1024**3,
             "Insufficient free space for missing parts and the personalized package")
     preview["check_parts"](parts, fetch)
+    with tempfile.TemporaryDirectory(dir=cache) as tmp:
+        scratch = Path(tmp).resolve()
+        staged = prepare_fresh(tools, serial, scratch, parts, assets)
+        settings["personalize"](staged, capacity, extra)
+        package = cache / staged.name
+        if package.exists() or package.is_symlink():
+            raise ValueError("Unexpected existing package name")
+        staged.rename(package)
+    print("OPD2515_PACKAGE_READY=" + str(package))
+    return package
+
+
+def prepare_fresh(tools, serial, cache, parts, assets):
     params = dict(RootfsDirectory=parts, OutputDirectory=cache)
     if assets:
         params["AssetsDirectory"] = assets
@@ -121,7 +136,6 @@ def prepare(tools, serial, cache, parts, assets, fetch):
              if line.startswith("OPD2515_PACKAGE_READY=")]
     require(len(paths) == 1 and paths[0].is_dir() and paths[0].parent == cache,
             "No unique package from Prepare")
-    print("OPD2515_PACKAGE_READY=" + str(paths[0]))
     return paths[0]
 
 
@@ -137,6 +151,8 @@ def check_package(tools, package):
 
 def plan(tools, serial, package, device):
     check_package(tools, package)
+    capacity = device["root_capacity_bytes"]
+    size, login = settings["inspect_package"](package, capacity)
     output = invoke(tools, serial, "Plan", PackageDirectory=package)
     lines = output.splitlines()
     require("ARMADA_ESP_PREFLIGHT_VERIFIED" in lines and any(line.startswith("Checks passed.")
@@ -151,6 +167,13 @@ def plan(tools, serial, package, device):
     print("AWAITING_OWNER_APPROVAL", data["PlanId"])
     print("OVERWRITE armada-root", ROOT, SIZE, "bytes SHA256", IMAGE)
     print("ADD armada-esp", ESP, EFI, "and companion files")
+    if size:
+        target = settings["target"](size, capacity)
+        print(f"FIRST_BOOT_EXT4={size} ({target / (1 << 30):.2f} GiB total), partition unchanged")
+    else:
+        print("FIRST_BOOT_EXT4=32 GiB (original Preview 2, no automatic resize)")
+    print("USB_LOGIN=" + ("manual, local account and sudo" if login else "not staged"))
+    print("Preview 2 overlays /usr in RAM. RPM-installed programs may disappear on restart.")
     print("Normal Boot returns to ColorOS. It does not restore files lost on armada-root.")
     return data["PlanId"]
 
@@ -166,14 +189,21 @@ def run(args):
     if args.action != "plan" or args.package:
         require(not args.parts and not args.assets, "Only a new plan accepts --parts and --assets")
     require(args.action != "inspect" or not args.package, "Inspect takes no package")
+    if (args.action != "plan" or args.package) and (args.size is not None or args.usb_login):
+        raise ValueError("Options apply only to a fresh plan. Existing packages are never edited.")
     cache = args.cache.resolve()
     tools = tools_for((args.tools or cache / REV).resolve(), args.fetch)
     device = inspect(tools, args.serial)
+    capacity = device["root_capacity_bytes"]
+    settings["offer"](args.variant, capacity)
+    if args.size is not None:
+        settings["target"](args.size, capacity)
     if args.action == "inspect":
         return
     package = args.package.resolve() if args.package else prepare(
         tools, args.serial, cache, (args.parts or cache / "parts").resolve(),
-        args.assets.resolve() if args.assets else None, args.fetch)
+        args.assets.resolve() if args.assets else None, args.fetch, capacity,
+        settings["additions"](args.size, args.usb_login, args.fetch))
     plan_id = plan(tools, args.serial, package, device)
     if not install:
         return
@@ -194,13 +224,17 @@ def main():
     for name in ("tools", "parts", "assets", "package"):
         parser.add_argument("--" + name, type=Path)
     parser.add_argument("--fetch", action="store_true", help="Allow missing Preview 2 tools and assets")
+    parser.add_argument("--variant", choices=settings["RECOMMENDED"], help="Show sizing guidance only")
+    parser.add_argument("--size", metavar="GiB|max", help="Approved first-boot ext4 size for a new package")
+    parser.add_argument("--usb-login", action="store_true", help="Install the manual USB login menu entry")
+
     parser.add_argument("--approved-plan")
     args = parser.parse_args()
     if os.name != "nt" or sys.version_info < (3, 11) or not args.cache:
         parser.error("Use Windows with Python 3.11+ and a local cache directory")
     try:
         run(args)
-    except (OSError, HTTPException, KeyError, TypeError, BadZipFile, ValueError) as error:
+    except (OSError, EOFError, tarfile.TarError, HTTPException, KeyError, TypeError, BadZipFile, ValueError) as error:
         parser.exit(1, f"{error}\n")
 
 

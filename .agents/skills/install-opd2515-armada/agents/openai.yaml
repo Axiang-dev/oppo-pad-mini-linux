@@ -1,4 +1,4 @@
 interface:
   display_name: "OPPO Pad Mini 安装 ArmadaOS"
-  short_description: "检查引导和分区，自动准备公开安装包，经机主确认后安装并核对首次启动"
-  default_prompt: "使用 $install-opd2515-armada 帮我从零安装 ArmadaOS。先检查引导和分区，条件满足后准备公开版，展示计划等我确认再写入。"
+  short_description: "检查平板和分区，选择游戏容量，保留按需串口登录，确认后安装"
+  default_prompt: "使用 $install-opd2515-armada 帮我从零安装 ArmadaOS。先检查并推荐游戏存储大小，让我选择，保留 USB 串口管理入口，确认计划后再安装。"

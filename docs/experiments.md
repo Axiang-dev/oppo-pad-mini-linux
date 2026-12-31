@@ -5,6 +5,10 @@ photographs, original partition images, and firmware. Those files are intentiona
 excluded from Git because they can contain device identifiers, proprietary data,
 or large build products.
 
+## Assisted first-boot preferences
+
+The Skill binds optional files to the device add-on manifest before the tagged Agent derives its PlanId. Offline tests covered smaller partitions, changed packages, incomplete options, untouched device data and password login staging. Two temporary unmounted ext4 files grew from 32 GiB to 96 and 192 GiB. Both passed dumpe2fs sizing and e2fsck -fn. A synthetic package extracted with BusyBox passed all seven file hashes. Hardware login, first boot and a complete reinstall remain untested.
+
 ## Storage selection and USB login
 
 The development root uses an explicit first-boot size file. A new image defaults to the previous max setting when staged without a preference. Service staging preserves existing choices. Unit tests checked invalid values and changes of identity, 96 GiB and the partition maximum, and avoiding a second resize. A separate on-demand agetty unit requests normal account authentication. A Linux pseudo-terminal reached its login prompt without submitting credentials. No automatic login, device write, USB login on hardware or hardware resize was tested in this change.

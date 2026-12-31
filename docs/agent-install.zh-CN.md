@@ -14,6 +14,27 @@
 
 这个 [Skill](../.agents/skills/install-opd2515-armada/SKILL.md) 对应公开 Preview 2（#184）。开发版 #203 仅有单独的原生启动构建流程。新入口已做离线演练，尚未走完一次从零到首启的真机安装。
 
+## 自选容量和管理员调试
+
+例如「我是 12+512 版，给 Linux 192 GiB，保留管理员调试」。助手将读取已有分区大小，给机主看[容量建议和限制](storage.zh-CN.md)。两款 256 GB 版建议先选 96 GiB，512 GB 版可从 192 GiB 开始。已经划好的分区全部给 Linux 用时可选 `max`。改变这个值不影响内存，也不从 ColorOS 划空间。
+
+新建计划时，`--variant` 仅用于推荐，`--size` 才是实际目标，`--usb-login` 添加按需登录菜单。三者都是 Skill 参数，不要直接传给旧的 PowerShell Agent。安装器在本机个人适配包内加入所选组件，重算逐文件及整包校验。写入前核对 `FIRST_BOOT_EXT4` 和 `USB_LOGIN`。旧包保持原样，修改选项需用原分卷重新生成计划。
+
+### 串口怎么用
+
+1. 安装时采集固件依靠 ColorOS 的 ADB。Linux 串口用于开机后维护。已经运行 #203 免密调试版的设备沿用原调试口，仅连接可信电脑。
+2. 对选择了登录组件的普通安装包，先设置好个人账户密码。进入 KDE，在应用菜单找「Armada USB 串口登录」，在平板上确认系统授权。登录服务不会开机自动启动。
+3. 用数据线直连电脑，按实际出现的 COM 端口连接，115200、8N1、无流控。用自己的 Linux 账户登录，需要管理员权限时运行 `sudo`。不要发密码给 AI。等待输入用户名约五分钟，超时后可再次点菜单。
+4. 维护完用 `exit` 退出全部登录会话。等待登录时可从菜单附加操作停止，也可在平板终端执行 `sudo systemctl stop opd2515-usb-login.service`。出现异常时先查 `systemctl status opd2515-usb-login.service`。原调试版的免密 Shell 与新登录服务不会同时接管串口。
+
+### 哪些文件跟着本机走
+
+从当前 ColorOS 提取 WCN7750、蓝牙地址及固件、QUP、GPU、触控、音频 DSP 和扬声器校准。核对初始系统镜像后，安装器向根分区解包本机文件与可选组件，重新挂载并逐文件验证。再往 EFI 写入启动器、镜像、DTB、根分区标识配置和五个 Radio 文件。机型驱动和内核补丁随发行版本提供，换机需要重新采集本机数据。不要使用别人的完整安装包。
+
+[上游骁龙掌机](https://armadaos.dev/devices/supported-devices/)有 [SD 卡与 OpenABL 引导](https://armadaos.dev/getting-started/flashing-to-an-sd-card/)和[内部存储安装器](https://armadaos.dev/getting-started/install-to-internal-storage/)。OPD2515 走 GBL/BDS、EFI 和 ColorOS ADB，保留同样的设备核对、存储规划和首启验收步骤。不要把掌机的引导文件刷到平板。
+
+**版本限制**。本 Skill 仍以公开 Preview 2 为基础。其旧版扬声器启动逻辑覆盖了整个 `/usr`，RPM 软件可能在重启后消失。自选容量和登录组件不会替换旧内核或解决该问题。新系统的持久化修正仍需随完整配套版本发布。
+
 ## 使用其他 AI 助手
 
 在 Windows 上用 Codex、Claude Code 或 Cursor 打开 [Preview 2 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip)解压后的目录，发送下面这句话。
