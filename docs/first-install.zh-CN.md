@@ -6,7 +6,7 @@ Preview 2 的安装器使用已有的 GBL/BDS 和双系统分区。若设备仍�
 
 ## 1. 确认 Fastboot 和 BDS
 
-准备好已解锁的 Bootloader、支持 EFI 启动的 GBL/BDS，以及能够进入桌面的已 root ColorOS。使用设备支持的解锁流程。电脑上需要 [Platform-Tools](https://developer.android.com/tools/releases/platform-tools) 和 Python 3.11 或更新版本。
+原厂机请先参考同款 macOS 项目的 [GBL/BDS 部署、解锁与 Root 指南](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/UNLOCK_AND_ROOT_GUIDE.md)，确认固件版本、备份与恢复条件。完成后需要已解锁的 Bootloader、支持 EFI 启动的 GBL/BDS 和能进入桌面的已 root ColorOS。电脑上需要 [Platform-Tools](https://developer.android.com/tools/releases/platform-tools) 和 Python 3.11 或更新版本。
 
 已部署 GBL 时，关机后按住音量上键，再按电源键开机。出现 `Entering Boot Menu` 后松手，在菜单里选择 Fastboot 入口。用以下只读命令核对设备和环境，将示例中的设备编号替换为实际值。
 
@@ -14,10 +14,9 @@ Preview 2 的安装器使用已有的 GBL/BDS 和双系统分区。若设备仍�
 fastboot devices
 $serial = '你的设备编号'
 fastboot -s $serial getvar product
-fastboot -s $serial getvar unlocked
 ```
 
-同款设备在 GBL Fastboot 中的 `product` 参考值是 `canoe`。另外用 Bootloader 状态查询确认解锁。若当前 Fastboot 不提供 `unlocked`，以设备支持的 Bootloader 查询方式为准。BDS 的启动选择会影响 ColorOS 看到的锁定状态。随后在 BDS 选 **Normal Boot**，确认能回 ColorOS，再开启 USB 调试并授权电脑。 [同款设备的 GBL 菜单参考](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release#4-如何进入-gbl-fastboot详细分步指南)
+同款设备在 GBL Fastboot 中的 `product` 参考值是 `canoe`。这个值无法单独判断是否进入了 GBL。按[同款教程第 1 步](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/FIRST_TIME_INSTALL.md)分别核对解锁状态与 GBL 菜单，勿仅凭 Fastboot 返回的产品名判断。随后在 BDS 选 **Normal Boot**，确认能回 ColorOS，再开启 USB 调试并授权电脑。 [同款设备的 GBL 菜单参考](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release#4-如何进入-gbl-fastboot详细分步指南)
 
 ## 2. 核对双系统分区
 

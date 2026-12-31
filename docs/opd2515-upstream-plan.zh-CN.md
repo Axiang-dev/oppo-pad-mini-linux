@@ -6,7 +6,9 @@
 
 ## 一键安装技能
 
-[安装技能](../.agents/skills/install-opd2515-armada/SKILL.md)已开始复用 Windows Agent。第一版锁定公开 Preview 2 的工具和附件，先检查机型及分区，准备后向机主展示写入计划。离线核验已完成，新技能的真机安装流程待独立验收。开发镜像的安装与保留数据升级不在本技能范围内。
+**从零装机**。对话入口为 [Codex Skill](../.agents/skills/install-opd2515-armada/SKILL.md)，执行入口复用已发布的 Windows Agent。GBL/BDS 和分区准备直接引用同款 macOS 项目的[引导指南](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/UNLOCK_AND_ROOT_GUIDE.md)和[分区教程](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/FIRST_TIME_INSTALL.md#第-2-步备份-gpt无损缩小-userdata-并划出-p16-unixnu)。Armada 使用独立的[目标布局](first-install.zh-CN.md)。禁止把其他系统使用的分区当成空白空间。
+
+**下一版 rootfs**。每次从头打包前，用 Linux 或 WSL 执行 `python3 scripts/check-opd2515-rootfs.py`，只取上游镜像清单和配置。2026-12-31 查到 [Armada](https://github.com/armada-os/armada) 的 `stable`、`latest` 均命中当前锁定的 ARM64 版本 `20261109.dfed5d6`（128 层），`testing` 则已到 `a70d4c1`。发布构建使用已核对的摘要。若稳定版更新，先固定新摘要和 BUILD_ID，复核 Mesa、Steam、设备适配与启动包，重新生成整套分卷、校验清单和安装器，完成真机验证后再更新 Skill 的版本绑定。
 
 ## 想做到什么
 

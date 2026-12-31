@@ -4,6 +4,8 @@
 
 [Current test and next steps](opd2515-active.zh-CN.md) · [Verified results](opd2515-done.zh-CN.md) · [Outstanding tests and packaging](opd2515-pending.zh-CN.md)
 
+The [Preview 2 assistant](agent-install.zh-CN.md) can now fetch and verify the matching Windows tools. [Mock checks](experiments.md#preview-2-assisted-install) passed. The new runner still needs a full installation on hardware.
+
 [Turnip on #200](experiments.md#turnip-on-200-and-linux-74-conflict-rehearsal) used Devel for Alien Swarm and WinNative for WRC 9 in a temporary test. The installed helper now selects Devel by default after reboot.
 
 ## Native 202

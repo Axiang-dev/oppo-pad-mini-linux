@@ -1,61 +1,46 @@
 ---
 name: install-opd2515-armada
-description: 在 Windows 上为 OPPO Pad Mini（OPD2515）只读检查双系统条件，或用已发布的 ArmadaOS Preview 2 准备文件、展示覆盖计划、经机主确认后安装并引导首启。适用于已有 GBL/BDS 和 Armada 分区的平板。不用于增量升级、开发内核试刷、解锁或分区。
+description: 在 Windows 上一句话检查或安装 OPPO Pad Mini（OPD2515）ArmadaOS 双系统。可从原厂机引导至同款 macOS 项目的 GBL/BDS 与分区准备教程，自动核验并准备公开 Preview 2，展示覆盖计划，机主确认后安装及核对首启。不做自动分区、增量升级或开发内核试刷。
 ---
 
 # 给 OPPO Pad Mini 安装 ArmadaOS
 
-由助手在 Windows 上操作，用户只需处理平板授权、备份决定、写入确认和 BDS 选项。用用户的语言汇报。用户只要检查时，完成第一步就停。若已知分区不符合要求，下载前就停。用户要求保留应用、游戏或存档时，先核对它们的存放位置。若位于 Armada 根分区或位置不明，停在检查结果，说明覆盖风险并另议迁移。
+用机主的语言沟通。由助手运行本技能的 [安装入口](scripts/install.py)，无需机主手敲命令、拼分卷、装 WSL 或复制设备固件。**公开 Preview 2 使用 #184**。如用户要 #203、上游 testing 或保留旧 Linux 应用和存档，不执行全量安装，说明需要匹配的开发包或迁移方案。不要把上游 OCI 直接写到平板。
 
-## 1. 只读检查
+## 先判断从哪里开始
 
-- 核对已解锁 Bootloader、能进 GBL/BDS、选 **Normal Boot** 能回已 root 的 ColorOS。让用户保持桌面和 USB 数据线直连，允许 USB 调试。用 `adb devices` 确认状态为 `device`，多台时由机主选定。始终用同一台的 `$serial`，不要猜第一台。需要 Windows PowerShell、`adb.exe` 和 Python 3.11 或更新版本。
-- 使用[匹配的 Windows 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip)。优先复用可信的标签解压目录，缺少时将官方 ZIP 解到新的本地目录。若用户禁止下载且本地无匹配工具，报告缺项。阅读此版本的 `AGENTS.md` 和 `docs/first-install.zh-CN.md`。**不要把 main 或开发分支的工具配给 Preview 2。**
-- `$tools` 是含 `scripts/armada-agent.ps1` 的标签目录，`$check` 指向本技能的 [scripts/preview2.py](scripts/preview2.py)。它只检查电脑文件，只有指定 `--parts` 和 `--fetch` 才下载缺失分卷和清单。下列命令按阶段执行，每次都检查退出码和预期结果，任一失败即停止该路径。跨终端调用时重建变量。
+- 原厂机或进不了 BDS 时，给出同款 macOS 项目的 [GBL 部署、解锁和 Root 教程](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/UNLOCK_AND_ROOT_GUIDE.md)。提示先备份个人数据，确认可恢复 ColorOS。机主完成准备后，确认已解锁，能进 GBL/BDS 并选 **Normal Boot** 回到已 root 的 ColorOS。不要替机主降级、刷引导或切槽。
+- 分区未准备时，指向[同款分区教程第 2 步](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/FIRST_TIME_INSTALL.md#第-2-步备份-gpt无损缩小-userdata-并划出-p16-unixnu)及[Armada 布局表](https://github.com/Axiang-dev/oppo-pad-mini-linux/blob/main/docs/first-install.zh-CN.md)。只参考备份、操作环境和顺序。教程中的 `unixnu`、扇区、初始化和 macOS 写入命令不适用于 Armada。不可改 GPT、格式化、改名或清理旧 EFI。机主准备好后重新检查。
+- 要求 Windows、Python 3.11+、PowerShell、可用的 `adb.exe`。在 ColorOS 桌面直连电脑并允许 USB 调试。用 `adb devices` 筛选 `device` 状态。多台设备请机主指定，始终绑定同一台。设备编号、安装包及日志留在本机。
 
-```powershell
-python.exe -I -B $check --tools $tools
-if ($LASTEXITCODE -ne 0) { throw 'Preview 2 tool mismatch' }
-$agent = Join-Path $tools 'scripts/armada-agent.ps1'
-$invoke = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $agent, '-Serial', $serial)
-powershell.exe @invoke -Action Inspect
-```
+## 一句话运行
 
-要求 `PREVIEW2_TOOLS_VERIFIED` 和 `Stage=INSPECTED`。核对 OPD2515、`armada-esp` 在 `/dev/block/sda16`（512 MiB）、`armada-root` 在 `/dev/block/sda17`（至少 32 GiB）。记录本次系统版本、容量和分区 UUID，留在本机。原厂布局、`unixnu`、分区被其他系统占用或状态不明时，仅报告缺项。不要改名、重新分区、刷引导、切槽或删除 EFI。
-
-## 2. 准备匹配的文件
-
-如果机主已有这台平板同一分区上由 Preview 2 生成的可信完整安装包，核对来源和目录后可直接进入计划。不要使用其他设备的固件包。新安装优先复用已有下载目录 `$parts`，或在用户指定的磁盘上选新的私有目录。
-
-- 根镜像目录应含 4 个分卷、3 份校验文件和 2 份版本清单。分卷共约 6.71 GiB，合并与本机文件另留约 8 GiB。
-- 另有 5 个启动和适配附件，清单见标签内的 `armada/opd2515-release-assets.json`。若用户只允许本地文件，去掉 `--fetch`，确认这 5 个附件所在目录并给 `Prepare` 加 `-AssetsDirectory $assets`，避免工具联网。
+把 `$runner` 设为本技能内 `scripts/install.py` 的绝对路径，`$serial` 设为选定设备编号。`$cache` 选本机私有工作目录，优先复用已有缓存。至少预留约 15 GiB，另给系统盘的配套附件留空间。跨终端重建变量，每步检查退出码。无需主动下载整个源码树。
 
 ```powershell
-python.exe -I -B $check --tools $tools --parts $parts --fetch
-if ($LASTEXITCODE -ne 0) { throw 'Preview 2 file check failed' }
-powershell.exe @invoke -Action Prepare -RootfsDirectory $parts
+$common = @('-I', '-B', $runner)
+$target = @('--serial', $serial, '--cache', $cache)
+python.exe @common inspect @target --fetch
 ```
 
-看到 `PREVIEW2_PARTS_VERIFIED` 才进入 `Prepare`。它会核对并合并镜像、获取配套的启动文件、采集本机无线固件、扬声器校准和蓝牙地址。将成功输出 `OPD2515_PACKAGE_READY=` 之后的完整路径作为 `$package`。不要手动解压分卷或使用 WSL 重做根镜像。安装包、设备标识和日志留在本地。
-
-## 3. 展示计划，等待机主确认
+`inspect` 只读平板，`--fetch` 此时最多下载固定提交的小型安装工具，按摘要仅取 13 个文件。要求 `INSPECTED`、OPD2515、`armada-esp` 在 sda16（512 MiB）及 `armada-root` 在 sda17（至少 32 GiB）。失败时核对授权、Root 和布局，暂停下载与安装。只想检查就停在这里。
 
 ```powershell
-powershell.exe @invoke -Action Plan -PackageDirectory $package
+python.exe @common plan @target --fetch
 ```
 
-需要 `ARMADA_ESP_PREFLIGHT_VERIFIED`、`Checks passed` 和末尾 JSON 的 `Stage=AWAITING_OWNER_APPROVAL`。核对机型、设备、包目录、分区 UUID 和目标路径与检查一致。公开 Preview 2 的 `RootBytes` 应为 `34359738368`，`RootImageSha256` 应为 `df646774459da00f4e267c356fa3f457dd46c8148b6fb83a1d771f7d82ee6c28`。发现冲突或差异就停，不清理旧文件。
+`plan` 会重新检查，按需补齐 4 个分卷、5 个校验及版本文件和 5 个配套附件，采集本机无线固件、扬声器校准与蓝牙地址。记录 `OPD2515_PACKAGE_READY=` 后的完整路径为 `$package`。可传 `--parts` 复用已有分卷目录。已有同机可信安装包时用 `plan @target --package $package` 跳过准备。离线时去掉所有 `--fetch`，通过 `$target` 传入 `--tools` 指定同版工具根目录，新计划另加 `--parts` 和 `--assets`。缺件、校验不符或 EFI 冲突时停止，保留现场。
 
-向机主展示此次 `PlanId`、机型、镜像大小和 SHA-256、两个分区及操作。说明 sda17 的原 Armada 文件系统会被覆盖，即使分区超过 32 GiB 也会失去旧数据。sda16 的 `EFI/Armada` 将加入配套文件，保留其他入口。**Normal Boot 只能回 ColorOS**，恢复旧 Linux 需要配套的根镜像和 EFI 备份。确认已有可用备份或机主明确接受舍弃原数据，再取得对此计划的明确写入确认。获取计划、授权 USB 调试、以往允许刷机均不代表批准本次覆盖。
+## 只写机主确认的计划
 
-## 4. 仅执行已确认的计划
+看到 `AWAITING_OWNER_APPROVAL` 后，向机主展示完整 PlanId、机型、32 GiB 根镜像 SHA-256、两个分区及操作。**sda17 上原 Linux 的应用、游戏和存档都会丢失，即使分区更大也一样**。sda16 只添加配套 EFI 文件。Normal Boot 只能回 ColorOS，恢复旧 Linux 需要原根镜像和 EFI 备份。确认机主已有备份或明确舍弃旧数据，并获得针对本次计划的写入授权。仅检查、授权 USB、启动安装任务或上一次同意均不能代替本次确认。
 
-将 `$planId` 设为刚才机主明确确认的完整 `PlanId`。若会话中断致批准范围不明，或设备、系统版本、分区、安装包变化，重新计划并确认。不要把上一步和写入命令连在一起。
+在单独一步将 `$planId` 设为机主已批准的完整编号。命令会重新检查、重算计划并比对编号。有任何变化或中断后批准范围不清时重新展示并确认。
 
 ```powershell
-powershell.exe @invoke -Action Install -PackageDirectory $package -ApprovedPlan $planId
+python.exe @common install @target --package $package --approved-plan $planId
 ```
 
-保持接线和供电。失败时保留阶段和错误，停在 ColorOS，检查同版 `docs/opd2515-user-install.zh-CN.md` 的恢复说明。不要盲目重试、改用裸写或删除冲突文件。确认退出码为零且有 `ARMADA_ROOT_INSTALL_VERIFIED`、`ARMADA_PRIVATE_FIRMWARE_VERIFIED` 和 `ARMADA_ESP_INSTALL_VERIFIED`，分别汇报根镜像、固件和 EFI 读回情况。
+保持供电和接线。只在退出码为零且收到 `ARMADA_ROOT_INSTALL_VERIFIED`、`ARMADA_PRIVATE_FIRMWARE_VERIFIED` 和 `ARMADA_ESP_INSTALL_VERIFIED` 后报告三项读回通过。中途失败不要自动重试或改用裸写，留在 ColorOS，按[故障与回退](https://github.com/Axiang-dev/oppo-pad-mini-linux/blob/main/docs/opd2515-user-install.zh-CN.md#4-重装故障和回退)处理。
 
-请机主正常重启，BDS 选 `EFI/Armada/NativeArmadaLocal.efi`。单独确认可见桌面、触控、Wi-Fi、蓝牙、声音和 USB。进不去时选 **Normal Boot**。只把实际通过的项目记为成功。扩容属于另一项操作，先核对文件系统与现有分区容量，另行确认。
+请机主正常重启，BDS 选 `EFI/Armada/NativeArmadaLocal.efi`。单独确认能看到桌面、触控、Wi-Fi、蓝牙、声音和 USB。启动失败选择 **Normal Boot**。只记录实际结果，扩容另行检查容量并确认。

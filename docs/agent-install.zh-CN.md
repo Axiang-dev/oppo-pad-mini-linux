@@ -1,16 +1,26 @@
 # 用 AI Agent 安装 ArmadaOS
 
+## 从零开始使用 Codex
+
+在 Windows 上下载并解压[当前主线源码](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/heads/main.zip)，在 Codex 打开包含 `.agents` 的仓库根目录。输入下面一句话。
+
+> 使用 $install-opd2515-armada 帮我从零安装 ArmadaOS。检查引导、分区和磁盘空间，已有文件能用就复用。给我看写入位置和会丢失的数据，等我确认后再安装。
+
+只想检查时，改说「使用 $install-opd2515-armada 只读检查，先别下载镜像」。不允许任何下载时也请说明，助手会复用已校验的工具。公开标签的旧 ZIP 没有这个 Skill。
+
+1. **准备平板**。原厂机先看同款 macOS 项目的 [GBL/BDS 部署与解锁](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/UNLOCK_AND_ROOT_GUIDE.md)和[分区教程第 2 步](https://github.com/GuangYiDing/OPPO-Pad-Mini-macOS-Release/blob/main/docs/FIRST_TIME_INSTALL.md#第-2-步备份-gpt无损缩小-userdata-并划出-p16-unixnu)。做好备份。Armada 要求[不同的分区布局](first-install.zh-CN.md)，不要照抄 macOS 的扇区、`unixnu` 初始化或写入命令。缺少 Armada 分区时助手会停下。
+2. **让助手准备文件**。连接已 root 的 ColorOS，确认 `Normal Boot` 能回系统，在平板上允许 USB 调试。助手调用[安装入口](../.agents/skills/install-opd2515-armada/scripts/install.py)，按固定提交核对 13 个工具文件，按需下载并校验 9 个根镜像文件及 5 个附件。分卷约 6.71 GiB，另留约 8 GiB 给本机安装包。可指定缓存盘。无线固件、校准和蓝牙地址从本机采集，勿分享生成的安装目录。
+3. **确认覆盖范围**。助手展示本次计划，确认后复查设备、分区、镜像和计划编号再交给 Windows Agent 写入。旧 Linux 应用、游戏和存档需要事先另存。安装后分别核对根镜像、本机固件及 EFI，再按提示从 BDS 首启。
+
+这个 [Skill](../.agents/skills/install-opd2515-armada/SKILL.md) 对应公开 Preview 2（#184）。开发版 #203 仅有单独的原生启动构建流程。新入口已做离线演练，尚未走完一次从零到首启的真机安装。
+
+## 使用其他 AI 助手
+
 在 Windows 上用 Codex、Claude Code 或 Cursor 打开 [Preview 2 安装工具](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/tags/opd2515-rootfs-preview2.zip)解压后的目录，发送下面这句话。
 
 > 请按 AGENTS.md 和 OPD2515 安装指南帮我安装。先只读检查平板和分区，再准备与 Preview 2 匹配的文件。告诉我会写入哪里、怎么回退，等我确认后再写入平板，并带我完成首次启动。
 
 只想检查平板时，可以说「请按 AGENTS.md 只读检查我的 OPD2515 能不能装 ArmadaOS」。
-
-## 用仓库里的 Codex 技能
-
-本仓库的 [install-opd2515-armada](../.agents/skills/install-opd2515-armada/SKILL.md) 是面向公开 Preview 2 的第一版。打开包含 `.agents/skills` 的仓库，识别到技能后输入「使用 `$install-opd2515-armada` 只读检查我的 OPD2515」或「使用 `$install-opd2515-armada` 帮我安装 Preview 2」。旧版标签压缩包本身没有新技能，助手会另行核验该标签的安装器。
-
-[校验助手](../.agents/skills/install-opd2515-armada/scripts/preview2.py) 默认只读电脑文件，校验 13 个工具文件和选定目录的 9 个镜像文件。准备安装时可复用已有分卷，仅补缺少的文件。已有文件校验失败时停止。机主仍需在平板上授权 USB 调试、核对备份和写入计划、从 BDS 选启动项。这一版没有自动分区或保留数据升级功能，技能的全程真机安装仍待测试。
 
 ## 执行顺序
 

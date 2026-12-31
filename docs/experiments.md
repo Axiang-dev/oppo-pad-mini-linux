@@ -5,6 +5,10 @@ photographs, original partition images, and firmware. Those files are intentiona
 excluded from Git because they can contain device identifiers, proprietary data,
 or large build products.
 
+## Preview 2 assisted install
+
+On 2026-12-31 the Windows runner fetched the 13 allowlisted files at 43483aae0c58b9b1ba29db05f44061cdc0bd73a6 and verified their SHA-256 values. A simulated read-only ADB executable passed Inspect through the actual tagged PowerShell Agent. Offline tests exercise missing and corrupt files, wrong layouts, changed plans and incomplete readbacks. No device write or physical first boot was tested. The upstream stable and latest ARM64 manifest digests matched the existing desktop lock. Keep the Preview 2 image and Windows Agent together.
+
 This public index records decisions and durable conclusions. Local records remain
 the source for detailed timing and raw output.
 

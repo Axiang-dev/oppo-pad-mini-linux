@@ -18,7 +18,7 @@ The installed filesystem starts at **32 GiB**. On a larger existing Armada parti
 
 ### Let an AI agent guide the installation
 
-In a workspace with the [Codex installation skill](.agents/skills/install-opd2515-armada/SKILL.md), ask `$install-opd2515-armada` to check your tablet and prepare Preview 2. The skill verifies the matching tools and files before presenting the write plan for approval. Mention any games or saves you need to keep before starting.
+Open the extracted [main branch](https://github.com/Axiang-dev/oppo-pad-mini-linux/archive/refs/heads/main.zip) in Codex and ask `$install-opd2515-armada` to check your tablet and prepare Preview 2. The [skill](.agents/skills/install-opd2515-armada/SKILL.md) guides boot and partition preparation, fetches matching files and waits for approval of the exact write plan. Back up any games or saves you want to keep first.
 
 See the [test handoff](docs/opd2515-active.zh-CN.md), [verified results](docs/opd2515-done.zh-CN.md) and [open issues](docs/opd2515-pending.zh-CN.md) in Chinese. [Native #200](docs/experiments.md#first-boot-of-200) displayed a clear desktop on its first restart from ColorOS. Wake artifacts remain under investigation. The public image is unchanged.
 
